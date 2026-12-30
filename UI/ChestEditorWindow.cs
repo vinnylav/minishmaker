@@ -457,7 +457,7 @@ namespace MinishMaker.UI
             var chest = chestDataList[chestIndex];
             try
             {
-                var extraval = Convert.ToByte(unknown.Text);
+                var extraval = Convert.ToByte(unknown.Text, 16);
 
                 if (extraval == chest.itemSubNumber)
                     return;

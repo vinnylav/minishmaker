@@ -1,0 +1,335 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <Import Project="$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props" Condition="Exists('$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props')" />
+  <PropertyGroup>
+    <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration>
+    <Platform Condition=" '$(Platform)' == '' ">AnyCPU</Platform>
+    <ProjectGuid>{3C2FC4CD-E21C-4031-A044-8A0EDB2390B4}</ProjectGuid>
+    <OutputType>WinExe</OutputType>
+    <RootNamespace>MinishMaker</RootNamespace>
+    <AssemblyName>MinishMaker</AssemblyName>
+    <TargetFrameworkVersion>v4.5</TargetFrameworkVersion>
+    <FileAlignment>512</FileAlignment>
+    <AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects>
+    <TargetFrameworkProfile />
+    <PublishUrl>publish\</PublishUrl>
+    <Install>true</Install>
+    <InstallFrom>Disk</InstallFrom>
+    <UpdateEnabled>false</UpdateEnabled>
+    <UpdateMode>Foreground</UpdateMode>
+    <UpdateInterval>7</UpdateInterval>
+    <UpdateIntervalUnits>Days</UpdateIntervalUnits>
+    <UpdatePeriodically>false</UpdatePeriodically>
+    <UpdateRequired>false</UpdateRequired>
+    <MapFileExtensions>true</MapFileExtensions>
+    <ApplicationRevision>0</ApplicationRevision>
+    <ApplicationVersion>0.4.0.%2a</ApplicationVersion>
+    <IsWebBootstrapper>false</IsWebBootstrapper>
+    <UseApplicationTrust>false</UseApplicationTrust>
+    <BootstrapperEnabled>true</BootstrapperEnabled>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <DebugSymbols>true</DebugSymbols>
+    <DebugType>full</DebugType>
+    <Optimize>false</Optimize>
+    <OutputPath>bin\Debug\</OutputPath>
+    <DefineConstants>DEBUG;TRACE</DefineConstants>
+    <ErrorReport>prompt</ErrorReport>
+    <WarningLevel>4</WarningLevel>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Release|AnyCPU' ">
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <DebugType>pdbonly</DebugType>
+    <Optimize>true</Optimize>
+    <OutputPath>bin\Release\</OutputPath>
+    <DefineConstants>TRACE</DefineConstants>
+    <ErrorReport>prompt</ErrorReport>
+    <WarningLevel>4</WarningLevel>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <PropertyGroup>
+    <ApplicationIcon>Resources\icon.ico</ApplicationIcon>
+  </PropertyGroup>
+  <PropertyGroup>
+    <Win32Resource>
+    </Win32Resource>
+  </PropertyGroup>
+  <PropertyGroup>
+    <StartupObject>MinishMaker.Program</StartupObject>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="Microsoft.WindowsAPICodePack, Version=1.1.0.0, Culture=neutral, processorArchitecture=MSIL">
+      <HintPath>packages\Microsoft.WindowsAPICodePack-Core.1.1.0.2\lib\Microsoft.WindowsAPICodePack.dll</HintPath>
+    </Reference>
+    <Reference Include="Microsoft.WindowsAPICodePack.Shell, Version=1.1.0.0, Culture=neutral, processorArchitecture=MSIL">
+      <HintPath>packages\Microsoft.WindowsAPICodePack-Shell.1.1.0.0\lib\Microsoft.WindowsAPICodePack.Shell.dll</HintPath>
+    </Reference>
+    <Reference Include="Microsoft.WindowsAPICodePack.ShellExtensions, Version=1.1.0.0, Culture=neutral, processorArchitecture=MSIL">
+      <HintPath>packages\Microsoft.WindowsAPICodePack-Shell.1.1.0.0\lib\Microsoft.WindowsAPICodePack.ShellExtensions.dll</HintPath>
+    </Reference>
+    <Reference Include="PresentationCore"><SpecificVersion>False</SpecificVersion><Private>False</Private><HintPath>packages\PresentationCore.dll</HintPath></Reference><Reference Include="System.Xaml"><SpecificVersion>False</SpecificVersion><Private>False</Private><HintPath>packages\System.Xaml.dll</HintPath></Reference><Reference Include="WindowsBase"><SpecificVersion>False</SpecificVersion><Private>False</Private><HintPath>packages\WindowsBase.dll</HintPath></Reference><Reference Include="PresentationFramework"><SpecificVersion>False</SpecificVersion><Private>False</Private><HintPath>packages\PresentationFramework.dll</HintPath></Reference>
+    <Reference Include="System" />
+    <Reference Include="System.Core" />
+    <Reference Include="System.IO.Compression" />
+    <Reference Include="System.IO.Compression.FileSystem" />
+    <Reference Include="System.Xml.Linq" />
+    <Reference Include="System.Data.DataSetExtensions" />
+    <Reference Include="Microsoft.CSharp" />
+    <Reference Include="System.Data" />
+    <Reference Include="System.Deployment" />
+    <Reference Include="System.Drawing" />
+    <Reference Include="System.Net.Http" />
+    <Reference Include="System.Windows.Forms" />
+    <Reference Include="System.Xml" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="Core\ChangeTypes\AreaInfoChange.cs" />
+    <Compile Include="Core\ChangeTypes\Bg1DataChange.cs" />
+    <Compile Include="Core\ChangeTypes\Bg1MetaTileTypeChange.cs" />
+    <Compile Include="Core\ChangeTypes\Bg2TileSetChange.cs" />
+    <Compile Include="Core\ChangeTypes\CommonTileSetChange.cs" />
+    <Compile Include="Core\ChangeTypes\Bg1TileSetChange.cs" />
+    <Compile Include="Core\ChangeTypes\Bg2MetaTileSetChange.cs" />
+    <Compile Include="Core\ChangeTypes\Bg2DataChange.cs" />
+    <Compile Include="Core\ChangeTypes\Bg2MetaTileTypeChange.cs" />
+    <Compile Include="Core\ChangeTypes\ChestDataChange.cs" />
+    <Compile Include="Core\ChangeTypes\Bg1MetaTileSetChange.cs" />
+    <Compile Include="Core\ChangeTypes\Change.cs" />
+    <Compile Include="Core\ChangeTypes\List2DataChange.cs" />
+    <Compile Include="Core\ChangeTypes\List3DataChange.cs" />
+    <Compile Include="Core\ChangeTypes\List1DataChange.cs" />
+    <Compile Include="Core\ChangeTypes\PaletteChange.cs" />
+    <Compile Include="Core\ChangeTypes\RoomMetadataChange.cs" />
+    <Compile Include="Core\ChangeTypes\WarpDataChange.cs" />
+    <Compile Include="Core\Project.cs" />
+    <Compile Include="Core\WorldLayout.cs" />
+    <Compile Include="Core\CrashReport.cs" />
+    <Compile Include="UI\PlaceMenu.cs" />
+    <Compile Include="UI\MapZoom.cs" />
+    <Compile Include="UI\Things.cs" />
+    <Compile Include="UI\Originals.cs" />
+    <Compile Include="UI\Collision.cs" />
+    <Compile Include="UI\Paint.cs" />
+    <Compile Include="UI\CopyPaste.cs" />
+    <Compile Include="UI\Climb.cs" />
+    <Compile Include="UI\MoveThings.cs" />
+    <Compile Include="UI\NumberKeys.cs" />
+    <Compile Include="UI\TilePanel.cs" />
+    <Compile Include="UI\GroupSelect.cs" />
+    <Compile Include="UI\WorldWindow.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="UI\AreaEditorWindow.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="UI\AreaEditorWindow.Designer.cs">
+      <DependentUpon>AreaEditorWindow.cs</DependentUpon>
+    </Compile>
+    <Compile Include="UI\ChestEditorWindow.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="UI\ChestEditorWindow.Designer.cs">
+      <DependentUpon>ChestEditorWindow.cs</DependentUpon>
+    </Compile>
+    <Compile Include="UI\GridBoxComponent.cs">
+      <SubType>Component</SubType>
+    </Compile>
+    <Compile Include="UI\GridBoxComponent.Designer.cs">
+      <DependentUpon>GridBoxComponent.cs</DependentUpon>
+    </Compile>
+    <Compile Include="UI\MetaTileEditorWindow.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="UI\MetaTileEditorWindow.Designer.cs">
+      <DependentUpon>MetaTileEditorWindow.cs</DependentUpon>
+    </Compile>
+    <Compile Include="UI\ObjectPlacementEditorWindow.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="UI\ObjectPlacementEditorWindow.Designer.cs">
+      <DependentUpon>ObjectPlacementEditorWindow.cs</DependentUpon>
+    </Compile>
+    <Compile Include="UI\RenameDialog.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="UI\RenameDialog.Designer.cs">
+      <DependentUpon>RenameDialog.cs</DependentUpon>
+    </Compile>
+    <Compile Include="UI\ResizeRoomDialog.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="UI\ResizeRoomDialog.Designer.cs">
+      <DependentUpon>ResizeRoomDialog.cs</DependentUpon>
+    </Compile>
+    <Compile Include="UI\WarpEditorWindow.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="UI\WarpEditorWindow.Designer.cs">
+      <DependentUpon>WarpEditorWindow.cs</DependentUpon>
+    </Compile>
+    <Compile Include="UI\NewProjectWindow.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="UI\NewProjectWindow.Designer.cs">
+      <DependentUpon>NewProjectWindow.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Utilities\DataHelper.cs" />
+    <Compile Include="Core\MapManager.cs" />
+    <Compile Include="Core\MetaTileSet.cs" />
+    <Compile Include="Core\PaletteSet.cs" />
+    <Compile Include="Core\ROM.cs" />
+    <Compile Include="Core\Room.cs" />
+    <Compile Include="Core\RoomMetaData.cs" />
+    <Compile Include="Core\TileSet.cs" />
+    <Compile Include="UI\AboutDialog.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="UI\AboutDialog.Designer.cs">
+      <DependentUpon>AboutDialog.cs</DependentUpon>
+    </Compile>
+    <Compile Include="UI\MainWindow.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="UI\MainWindow.Designer.cs">
+      <DependentUpon>MainWindow.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Program.cs" />
+    <Compile Include="Properties\AssemblyInfo.cs" />
+    <Compile Include="Core\Constants.cs" />
+    <Compile Include="Utilities\ExtensionMethods.cs" />
+    <Compile Include="Utilities\BitmapHandler.cs" />
+    <Compile Include="Utilities\Reader.cs" />
+    <Compile Include="Utilities\StringUtil.cs" />
+    <Compile Include="Utilities\Writer.cs" />
+    <EmbeddedResource Include="UI\AreaEditorWindow.resx">
+      <DependentUpon>AreaEditorWindow.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="UI\GridBoxComponent.resx">
+      <DependentUpon>GridBoxComponent.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Properties\Resources.resx">
+      <Generator>ResXFileCodeGenerator</Generator>
+      <LastGenOutput>Resources.Designer.cs</LastGenOutput>
+      <SubType>Designer</SubType>
+    </EmbeddedResource>
+    <Compile Include="Properties\Resources.Designer.cs">
+      <AutoGen>True</AutoGen>
+      <DependentUpon>Resources.resx</DependentUpon>
+      <DesignTime>True</DesignTime>
+    </Compile>
+    <EmbeddedResource Include="UI\AboutDialog.resx">
+      <DependentUpon>AboutDialog.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="UI\ChestEditorWindow.resx">
+      <DependentUpon>ChestEditorWindow.cs</DependentUpon>
+      <SubType>Designer</SubType>
+    </EmbeddedResource>
+    <EmbeddedResource Include="UI\MainWindow.resx">
+      <DependentUpon>MainWindow.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="UI\MetaTileEditorWindow.resx">
+      <DependentUpon>MetaTileEditorWindow.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="UI\ObjectPlacementEditorWindow.resx">
+      <DependentUpon>ObjectPlacementEditorWindow.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="UI\RenameDialog.resx">
+      <DependentUpon>RenameDialog.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="UI\ResizeRoomDialog.resx">
+      <DependentUpon>ResizeRoomDialog.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="UI\WarpEditorWindow.resx">
+      <DependentUpon>WarpEditorWindow.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="UI\NewProjectWindow.resx">
+      <DependentUpon>NewProjectWindow.cs</DependentUpon>
+    </EmbeddedResource>
+    <None Include=".editorconfig" />
+    <None Include="packages.config" />
+    <None Include="Properties\Settings.settings">
+      <Generator>SettingsSingleFileGenerator</Generator>
+      <LastGenOutput>Settings.Designer.cs</LastGenOutput>
+    </None>
+    <Compile Include="Properties\Settings.Designer.cs">
+      <AutoGen>True</AutoGen>
+      <DependentUpon>Settings.settings</DependentUpon>
+      <DesignTimeSharedInput>True</DesignTimeSharedInput>
+    </Compile>
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="App.config" />
+  </ItemGroup>
+  <ItemGroup />
+  <ItemGroup>
+    <ProjectReference Include="Vendor\ColorzCore\ColorzCore\ColorzCore.csproj">
+      <Project>{b98f7ccf-9caa-406e-88d7-2040fa99f631}</Project>
+      <Name>ColorzCore</Name>
+    </ProjectReference>
+  </ItemGroup>
+  <ItemGroup>
+    <BootstrapperPackage Include="Microsoft.Net.Framework.3.5.SP1">
+      <Visible>False</Visible>
+      <ProductName>.NET Framework 3.5 SP1</ProductName>
+      <Install>false</Install>
+    </BootstrapperPackage>
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Resources\StandardNames.txt">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </EmbeddedResource>
+  </ItemGroup>
+  <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
+  <PropertyGroup>
+    <PostBuildEvent>cp -r "$(ProjectDir)Vendor/Language Raws" "$(TargetDir)"</PostBuildEvent>
+  </PropertyGroup>
+  <Target Name="GetGitHash" BeforeTargets="WriteGitHash" Condition="'$(BuildHash)' == ''">
+    <PropertyGroup>
+      <!-- temp file for the git version (lives in "obj" folder)-->
+      <TagFile>$(IntermediateOutputPath)gittag</TagFile>
+      <VerFile>$(IntermediateOutputPath)gitver</VerFile>
+    </PropertyGroup>
+    <!-- write the hash to the temp file.-->
+    <Exec Command="git -C $(ProjectDir) describe --abbrev=0 --tags &gt; $(TagFile)" />
+    <Exec Command="git -C $(ProjectDir) rev-parse --short HEAD &gt; $(VerFile)" />
+    <!-- read the version into the GitVersion itemGroup-->
+    <ReadLinesFromFile File="$(VerFile)">
+      <Output TaskParameter="Lines" ItemName="GitVersion" />
+    </ReadLinesFromFile>
+    <ReadLinesFromFile File="$(TagFile)">
+      <Output TaskParameter="Lines" ItemName="GitTag" />
+    </ReadLinesFromFile>
+    <!-- Set the BuildHash property to contain the GitVersion, if it wasn't already set.-->
+    <PropertyGroup>
+      <BuildHash>@(GitVersion)</BuildHash>
+    </PropertyGroup>
+    <PropertyGroup>
+      <BuildTag>@(GitTag)</BuildTag>
+    </PropertyGroup>
+  </Target>
+  <Target Name="WriteGitHash" BeforeTargets="CoreCompile">
+    <!-- names the obj/.../CustomAssemblyInfo.cs file -->
+    <PropertyGroup>
+      <CustomAssemblyInfoFile>$(IntermediateOutputPath)CustomAssemblyInfo.cs</CustomAssemblyInfoFile>
+    </PropertyGroup>
+    <!-- includes the CustomAssemblyInfo for compilation into your project -->
+    <ItemGroup>
+      <Compile Include="$(CustomAssemblyInfoFile)" />
+    </ItemGroup>
+    <!-- defines the AssemblyMetadata attribute that will be written -->
+    <ItemGroup>
+      <AssemblyAttributes Include="AssemblyMetadata">
+        <_Parameter1>GitHash</_Parameter1>
+        <_Parameter2>$(BuildHash)</_Parameter2>
+      </AssemblyAttributes>
+      <AssemblyAttributes Include="AssemblyMetadata">
+        <_Parameter1>GitTag</_Parameter1>
+        <_Parameter2>$(BuildTag)</_Parameter2>
+      </AssemblyAttributes>
+    </ItemGroup>
+    <!-- writes the attribute to the customAssemblyInfo file -->
+    <WriteCodeFragment Language="C#" OutputFile="$(CustomAssemblyInfoFile)" AssemblyAttributes="@(AssemblyAttributes)" />
+  </Target>
+</Project>
