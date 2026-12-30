@@ -30,4 +30,5 @@ Selecting many rooms (World window): use Box select or Lasso select, or hold Shi
 - Drawing map: move the tile panel to the left, the right or its own window (drag its top bar, or View > Tile panel), and resize it and the room list by their edges.
 - Every number box: the up and down keys change the value, and Shift makes bigger steps.
 - "Place things": drag anything you placed to another tile to move it. A click without dragging still opens its menu. Fixed: clicking the drawing map with no tile under the mouse could crash.
+- World window: "Rough in". Paint roads, water, cliffs and ground across the whole board, then press "Fill rooms" to turn the strokes into tiles. "Tiles" picks which tile each area uses.
 - Help > "Update app from a zip": pick a newer MinishMaker-World.zip, still zipped. MinishMaker saves your work, swaps itself for the new version and opens the same room again.

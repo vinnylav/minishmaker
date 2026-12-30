@@ -1,1 +1,2 @@
 - MinishMaker can update itself: Help > Update app.
+- World window: "Rough in" paints roads, water, cliffs and ground across the whole board.
