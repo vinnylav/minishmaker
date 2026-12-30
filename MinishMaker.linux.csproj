@@ -110,6 +110,10 @@
     <Compile Include="UI\UpdateApp.cs" />
     <Compile Include="UI\PlaceMenu.cs" />
     <Compile Include="UI\MapZoom.cs" />
+    <Compile Include="UI\People.cs" />
+    <Compile Include="UI\Fields.cs" />
+    <Compile Include="UI\StoryFields.cs" />
+    <Compile Include="UI\Details.cs" />
     <Compile Include="UI\Things.cs" />
     <Compile Include="UI\Originals.cs" />
     <Compile Include="UI\Collision.cs" />

@@ -23,7 +23,9 @@ namespace MinishMaker.UI
             Group("Supplies", ItemType.Bombs10, ItemType.Bombs30, ItemType.Arrows10, ItemType.Arrows30, ItemType.Shells30),
             Group("Upgrades", ItemType.Wallet, ItemType.BombBag, ItemType.LargeQuiver),
             Group("Gear", ItemType.Bow, ItemType.Boomerang, ItemType.GustJar, ItemType.PacciCane, ItemType.MoleMitts, ItemType.RocsCape,
-                ItemType.PegasusBoots, ItemType.GripRing, ItemType.PowerBracelets, ItemType.Flippers),
+                ItemType.PegasusBoots, ItemType.GripRing, ItemType.PowerBracelets, ItemType.Flippers, ItemType.SmithSword, ItemType.Shield,
+                ItemType.RemoteBombs, ItemType.LanternOff, ItemType.BottleEmpty),
+            Group("Keys", ItemType.SmallKey),
         };
 
         static KeyValuePair<string, ItemType[]> Group(string name, params ItemType[] items) { return new KeyValuePair<string, ItemType[]>(name, items); }
@@ -63,7 +65,7 @@ namespace MinishMaker.UI
                 catch (Exception ex) { CrashReport.Write(ex); }
             };
             KeyPreview = true;
-            KeyDown += (s, e) => { if (e.KeyCode == Keys.Escape && grab != null) { statusText.Text = grab.Name + " stays where it was."; LetGo(); } if (e.KeyCode == Keys.Escape && Linking) { worldWindow.CancelLink(); statusText.Text = "Nothing was linked."; mapGridBox.Invalidate(); } };
+            KeyDown += (s, e) => { if (e.KeyCode == Keys.Escape && CancelPick()) return; if (e.KeyCode == Keys.Escape && grab != null) { statusText.Text = grab.Name + " stays where it was."; LetGo(); } if (e.KeyCode == Keys.Escape && Linking) { worldWindow.CancelLink(); statusText.Text = "Nothing was linked."; mapGridBox.Invalidate(); } };
             FormClosing += (s, e) =>
             {
                 if (worldWindow == null) return;
@@ -99,6 +101,12 @@ namespace MinishMaker.UI
             int index = mapGridBox.HoverIndex;
             if (index < 0 || index >= currentRoom.roomSize.X * currentRoom.roomSize.Y) return false;
             var tile = new Point(index % currentRoom.roomSize.X, index / currentRoom.roomSize.X);
+            if (placePick != null)
+            {
+                if (e.Button == MouseButtons.Left) TryPlace(() => placePick(currentArea, currentRoom.Index, tile));
+                else CancelPick();
+                return placeClick = true;
+            }
             if (Linking)
             {
                 if (e.Button == MouseButtons.Left) TryPlace(() => statusText.Text = worldWindow.FinishLink(currentArea, currentRoom.Index, tile));
@@ -153,6 +161,25 @@ namespace MinishMaker.UI
             else items("Put a chest here", i => PutChest(t, i));
 
             var thing = board.ThingAt(area, room, t);
+            var people = new ToolStripMenuItem(thing != null && thing.Name == "person" ? "Change the character" : "Put a character here");
+            foreach (var g in People.All.GroupBy(p => p.Group))
+            {
+                var sub = new ToolStripMenuItem(g.Key);
+                foreach (var p in g)
+                {
+                    var look = p;
+                    add(sub.DropDownItems, p.Name, () => PutStory(t, "person", s => s["look"] = look.Id));
+                }
+                people.DropDownItems.Add(sub);
+            }
+            menu.Items.Add(people);
+            foreach (var g in Thing.Story.Where(q => q.Group != "").GroupBy(q => q.Group))
+            {
+                var top = new ToolStripMenuItem("Put " + g.Key + " here");
+                foreach (var q in g) { var id = q.Id; add(top.DropDownItems, q.Name, () => PutStory(t, id, null)); }
+                menu.Items.Add(top);
+            }
+            add(menu.Items, "Start a cutscene here", () => NewScene(t));
             foreach (bool enemy in new[] { true, false })
             {
                 bool swap = thing != null;
@@ -169,7 +196,7 @@ namespace MinishMaker.UI
                 }
                 menu.Items.Add(top);
             }
-            if (thing != null) add(menu.Items, "Remove the " + Thing.NameOf(thing.Name).ToLower(), () => board.RemoveThing(thing));
+            if (thing != null) add(menu.Items, "Remove " + (thing.Set["id"] != "" ? thing.Set["id"] : "the " + Thing.NameOf(thing.Name).ToLower()), () => board.RemoveThing(thing));
 
             foreach (var link in board.LinksAt(area, room, t))
             {
@@ -200,6 +227,14 @@ namespace MinishMaker.UI
                 menu.Items.Add(wall);
             }
             return menu;
+        }
+
+        void PutStory(Point t, string name, Action<WorldLayout.Settings> fill)
+        {
+            if (name == "big-chest") RemoveChest(t); // there is one or the other
+            Board().PutStory(currentArea, currentRoom.Index, t, name, fill);
+            ShowThing(t);
+            statusText.Text = Thing.NameOf(name) + " placed. Set it up in the panel beside the map.";
         }
 
         void BeginLink(Point t, bool ring)
@@ -233,6 +268,8 @@ namespace MinishMaker.UI
             var chest = new ChestData(2, at < 0 ? (byte)0 : list[at].chestId, (byte)item, 0, (ushort)(t.Y << 6 | t.X), at < 0 ? (ushort)0 : list[at].unknown);
             if (at < 0) currentRoom.AddChestData(chest);
             else list[at] = chest;
+            var big = Board().ThingAt(currentArea, currentRoom.Index, t);
+            if (big != null && big.Name == "big-chest") worldWindow.RemoveThing(big); // there is one or the other
             ChestsChanged();
             statusText.Text = "Chest with: " + Words(item);
         }
@@ -295,6 +332,7 @@ namespace MinishMaker.UI
                 Mark(g, (c.chestLocation & 63) * 16, (c.chestLocation >> 6) * 16, Color.SaddleBrown, "C");
             if (worldWindow == null) return;
             int area = currentArea, room = currentRoom.Index;
+            DrawDetails(g);
             foreach (var m in worldWindow.MarksIn(area, room)) Mark(g, m.X * 16, m.Y * 16, m.Color, m.Text);
             DrawGrab(g);
         }
@@ -370,7 +408,7 @@ namespace MinishMaker.UI
         public struct Spot { public int Area, Room, X, Y; }
         public struct PlacedMark { public int X, Y; public Color Color; public string Text; }
 
-        static string IdOf(int area, int room) { return new Core.WorldLayout.PlacedRoom { Area = area, Room = room }.Id; }
+        internal static string IdOf(int area, int room) { return new Core.WorldLayout.PlacedRoom { Area = area, Room = room }.Id; }
 
         /// <summary>The room on the board. It is added if it isn't there yet.</summary>
         public Core.WorldLayout.PlacedRoom PlaceRoom(int area, int room)
@@ -429,7 +467,7 @@ namespace MinishMaker.UI
             var id = IdOf(area, room);
             var marks = new List<PlacedMark>();
             Action<int, int, Color, string> add = (x, y, color, text) => marks.Add(new PlacedMark { X = x, Y = y, Color = color, Text = text });
-            foreach (var t in world.Things.Where(t => t.Room == id)) add(t.X, t.Y, Thing.ColorOf(t.Name), Thing.Short(t.Name));
+            foreach (var t in world.Things.Where(t => t.Room == id)) add(t.X, t.Y, Thing.ColorOf(t.Name), Thing.Short(t));
             for (int i = 0; i < world.Doors.Count; i++)
             {
                 var d = world.Doors[i];

@@ -1,7 +1,7 @@
 # Minish Maker
 
 > **This is a modified version** of [Minish Maker 0.6.1a](https://github.com/minishmaker/minishmaker) by the minishmaker team, changed since December 2026 and shared under the same license, the GNU GPL version 3 (see [LICENCE](LICENCE)).
-> It adds a World window, drawing tools, placing things on the map, and updates from inside the app. [READ-ME-FIRST.txt](READ-ME-FIRST.txt) lists the changes.
+> It adds a World window, drawing tools, placing things and characters on the map, cutscenes, and updates from inside the app. [READ-ME-FIRST.txt](READ-ME-FIRST.txt) lists the changes.
 > Get it from [Releases](https://github.com/vinnylav/minishmaker/releases/latest). It holds no game data: you need your own ROM.
 
 [![Documentation](https://img.shields.io/badge/gitbook-docs-187818.svg)](https://docs.minishmaker.com)

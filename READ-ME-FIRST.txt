@@ -32,3 +32,8 @@ Selecting many rooms (World window): use Box select or Lasso select, or hold Shi
 - World window: "Rough in". Paint roads, water, cliffs and ground across the whole board, then press "Fill rooms" to turn the strokes into tiles. "Tiles" picks which tile each area uses.
 - Help > "Update app": gets the newest version from GitHub. "Update ready" at the top right means there is one.
 - Help > "Update app from a zip": pick a newer MinishMaker-World.zip, still zipped. MinishMaker saves your work, swaps itself for the new version and opens the same room again.
+- "Place things" has a panel beside the drawing map: "This thing" sets up what you clicked, "This room" has music, light and more, and "Cutscenes" has the cutscenes of the room.
+- "Place things": characters and signs with your own words, switches, floor buttons, gates, big chests, hidden spots, fairies, the Great Fairy, shrink stumps, small keys, and gear such as the glider, bombs, shield and gust jar.
+- Signals join things together. A signal is a name you make up. A switch, a talk, a cutscene or beating all enemies turns it on, and a gate, a character or a cutscene can wait for it.
+- The insides of the tiny Minish houses show on the map. They are one picture, so you can place things in them but not draw.
+- While "Place things" is on, Undo and Redo work on the World board.

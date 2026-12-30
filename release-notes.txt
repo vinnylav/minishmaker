@@ -1,2 +1,10 @@
+- "Place things" has a new panel beside the map. Click anything you placed to set it up there.
+- Characters and signs with your own words. Characters can hand over an item.
+- Cutscenes: a list of steps, such as walk, say, ask, camera, fade and give an item. Pick places by clicking the map.
+- Switches, floor buttons, gates that a signal or a key opens, and gates that open when all enemies are beaten.
+- Big chests, fairies, fairy fountains, the Great Fairy, and stumps that shrink Link.
+- The glider, bombs, shield, gust jar and other gear can lie on the ground.
+- Every room can have its own music and light, or keep the original room's characters and events.
+- The insides of the tiny Minish houses show on the map, and you can place things in them.
 - MinishMaker can update itself: Help > Update app.
 - World window: "Rough in" paints roads, water, cliffs and ground across the whole board.

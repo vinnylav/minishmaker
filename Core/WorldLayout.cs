@@ -51,6 +51,57 @@ namespace MinishMaker.Core
         {
             public string Room, Name;
             public int X, Y; // tiles inside the room
+            public Settings Set = new Settings();
+        }
+
+        /// <summary>What was filled in for a thing, a room, a cutscene or a step. Something that was never filled in reads as empty.</summary>
+        public class Settings
+        {
+            readonly SortedDictionary<string, string> values = new SortedDictionary<string, string>(StringComparer.Ordinal);
+
+            public string this[string key]
+            {
+                get { string v; return values.TryGetValue(key, out v) ? v : ""; }
+                set { if (string.IsNullOrEmpty(value)) values.Remove(key); else values[key] = value; }
+            }
+
+            public bool Any { get { return values.Count > 0; } }
+            public Settings Copy() { return Read(ToString().Split('|')); }
+
+            /// <summary>"|key=value" for each one. In a value, \n is a new line, \p is | and \\ is \.</summary>
+            public override string ToString()
+            {
+                return string.Concat(values.Select(v => "|" + v.Key + "=" + v.Value.Replace("\r", "").Replace("\\", "\\\\").Replace("\n", "\\n").Replace("|", "\\p")));
+            }
+
+            public static Settings Read(IEnumerable<string> parts)
+            {
+                var s = new Settings();
+                foreach (var p in parts)
+                {
+                    int at = p.IndexOf('=');
+                    if (at < 1) continue;
+                    var text = new StringBuilder();
+                    for (int i = at + 1; i < p.Length; i++)
+                        if (p[i] != '\\' || i + 1 == p.Length) text.Append(p[i]);
+                        else { i++; text.Append(p[i] == 'n' ? '\n' : p[i] == 'p' ? '|' : p[i]); }
+                    s[p.Substring(0, at)] = text.ToString();
+                }
+                return s;
+            }
+        }
+
+        public class Step
+        {
+            public string What;
+            public Settings Set = new Settings();
+        }
+
+        public class Scene
+        {
+            public string Name, Room;
+            public Settings Set = new Settings();
+            public List<Step> Steps = new List<Step>();
         }
 
         /// <summary>A stretch where two rooms touch. Side is seen from A: E means B is to the right, S means B is below.</summary>
@@ -70,6 +121,17 @@ namespace MinishMaker.Core
         public List<Marker> Markers = new List<Marker>();
         public List<Door> Doors = new List<Door>();
         public List<PlacedThing> Things = new List<PlacedThing>();
+        /// <summary>Music, light and so on, by room.</summary>
+        public SortedDictionary<string, Settings> Setups = new SortedDictionary<string, Settings>(StringComparer.Ordinal);
+        public List<Scene> Scenes = new List<Scene>();
+
+        public Settings SetupOf(string room)
+        {
+            Settings s;
+            if (!Setups.TryGetValue(room, out s)) Setups[room] = s = new Settings();
+            return s;
+        }
+
         /// <summary>The walls that Link can climb, as tiles inside each room.</summary>
         public Dictionary<string, HashSet<Point>> Climb = new Dictionary<string, HashSet<Point>>();
         /// <summary>Strokes that are not tiles yet, in world tiles: R road, W water, C cliff, G ground.</summary>
@@ -186,8 +248,70 @@ namespace MinishMaker.Core
                 add("The hat is outside its room. Put it somewhere else.", CapRoom);
             foreach (var r in Rooms.Where(r => !seen.Contains(r)))
                 add(name(r) + " can't be reached from the start.", r);
+            CheckStory(name, add);
             return notes;
         }
+
+        public static string Same(string signal) { return signal.Trim().ToLowerInvariant(); }
+
+        /// <summary>Every signal, by what turns it on and by what waits for it.</summary>
+        public void Signals(Action<string, PlacedRoom> on, Action<string, PlacedRoom> waits)
+        {
+            Action<Action<string, PlacedRoom>, string, string> tell = (to, signal, room) => { if (signal.Trim() != "") to(signal.Trim(), Find(room)); };
+            foreach (var t in Things)
+            {
+                tell(on, t.Set["sets"], t.Room);
+                foreach (var key in new[] { "when", "unless", "done" }) tell(waits, t.Set[key], t.Room);
+            }
+            foreach (var s in Setups) tell(on, s.Value["beaten"], s.Key);
+            foreach (var s in Scenes)
+            {
+                foreach (var set in new[] { s.Set }.Concat(s.Steps.Select(q => q.Set)))
+                    foreach (var key in new[] { "when", "unless" }) tell(waits, set[key], s.Room);
+                foreach (var q in s.Steps.Where(q => q.Set["off"] != "1")) tell(on, q.Set["signal"], s.Room);
+            }
+        }
+
+        void CheckStory(Func<PlacedRoom, string> name, Action<string, PlacedRoom> add)
+        {
+            var on = new HashSet<string>();
+            var told = new HashSet<string>();
+            Signals((s, r) => on.Add(Same(s)), (s, r) => { });
+            Signals((s, r) => { }, (s, r) =>
+            {
+                if (!on.Contains(Same(s)) && told.Add(Same(s))) add("Nothing turns on \"" + s + "\", which something waits for" + (r == null ? "." : " in " + name(r) + "."), r);
+            });
+            foreach (var t in Things)
+            {
+                var r = Find(t.Room);
+                if (r == null) continue;
+                if (t.Name == "door" && t.Set["when"] == "") add("A gate in " + name(r) + " never opens. Click it and pick what opens it.", r);
+                if ((t.Name == "switch" || t.Name == "button") && t.Set["sets"] == "") add("A switch in " + name(r) + " does nothing. Click it and name what it turns on.", r);
+                if (t.X >= r.W || t.Y >= r.H) add("Something you placed is outside " + name(r) + ".", r);
+                if (t.Set["scene"] != "" && !Scenes.Any(s => s.Room == t.Room && Same(s.Name) == Same(t.Set["scene"])))
+                    add("The cutscene \"" + t.Set["scene"] + "\" is not in " + name(r) + ".", r);
+            }
+            foreach (var room in Things.Where(t => t.Name == "person").GroupBy(t => t.Room))
+                if (Find(room.Key) != null && room.Select(t => t.Set["look"]).Distinct().Count() > MaxLooks)
+                    add(name(Find(room.Key)) + " has more than " + MaxLooks + " different characters, so some may not show.", Find(room.Key));
+            foreach (var s in Scenes)
+            {
+                var r = Find(s.Room);
+                if (r == null) continue;
+                var at = "Cutscene \"" + s.Name + "\" in " + name(r);
+                if (s.Steps.Count == 0) add(at + " has no steps yet.", r);
+                if (s.Set["start"] != "enter" && !Things.Any(t => t.Room == s.Room && Same(t.Set["scene"]) == Same(s.Name))) add(at + " is never started.", r);
+                var people = Things.Where(t => t.Room == s.Room && t.Name == "person").Select(t => Same(t.Set["id"])).ToList();
+                foreach (var who in s.Steps.Select(q => q.Set["who"]).Where(w => w != "" && Same(w) != "link" && !people.Contains(Same(w))).Distinct())
+                    add(at + " needs " + who + ", who isn't in the room.", r);
+                foreach (var q in s.Steps.Where(q => (q.What == "walk" || q.What == "put") && q.Set["x"] == "").Take(1))
+                    add(at + ": pick a place on the map for step " + (s.Steps.IndexOf(q) + 1) + ".", r);
+                foreach (var q in s.Steps.Where(q => q.What == "warp" && Find(q.Set["room"]) == null).Take(1))
+                    add(at + ": pick where step " + (s.Steps.IndexOf(q) + 1) + " sends Link.", r);
+            }
+        }
+
+        public const int MaxLooks = 6;
 
         /// <summary>Strokes as rows of tiles that are the same.</summary>
         public static List<KeyValuePair<char, Rectangle>> Runs(Dictionary<Point, char> strokes)
@@ -230,7 +354,14 @@ namespace MinishMaker.Core
             if (CapRoom != null)
                 sb.Append(string.Format(c, "cap|{0}|{1}|{2}\n", CapId, CapX, CapY));
             foreach (var t in Things)
-                sb.Append(string.Format(c, "thing|{0}|{1}|{2}|{3}\n", t.Room, t.Name, t.X, t.Y));
+                sb.Append(string.Format(c, "thing|{0}|{1}|{2}|{3}{4}\n", t.Room, t.Name, t.X, t.Y, t.Set));
+            foreach (var s in Setups.Where(s => s.Value.Any))
+                sb.Append("setup|" + s.Key + s.Value + "\n");
+            foreach (var s in Scenes)
+            {
+                sb.Append("scene|" + Clean(s.Name) + "|" + s.Room + s.Set + "\n");
+                foreach (var step in s.Steps) sb.Append("step|" + step.What + step.Set + "\n");
+            }
             foreach (var room in Climb.OrderBy(r => r.Key, StringComparer.Ordinal))
                 foreach (var t in room.Value.OrderBy(t => t.Y).ThenBy(t => t.X))
                 {
@@ -290,7 +421,16 @@ namespace MinishMaker.Core
                         w.StartId = p[1]; w.StartX = int.Parse(p[2], c); w.StartY = int.Parse(p[3], c);
                         break;
                     case "thing":
-                        w.Things.Add(new PlacedThing { Room = p[1], Name = p[2], X = int.Parse(p[3], c), Y = int.Parse(p[4], c) });
+                        w.Things.Add(new PlacedThing { Room = p[1], Name = p[2], X = int.Parse(p[3], c), Y = int.Parse(p[4], c), Set = Settings.Read(p.Skip(5)) });
+                        break;
+                    case "setup":
+                        w.Setups[p[1]] = Settings.Read(p.Skip(2));
+                        break;
+                    case "scene":
+                        w.Scenes.Add(new Scene { Name = p[1], Room = p[2], Set = Settings.Read(p.Skip(3)) });
+                        break;
+                    case "step":
+                        if (w.Scenes.Count > 0) w.Scenes[w.Scenes.Count - 1].Steps.Add(new Step { What = p[1], Set = Settings.Read(p.Skip(2)) });
                         break;
                     case "climb":
                         HashSet<Point> tiles;

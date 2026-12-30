@@ -66,6 +66,18 @@ namespace MinishMaker.Core
             pixels[(x * 4) + (y * bd.Stride) + 3] = c.A; //A
         }
 
+        /// <summary>A tile with a color of its own for every byte, as the tiny Minish houses have.</summary>
+        public void DrawFullColorTile(Bitmap b, Point p, int tile, Color[] colors, bool hflip, bool vflip)
+        {
+            for (int y = 0; y < 8; y++)
+                for (int x = 0; x < 8; x++)
+                {
+                    int at = tile * 64 + (vflip ? 7 - y : y) * 8 + (hflip ? 7 - x : x);
+                    int color = at < tilesetData.Length ? tilesetData[at] : 0;
+                    if (color < colors.Length) b.SetPixel(p.X + x, p.Y + y, color == 0 ? Color.Black : colors[color]);
+                }
+        }
+
         //draws a quarter tile
         public void DrawQuarterTile(ref Bitmap tileImg, Point p, int tnum, Color[] pal, int pnum, bool hflip, bool vflip, bool overwrite)
         {

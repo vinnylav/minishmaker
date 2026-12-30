@@ -610,7 +610,7 @@ namespace MinishMaker.UI
             Changed();
         }
 
-        string Ask(string title, string question, string text)
+        internal string Ask(string title, string question, string text, IWin32Window owner = null)
         {
             using (var f = new Form { Text = title, ClientSize = new Size(340, 104), FormBorderStyle = FormBorderStyle.FixedDialog, StartPosition = FormStartPosition.CenterParent, MinimizeBox = false, MaximizeBox = false })
             {
@@ -620,7 +620,7 @@ namespace MinishMaker.UI
                 f.Controls.AddRange(new Control[] { new Label { Text = question, Left = 12, Top = 12, AutoSize = true }, box, ok, no });
                 f.AcceptButton = ok;
                 f.CancelButton = no;
-                var answer = f.ShowDialog(this) == DialogResult.OK ? box.Text.Replace("|", "/").Trim() : "";
+                var answer = f.ShowDialog(owner ?? this) == DialogResult.OK ? box.Text.Replace("|", "/").Trim() : "";
                 return answer == "" ? null : answer;
             }
         }
@@ -631,12 +631,14 @@ namespace MinishMaker.UI
         {
             undo.Push(state ?? world.ToString());
             redo.Clear();
+            lastEdit = null;
         }
 
         void Step(Stack<string> from, Stack<string> to)
         {
             if (from.Count == 0) return;
             to.Push(world.ToString());
+            lastEdit = null;
             var path = world.SketchPath;
             int was = world.Fills;
             world = WorldLayout.Parse(from.Pop());
@@ -648,6 +650,12 @@ namespace MinishMaker.UI
         }
 
         void Changed()
+        {
+            CheckAgain();
+            main.ShowDetails();
+        }
+
+        void CheckAgain()
         {
             joints = null;
             if (undo.Count > 0 || redo.Count > 0) dirty = true;
@@ -665,6 +673,7 @@ namespace MinishMaker.UI
 
         public void SaveWorld()
         {
+            main.FinishDetails();
             world.Save(folder);
             dirty = false;
             Text = "World";
@@ -1545,6 +1554,8 @@ namespace MinishMaker.UI
                 if (world.CapId == gone.Id) world.CapId = "";
                 world.Things.RemoveAll(t => t.Room == gone.Id);
                 world.Climb.Remove(gone.Id);
+                world.Setups.Remove(gone.Id);
+                world.Scenes.RemoveAll(s => s.Room == gone.Id);
             }
             selected = null;
             Changed();

@@ -52,6 +52,7 @@ namespace MinishMaker.Core
         private MetaTileSet bg1MetaTiles;
         private byte[] bg2RoomData;
         private byte[] bg1RoomData;
+        private byte[] picture;
         private bool bg2Exists = false;
         private bool bg1Exists = false;
 
@@ -84,6 +85,8 @@ namespace MinishMaker.Core
                 throw new RoomException("No layers exist for this room, the room is highly likely invalid.");
             }
 
+            picture = metadata.GetPicture();
+
             Loaded = true; //do not load data a 2nd time for this room
         }
 
@@ -98,7 +101,9 @@ namespace MinishMaker.Core
             Bitmap bg1 = new Bitmap(metadata.PixelWidth, metadata.PixelHeight, PixelFormat.Format32bppArgb);
             Bitmap bg2 = new Bitmap(metadata.PixelWidth, metadata.PixelHeight, PixelFormat.Format32bppArgb);
 
-            if (showBg2 && bg2Exists)
+            if (showBg2 && picture != null)
+                DrawPicture(ref bg2);
+            else if (showBg2 && bg2Exists)
                 DrawLayer(ref bg2, areaIndex, bg2MetaTiles, bg2RoomData, false);
             if (showBg1 && bg1Exists)
             {
@@ -168,6 +173,23 @@ namespace MinishMaker.Core
                     }
                 }
             }
+        }
+
+        /// <summary>True if the ground is one picture, so that nothing can be drawn on it: the tiny Minish houses.</summary>
+        public bool GroundIsPicture { get { return picture != null; } }
+
+        // The picture is made of the hardware's own screens, each 32 by 32 tiles of 8 pixels.
+        private void DrawPicture(ref Bitmap b)
+        {
+            int columns = b.Width / 8, rows = b.Height / 8, across = columns > 32 ? 2 : 1;
+            for (int y = 0; y < rows; y++)
+                for (int x = 0; x < columns; x++)
+                {
+                    int at = ((y / 32 * across + x / 32) * 1024 + y % 32 * 32 + x % 32) * 2;
+                    if (at + 1 >= picture.Length) continue;
+                    int tile = picture[at] | picture[at + 1] << 8;
+                    tset.DrawFullColorTile(b, new Point(x * 8, y * 8), tile & 0x3FF, pset.Palettes, (tile & 0x400) != 0, (tile & 0x800) != 0);
+                }
         }
 
         //used for 0D-10, etc.

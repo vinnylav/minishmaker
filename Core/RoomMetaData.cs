@@ -341,6 +341,11 @@ namespace MinishMaker.Core
             return paletteSetID;
         }
 
+        private AddrData? pictureAddr;
+
+        /// <summary>The ground of a tiny Minish house, which is one picture and not made of map tiles. Null for every other room.</summary>
+        public byte[] GetPicture() { return pictureAddr == null ? null : DataHelper.GetData((AddrData)pictureAddr); }
+
         public bool GetBG2Data(ref byte[] bg2RoomData, ref MetaTileSet bg2MetaTiles)
         {
             if (bg2RoomDataAddr != null)
@@ -789,6 +794,9 @@ namespace MinishMaker.Core
                 case 0x02002F00:
                     this.bg1RoomDataAddr = data;
                     this.bg1Use20344B0 = true;
+                    break;
+                case 0x02019EE0:
+                    this.pictureAddr = data;
                     break;
                 default:
                     Debug.Write("Unhandled room data addr: ");
