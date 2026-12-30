@@ -29,7 +29,7 @@ Selecting many rooms (World window): use Box select or Lasso select, or hold Shi
 - Drawing map: the Climbable brush. Paint over any wall and Link can climb it in the game. Its picture stays the same.
 - Drawing map: move the tile panel to the left, the right or its own window (drag its top bar, or View > Tile panel), and resize it and the room list by their edges.
 - Every number box: the up and down keys change the value, and Shift makes bigger steps.
-- "Place things": drag anything you placed to another tile to move it. A click without dragging still opens its menu. Fixed: clicking the drawing map with no tile under the mouse could crash.
+- "Place things": drag anything you placed to another tile to move it. A click without dragging shows its properties. Fixed: clicking the drawing map with no tile under the mouse could crash.
 - World window: "Rough in". Paint roads, water, cliffs and ground across the whole board, then press "Fill rooms" to turn the strokes into tiles. "Tiles" picks which tile each area uses.
 - Help > "Update app": gets the newest version from GitHub. "Update ready" at the top right means there is one.
 - Help > "Update app from a zip": pick a newer MinishMaker-World.zip, still zipped. MinishMaker saves your work, swaps itself for the new version and opens the same room again.
@@ -38,3 +38,5 @@ Selecting many rooms (World window): use Box select or Lasso select, or hold Shi
 - Signals join things together. A signal is a name you make up. A switch, a talk, a cutscene or beating all enemies turns it on, and a gate, a character or a cutscene can wait for it.
 - The insides of the tiny Minish houses show on the map. They are one picture, so you can place things in them but not draw.
 - While "Place things" is on, Undo and Redo work on the World board.
+- Drawing map: right-click anything marked on it, the original game's enemies, objects and people included, to see its properties, move it, change it or remove it. "Place things" doesn't have to be on.
+- Filled E, O and P circles are in your game, hollow ones are only in the original game. Each can be put in, moved, left out, or changed into something of your own.

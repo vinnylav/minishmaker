@@ -533,6 +533,8 @@ namespace MinishMaker.Core
             metadata.RemoveChestData(data);
         }
 
+        public List<ObjectData>[] OriginalLists() { return metadata.OriginalLists(); }
+
         public List<ObjectData> GetList1Data()
         {
             return metadata.List1Information;

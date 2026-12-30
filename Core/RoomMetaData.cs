@@ -284,6 +284,7 @@ namespace MinishMaker.Core
 
             int roomWarpTableAddrLoc = areaWarpTableAddr + (roomIndex << 2);
 
+            entityTable = roomEntityTableAddr;
             LoadGroup(r, roomEntityTableAddr, 0xFF, DataType.list1Data, 0x10, List1Binding);
             LoadGroup(r, roomEntityTableAddr + 4, 0xFF, DataType.list2Data, 0x10, List2Binding);
             LoadGroup(r, roomEntityTableAddr + 8, 0xFF, DataType.list3Data, 0x10, List3Binding);
@@ -291,6 +292,23 @@ namespace MinishMaker.Core
             LoadGroup(r, roomEntityTableAddr + 12, 0x0, DataType.chestData, 0x08, ChestBinding);
             //technically not a group but should work with the function
             LoadGroup(r, roomWarpTableAddrLoc, 0xFF, DataType.warpData, 20, WarpBinding);
+        }
+
+        int entityTable;
+
+        /// <summary>The three lists of what the original game keeps in this room, as the ROM has them.</summary>
+        public List<ObjectData>[] OriginalLists()
+        {
+            var lists = new[] { new List<ObjectData>(), new List<ObjectData>(), new List<ObjectData>() };
+            var r = ROM.Instance.reader;
+            if (entityTable == 0) return lists;
+            for (int i = 0; i < 3; i++)
+            {
+                int at = r.ReadAddr(entityTable + i * 4);
+                if (at == 0) continue;
+                for (var data = r.ReadBytes(16, at); data[0] != 0xFF && lists[i].Count < 255; data = r.ReadBytes(16)) lists[i].Add(new ObjectData(data, 0));
+            }
+            return lists;
         }
 
         public void LoadGroup(Reader r, int addr, byte terminator, DataType dataType, int size, Action<byte[], int> bindingFunc)

@@ -6,17 +6,10 @@ using MinishMaker.Core;
 
 namespace MinishMaker.UI
 {
-    /// <summary>While "Place things" is on, anything that was placed can be dragged to another tile.</summary>
+    /// <summary>While "Place things" is on, every mark can be dragged to another tile.</summary>
     public partial class MainWindow
     {
-        class Grab
-        {
-            public string Name, Text;
-            public Color Color;
-            public Action<Point> Move;
-        }
-
-        Grab grab;
+        MapMark grab;
         Point grabFrom;
         Room grabRoom;
         bool grabMoved;
@@ -36,41 +29,6 @@ namespace MinishMaker.UI
             return new Point(at % currentRoom.roomSize.X, at / currentRoom.roomSize.X);
         }
 
-        /// <summary>What a drag from this tile takes along: the mark that is drawn on top.</summary>
-        Grab GrabAt(Point t)
-        {
-            int area = currentArea, room = currentRoom.Index;
-            var board = Board();
-            if (board.HasCap(area, room, t))
-                return new Grab { Name = "The hat", Text = "H", Color = Color.LimeGreen, Move = to => board.CapAt(area, room, to) };
-            if (board.HasStart(area, room, t))
-                return new Grab { Name = "The start", Text = "S", Color = Color.DeepSkyBlue, Move = to => board.StartAt(area, room, to) };
-            var link = board.LinksAt(area, room, t).LastOrDefault();
-            if (link != null)
-                return new Grab
-                {
-                    Name = char.ToUpper(link.Name[0]) + link.Name.Substring(1), Text = link.Name.Split(' ').Last(),
-                    Color = link.Door.Ring ? Color.Gold : Color.White, Move = to => board.MoveLink(link, to)
-                };
-            var thing = board.ThingAt(area, room, t);
-            if (thing != null)
-                return new Grab
-                {
-                    Name = thing.Set["id"] != "" ? thing.Set["id"] : Thing.NameOf(thing.Name), Text = Thing.Short(thing), Color = Thing.ColorOf(thing.Name),
-                    Move = to =>
-                    {
-                        // A gate or a spot can be held by any of its tiles.
-                        to = new Point(Math.Max(0, to.X + thing.X - t.X), Math.Max(0, to.Y + thing.Y - t.Y));
-                        var there = board.ThingAt(area, room, to);
-                        if (there != null && there != thing) throw new InvalidOperationException("Something else is already on that tile.");
-                        board.MoveThing(thing, to);
-                        if (Thing.IsStory(thing.Name)) ShowThing(to);
-                    }
-                };
-            if (ChestAt(t) >= 0) return new Grab { Name = "The chest", Text = "C", Color = Color.SaddleBrown, Move = to => MoveChest(t, to) };
-            return null;
-        }
-
         void MoveChest(Point from, Point to)
         {
             if (ChestAt(to) >= 0) throw new InvalidOperationException("There is already a chest on that tile.");
@@ -81,11 +39,11 @@ namespace MinishMaker.UI
             ChestsChanged();
         }
 
-        /// <summary>True if the button went down on something that can be dragged. Its menu then waits until the button comes up.</summary>
+        /// <summary>True if the button went down on something that can be dragged. A press without a drag shows its properties.</summary>
         bool StartGrab(Point t)
         {
             LetGo();
-            grab = GrabAt(t);
+            grab = MarksAt(t).FirstOrDefault(m => m.Move != null); // the one on top
             grabFrom = t;
             grabRoom = currentRoom;
             return grab != null;
@@ -107,16 +65,9 @@ namespace MinishMaker.UI
             bool moved = grabMoved, same = currentRoom == grabRoom;
             LetGo();
             if (!same) return;
-            var clicked = moved ? null : Board().ThingAt(currentArea, currentRoom.Index, from);
-            if (clicked != null && Thing.IsStory(clicked.Name)) { ShowThing(from); return; } // its settings; a right-click opens the menu
-            if (!moved) { TryPlace(() => PlaceMenu(from).Show(mapGridBox, mouse)); return; }
+            if (!moved) { TryPlace(() => ShowMark(held.Key, from)); return; } // its properties; a right-click opens the menu
             if (tile == null || tile == from) { statusText.Text = held.Name + " stays where it was."; return; }
-            TryPlace(() =>
-            {
-                held.Move(tile.Value);
-                mapGridBox.SelectedIndex = tile.Value.Y * currentRoom.roomSize.X + tile.Value.X;
-                statusText.Text = held.Name + " moved to column " + (tile.Value.X + 1) + ", row " + (tile.Value.Y + 1) + ".";
-            });
+            TryPlace(() => Moved(held, tile.Value));
         }
 
         void LetGo()

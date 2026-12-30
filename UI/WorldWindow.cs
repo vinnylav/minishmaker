@@ -1383,7 +1383,7 @@ namespace MinishMaker.UI
                     if (ShownWalls().Any(q => Near(q, e.Location)))
                         hint.Text = "This wall looks solid until Link bombs it." + (original == null ? "" : " " + hint.Text);
                     var has = OriginalNames(TileAt(e.Location));
-                    if (has != "" && original == null) hint.Text = "In the original game: " + has + ". Not in yours unless you keep it.";
+                    if (has != "" && original == null) hint.Text = "In the original game: " + has + ".";
                     if (shrink != null) hint.Text = "Link can shrink here, at " + shrink.Kind + "." + (original == null ? "" : " " + hint.Text);
                     board.Cursor = original != null || DoorAt(e.Location, out far) != null || JointAt(e.Location) != null ? Cursors.Hand : Cursors.Default;
                     return;
@@ -1555,6 +1555,7 @@ namespace MinishMaker.UI
                 world.Things.RemoveAll(t => t.Room == gone.Id);
                 world.Climb.Remove(gone.Id);
                 world.Setups.Remove(gone.Id);
+                foreach (var key in world.Own.Keys.Where(k => k.StartsWith(gone.Id + "|")).ToList()) world.Own.Remove(key);
                 world.Scenes.RemoveAll(s => s.Room == gone.Id);
             }
             selected = null;

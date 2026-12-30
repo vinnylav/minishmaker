@@ -125,6 +125,24 @@ namespace MinishMaker.Core
         public SortedDictionary<string, Settings> Setups = new SortedDictionary<string, Settings>(StringComparer.Ordinal);
         public List<Scene> Scenes = new List<Scene>();
 
+        /// <summary>What was changed about the things that the original rooms have, by "room|list|number".</summary>
+        public SortedDictionary<string, Settings> Own = new SortedDictionary<string, Settings>(StringComparer.Ordinal);
+
+        public Settings OwnOf(string room, int list, int number)
+        {
+            Settings s;
+            var key = room + "|" + list + "|" + number;
+            if (!Own.TryGetValue(key, out s)) Own[key] = s = new Settings();
+            return s;
+        }
+
+        /// <summary>The same for looking only: it adds nothing.</summary>
+        public Settings PeekOwn(string room, int list, int number)
+        {
+            Settings s;
+            return Own.TryGetValue(room + "|" + list + "|" + number, out s) ? s : null;
+        }
+
         public Settings SetupOf(string room)
         {
             Settings s;
@@ -357,6 +375,8 @@ namespace MinishMaker.Core
                 sb.Append(string.Format(c, "thing|{0}|{1}|{2}|{3}{4}\n", t.Room, t.Name, t.X, t.Y, t.Set));
             foreach (var s in Setups.Where(s => s.Value.Any))
                 sb.Append("setup|" + s.Key + s.Value + "\n");
+            foreach (var s in Own.Where(s => s.Value.Any))
+                sb.Append("own|" + s.Key + s.Value + "\n");
             foreach (var s in Scenes)
             {
                 sb.Append("scene|" + Clean(s.Name) + "|" + s.Room + s.Set + "\n");
@@ -425,6 +445,9 @@ namespace MinishMaker.Core
                         break;
                     case "setup":
                         w.Setups[p[1]] = Settings.Read(p.Skip(2));
+                        break;
+                    case "own":
+                        w.Own[p[1] + "|" + p[2] + "|" + p[3]] = Settings.Read(p.Skip(4));
                         break;
                     case "scene":
                         w.Scenes.Add(new Scene { Name = p[1], Room = p[2], Set = Settings.Read(p.Skip(3)) });
