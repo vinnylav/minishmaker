@@ -8,13 +8,31 @@ using MinishMaker.Core;
 
 namespace MinishMaker.UI
 {
-    /// <summary>Something that a room of the original game holds. Our build leaves these out unless they are kept.</summary>
+    /// <summary>Something that a room of the original game holds. Our build leaves these out unless they are put back.</summary>
     public class Original
     {
         public int X, Y; // pixels in the room
+        public int List, Number; // where the room keeps it
+        public ObjectData Data;
         public string Name, Keep; // Keep is the matching entry of Thing.All, if there is one
         public char Kind;         // E enemy, O object, P person
-        public Point Tile { get { return new Point(X / 16, Y / 16); } }
+
+        /// <summary>Where it is in the user's world: its own place, unless it was moved.</summary>
+        public Point PlaceIn(WorldLayout world, string room)
+        {
+            var own = world == null ? null : world.PeekOwn(room, List, Number);
+            return own == null || own["x"] == "" ? new Point(X, Y) : new Point(int.Parse(own["x"]), int.Parse(own["y"]));
+        }
+
+        /// <summary>Whether it is in the built game: when it was put back, or when the room keeps everything it had.</summary>
+        public bool IsIn(WorldLayout world, string room)
+        {
+            if (world == null) return false;
+            var own = world.PeekOwn(room, List, Number);
+            if (own != null && own["in"] != "") return own["in"] == "1";
+            WorldLayout.Settings setup;
+            return world.Setups.TryGetValue(room, out setup) && setup["keep"] == "1";
+        }
 
         static readonly string[] Objects = {
             "Item on the ground", "Death fx", "Shop item", "Button", "Minish emoticon", "Pot", "Ezlo cap", "Pushed block",
@@ -118,9 +136,11 @@ namespace MinishMaker.UI
         public static List<Original> In(Room room)
         {
             var found = new List<Original>();
-            foreach (var list in new[] { room.GetList1Data(), room.GetList2Data(), room.GetList3Data() })
-                foreach (var o in list)
+            var lists = room.OriginalLists();
+            for (int which = 0; which < 3; which++)
+                for (int number = 0; number < lists[which].Count; number++)
                 {
+                    var o = lists[which][number];
                     int type = o.objectType & 15;
                     var names = type == 3 ? Enemies : type == 6 ? Objects : type == 7 ? People : null;
                     if (names == null || o.pixelX >= room.roomSize.X * 16 || o.pixelY >= room.roomSize.Y * 16) continue;
@@ -129,27 +149,31 @@ namespace MinishMaker.UI
                     Match.TryGetValue(type << 16 | o.objectId << 8 | o.d1item, out keep);
                     if (name == "") name = (type == 3 ? "Unnamed enemy " : type == 6 ? "Unnamed object " : "Unnamed person ") + o.objectId.ToString("X2");
                     if (type == 6 && o.objectId == 0)
-                        name = keep != null ? Thing.NameOf(keep) : ((ItemType)o.d1item) + " on the ground";
-                    if (found.Any(q => q.X == o.pixelX && q.Y == o.pixelY && q.Name == name)) continue;
-                    found.Add(new Original { X = o.pixelX, Y = o.pixelY, Name = name, Keep = keep, Kind = type == 3 ? 'E' : type == 6 ? 'O' : 'P' });
+                    {
+                        name = keep != null ? Thing.NameOf(keep) : MainWindow.Words((ItemType)o.d1item) + " on the ground";
+                        name += o.d3 == 7 ? ", buried" : o.d3 == 8 ? ", under water" : "";
+                    }
+                    found.Add(new Original { List = which, Number = number, Data = o, X = o.pixelX, Y = o.pixelY, Name = name, Keep = keep, Kind = type == 3 ? 'E' : type == 6 ? 'O' : 'P' });
                 }
             return found;
         }
 
         static readonly Color[] Colors = { Color.FromArgb(255, 72, 72), Color.FromArgb(72, 224, 255), Color.FromArgb(120, 255, 96) };
 
-        /// <summary>A hollow circle with a letter, so that it can't be mistaken for something of yours.</summary>
-        public void Draw(Graphics g, PointF p, float r)
+        public Color Color { get { return Colors["EOP".IndexOf(Kind)]; } }
+
+        /// <summary>A circle with a letter: full if it is in your game, hollow if only the original game has it.</summary>
+        public void Draw(Graphics g, PointF p, float r, bool isIn)
         {
-            var color = Colors["EOP".IndexOf(Kind)];
+            var color = Color;
             if (r < 5)
             {
                 using (var fill = new SolidBrush(color)) g.FillEllipse(fill, p.X - 2, p.Y - 2, 4, 4);
                 return;
             }
-            using (var back = new SolidBrush(Color.FromArgb(150, 0, 0, 0))) g.FillEllipse(back, p.X - r, p.Y - r, r * 2, r * 2);
-            using (var pen = new Pen(color, 1.5f)) g.DrawEllipse(pen, p.X - r, p.Y - r, r * 2, r * 2);
-            using (var ink = new SolidBrush(color))
+            using (var back = new SolidBrush(isIn ? color : Color.FromArgb(150, 0, 0, 0))) g.FillEllipse(back, p.X - r, p.Y - r, r * 2, r * 2);
+            using (var pen = new Pen(isIn ? Color.Black : color, 1.5f)) g.DrawEllipse(pen, p.X - r, p.Y - r, r * 2, r * 2);
+            using (var ink = new SolidBrush(isIn ? Color.Black : color))
             using (var font = new Font(FontFamily.GenericSansSerif, r * 1.35f, FontStyle.Bold, GraphicsUnit.Pixel))
             using (var middle = new StringFormat { FormatFlags = StringFormatFlags.NoWrap | StringFormatFlags.NoClip, Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
                 g.DrawString(Kind.ToString(), font, ink, new RectangleF(p.X - r - 4, p.Y - r, r * 2 + 8, r * 2 + 1), middle);
@@ -171,9 +195,9 @@ namespace MinishMaker.UI
             mapGridBox.MouseMove += (s, e) =>
             {
                 int at = mapGridBox.HoverIndex;
-                if (Linking || e.Button != MouseButtons.None || currentRoom == null || at < 0) return;
+                if (Linking || placePick != null || e.Button != MouseButtons.None || currentRoom == null || at < 0) return;
                 var here = OriginalsAt(new Point(at % currentRoom.roomSize.X, at / currentRoom.roomSize.X));
-                if (here.Count > 0) statusText.Text = "In the original game: " + string.Join(", ", here.Select(o => o.Name)) + ". Not in yours unless you keep it.";
+                if (here.Count > 0) statusText.Text = "In the original game: " + string.Join(", ", here.Select(o => o.Name + (o.IsIn(World, HereId) ? " (in your game too)" : " (not in your game)")).Distinct()) + ". Right-click for more.";
                 else if (statusText.Text.StartsWith("In the original game: ")) statusText.Text = "";
             };
         }
@@ -185,7 +209,18 @@ namespace MinishMaker.UI
             return originals;
         }
 
-        List<Original> OriginalsAt(Point tile) { return Originals().Where(o => o.Tile == tile).ToList(); }
+        List<Original> OriginalsAt(Point tile)
+        {
+            // Some stand between two tiles, and then either one will do.
+            var near = new Rectangle(tile.X * 16 - 4, tile.Y * 16 - 4, 24, 24);
+            return Originals().Where(o => near.Contains(PlaceOf(o))).OrderBy(o => TileOf(PlaceOf(o)) == tile ? 0 : 1).ToList();
+        }
+
+        static Point TileOf(Point pixel) { return new Point(pixel.X / 16, pixel.Y / 16); }
+
+        string HereId { get { return WorldWindow.IdOf(currentArea, currentRoom.Index); } }
+
+        Point PlaceOf(Original o) { return o.PlaceIn(World, HereId); }
     }
 
     public partial class WorldWindow
@@ -208,7 +243,10 @@ namespace MinishMaker.UI
                 PointF a = at(r.X, r.Y), b = at(r.X + r.W, r.Y + r.H);
                 if (b.X < 0 || b.Y < 0 || a.X > board.Width || a.Y > board.Height) continue;
                 foreach (var o in OriginalsIn(r))
-                    if (o.X < r.W * 16 && o.Y < r.H * 16) o.Draw(g, at(r.X + o.X / 16.0, r.Y + o.Y / 16.0), z >= 8 ? 7 : 3);
+                {
+                    var p = o.PlaceIn(world, r.Id);
+                    if (p.X < r.W * 16 && p.Y < r.H * 16) o.Draw(g, at(r.X + p.X / 16.0, r.Y + p.Y / 16.0), z >= 8 ? 7 : 3, o.IsIn(world, r.Id));
+                }
             }
         }
 
@@ -216,7 +254,8 @@ namespace MinishMaker.UI
         string OriginalNames(Point tile)
         {
             var r = !showContents.Checked || zoom < 2 ? null : world.Rooms.LastOrDefault(q => Visible(q) && q.Bounds.Contains(tile));
-            return r == null ? "" : string.Join(", ", OriginalsIn(r).Where(o => o.Tile == new Point(tile.X - r.X, tile.Y - r.Y)).Select(o => o.Name));
+            return r == null ? "" : string.Join(", ", OriginalsIn(r).Where(o => { var p = o.PlaceIn(world, r.Id); return p.X / 16 == tile.X - r.X && p.Y / 16 == tile.Y - r.Y; })
+                .Select(o => o.Name + (o.IsIn(world, r.Id) ? " (in your game too)" : " (not in your game)")).Distinct());
         }
     }
 }

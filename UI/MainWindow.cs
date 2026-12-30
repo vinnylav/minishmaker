@@ -926,6 +926,25 @@ namespace MinishMaker.UI
         }
 
         #region MapInteraction
+        /// <summary>Picks up a tile of the map to draw with.</summary>
+        void TakeTile(int at)
+        {
+            var tsTileWidth = tileMaps[0].Width / 16;
+            selectedTileData = currentRoom.GetTileData(selectedLayer, at * 2);//*2 as each tile is 2 bytes
+            mapGridBox.SelectedIndex = at;
+            var newX = selectedTileData % tsTileWidth;
+            var newY = (selectedTileData - newX) / tsTileWidth;
+            // bad practice, entire map selection functions could do with refactor like the tile selection
+            if (selectedLayer == 2)
+            {
+                bottomTileGridBox.SelectedIndex = selectedTileData;
+            }
+            else
+            {
+                topTileGridBox.SelectedIndex = selectedTileData;
+            }
+        }
+
         private void mapGridBox_MouseDown(object sender, MouseEventArgs e)
         {
             if (currentRoom == null)
@@ -937,26 +956,11 @@ namespace MinishMaker.UI
             if (HoverTile() == null) // the mouse is not on a tile
                 return;
 
-            var tsTileWidth = tileMaps[0].Width / 16;
-
             lastTilePos = mapGridBox.GetIndexPoint(mapGridBox.HoverIndex);
 
             if (e.Button == MouseButtons.Right)
             {
-                selectedTileData = currentRoom.GetTileData(selectedLayer, mapGridBox.HoverIndex * 2);//*2 as each tile is 2 bytes
-                mapGridBox.SelectedIndex = mapGridBox.HoverIndex;
-                var newX = selectedTileData % tsTileWidth;
-                var newY = (selectedTileData - newX) / tsTileWidth;
-                // bad practice, entire map selection functions could do with refactor like the tile selection
-                if (selectedLayer == 2)
-                {
-                    bottomTileGridBox.SelectedIndex = selectedTileData;
-                }
-                else
-                {
-                    topTileGridBox.SelectedIndex = selectedTileData;
-                }
-
+                TakeTile(mapGridBox.HoverIndex);
             }
             else if (e.Button == MouseButtons.Left)
             {

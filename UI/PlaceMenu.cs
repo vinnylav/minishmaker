@@ -31,7 +31,7 @@ namespace MinishMaker.UI
         static KeyValuePair<string, ItemType[]> Group(string name, params ItemType[] items) { return new KeyValuePair<string, ItemType[]>(name, items); }
 
         /// <summary>"PieceOfHeart" becomes "Piece of heart".</summary>
-        static string Words(ItemType item)
+        internal static string Words(ItemType item)
         {
             string name = item.ToString(), text = "";
             for (int i = 0; i < name.Length; i++)
@@ -47,7 +47,7 @@ namespace MinishMaker.UI
             placeButton = new ToolStripButton("Place things")
             {
                 CheckOnClick = true, DisplayStyle = ToolStripItemDisplayStyle.Text,
-                ToolTipText = "While this is on, click a tile to place something, or drag something you placed to move it.\nCtrl + right-click does the same at any time."
+                ToolTipText = "While this is on, click a tile to place something, click a mark to see its properties, or drag it to move it.\nCtrl + right-click does the same at any time."
             };
             placeButton.CheckedChanged += (s, e) =>
             {
@@ -115,12 +115,19 @@ namespace MinishMaker.UI
                 return placeClick = true;
             }
             bool ctrl = e.Button == MouseButtons.Right && (ModifierKeys & Keys.Control) != 0;
-            if (!ctrl && !placeButton.Checked) return false;
+            if (!ctrl && !placeButton.Checked)
+            {
+                // A right-click on a mark is about that mark. Anywhere else it picks up the tile.
+                var marks = e.Button != MouseButtons.Right || pasting ? null : MarkMenu(tile);
+                if (marks == null) return false;
+                mapGridBox.SelectedIndex = index;
+                marks.Show(mapGridBox, e.Location);
+                return placeClick = true;
+            }
             placeClick = true;
             mapGridBox.SelectedIndex = index;
-            bool held = false;
-            if (e.Button == MouseButtons.Left) TryPlace(() => held = StartGrab(tile));
-            if (!held) TryPlace(() => PlaceMenu(tile).Show(mapGridBox, e.Location));
+            if (!ctrl && e.Button == MouseButtons.Left && StartGrab(tile)) return true;
+            TryPlace(() => PlaceMenu(tile).Show(mapGridBox, e.Location));
             return true;
         }
 
@@ -133,13 +140,14 @@ namespace MinishMaker.UI
             menu.Items.Add(new ToolStripMenuItem("Column " + (t.X + 1) + ", row " + (t.Y + 1)) { Enabled = false });
             menu.Items.Add(new ToolStripSeparator());
 
-            foreach (var o in OriginalsAt(t))
+            var marks = MarksAt(t);
+            foreach (var m in marks)
             {
-                var kept = Thing.Find(o.Keep);
-                menu.Items.Add(new ToolStripMenuItem("Original game: " + o.Name + (kept == null ? " (can't be kept yet)" : "")) { Enabled = false });
-                if (kept != null) add(menu.Items, "Keep it in my game", () => { board.PutThing(area, room, t, kept); statusText.Text = kept.Name + " kept."; });
-                menu.Items.Add(new ToolStripSeparator());
+                var sub = new ToolStripMenuItem((m.Key.StartsWith("original") ? "Original game: " : "") + m.Name);
+                AddMark(sub.DropDownItems, m, t);
+                menu.Items.Add(sub);
             }
+            if (marks.Count > 0) menu.Items.Add(new ToolStripSeparator());
 
             int chest = ChestAt(t);
             Action<string, Action<ItemType>> items = (text, pick) =>
@@ -307,16 +315,22 @@ namespace MinishMaker.UI
             return b;
         }
 
+        void WallDrawn(int layer)
+        {
+            if (layer == 1) Project.Instance.AddPendingChange(new Bg1DataChange(currentArea, currentRoom.Index));
+            else Project.Instance.AddPendingChange(new Bg2DataChange(currentArea, currentRoom.Index));
+            mapLayers = currentRoom.DrawRoom(currentArea, true, true);
+            UpdateViewLayer(viewLayer);
+            EndStroke();
+        }
+
         public void PutWall(Point t, int centre)
         {
             EndStroke();
             BeginStroke();
             foreach (var p in WallTiles())
                 currentRoom.SetTileData(2, ((t.Y + p.Y) * currentRoom.roomSize.X + t.X + p.X) * 2, centre + p.Y * 16 + p.X);
-            Project.Instance.AddPendingChange(new Bg2DataChange(currentArea, currentRoom.Index));
-            mapLayers = currentRoom.DrawRoom(currentArea, true, true);
-            UpdateViewLayer(viewLayer);
-            EndStroke();
+            WallDrawn(2);
             statusText.Text = "Link can bomb this wall open from below. To hide a cave in it, add an entrance on this tile.";
         }
 
@@ -326,7 +340,7 @@ namespace MinishMaker.UI
         {
             if (currentRoom == null) return;
             DrawCollision(g);
-            foreach (var o in Originals()) o.Draw(g, new PointF(o.X, o.Y), 7);
+            foreach (var o in Originals()) o.Draw(g, PlaceOf(o), 7, o.IsIn(World, HereId));
             foreach (var w in BombWalls.In(currentRoom)) BombWalls.Draw(g, new PointF(w.X * 16 + 8, w.Y * 16 - 8), 5);
             foreach (var c in currentRoom.GetChestData().Where(IsChest))
                 Mark(g, (c.chestLocation & 63) * 16, (c.chestLocation >> 6) * 16, Color.SaddleBrown, "C");
@@ -360,10 +374,23 @@ namespace MinishMaker.UI
             return type == null ? -1 : type[0] | type[1] << 8;
         }
 
-        /// <summary>The middle tile of each wall in a room.</summary>
-        public static List<Point> In(Room room)
+        public class Wall { public int X, Y, Layer; public Point Front; }
+
+        /// <summary>The way to the front of a wall, by the type of its middle tile.</summary>
+        static Point FrontOf(int kind)
         {
-            var found = new List<Point>();
+            return FacingDown.Contains(kind) ? new Point(0, 1) : kind == 204 || kind == 264 ? new Point(0, -1) : new Point(kind == 223 || kind == 272 ? 1 : -1, 0);
+        }
+
+        /// <summary>The middle tile of each wall in a room.</summary>
+        public static List<Point> In(Room room) { return Walls(room).Select(w => new Point(w.X, w.Y)).ToList(); }
+
+        /// <summary>The wall whose cross is on this tile, or null. The cross covers the middle tile and the one above it.</summary>
+        public static Wall At(Room room, Point t) { return Walls(room).LastOrDefault(w => w.X == t.X && (w.Y == t.Y || w.Y == t.Y + 1)); }
+
+        public static List<Wall> Walls(Room room)
+        {
+            var found = new List<Wall>();
             var known = new Dictionary<int, bool>();
             int w = room.roomSize.X, h = room.roomSize.Y;
             for (int layer = 1; layer <= 2; layer++)
@@ -376,7 +403,7 @@ namespace MinishMaker.UI
                         int tile = room.GetTileData(layer, (y * w + x) * 2);
                         bool wall;
                         if (!known.TryGetValue(tile, out wall)) known[tile] = wall = Kinds.Contains(KindOf(room, layer, tile));
-                        if (wall) found.Add(new Point(x, y));
+                        if (wall) found.Add(new Wall { X = x, Y = y, Layer = layer, Front = FrontOf(KindOf(room, layer, tile)) });
                     }
             }
             return found;

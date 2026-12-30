@@ -23,7 +23,8 @@ namespace MinishMaker.UI
         ToolStrip sceneBar, stepBar;
         ToolStripItem[] needScene, needStep;
 
-        Point? detailTile;                 // the thing that is shown
+        Point? detailTile;                 // the mark that is shown
+        string detailKey = "thing";        // and which one of that tile, see MapMark.Key
         string sceneName;                  // the cutscene that is shown
         int stepAt;                        // 0 is how it starts, then the steps
         string detailRoom;                 // the room that the panel is about
@@ -42,6 +43,9 @@ namespace MinishMaker.UI
             thingFields = NewFields(ChangeThing);
             one.Controls.Add(thingFields);
             one.Controls.Add(detailTitle);
+            var back = new Button { Text = "Back to drawing", Dock = DockStyle.Bottom, Height = 28 };
+            back.Click += (s, e) => placeButton.Checked = false;
+            detailPanel.Controls.Add(back);
 
             var room = new TabPage("This room") { UseVisualStyleBackColor = true };
             roomFields = NewFields((key, value) => EditDetails("room " + detailRoom + key, w => w.SetupOf(detailRoom)[key] = value));
@@ -141,7 +145,7 @@ namespace MinishMaker.UI
 
         WorldLayout.PlacedThing DetailThing
         {
-            get { return worldWindow == null || detailTile == null || currentRoom == null ? null : worldWindow.ThingAt(currentArea, currentRoom.Index, detailTile.Value); }
+            get { return worldWindow == null || detailTile == null || detailKey != "thing" || currentRoom == null ? null : worldWindow.ThingAt(currentArea, currentRoom.Index, detailTile.Value); }
         }
 
         WorldLayout.Scene DetailScene
@@ -162,11 +166,7 @@ namespace MinishMaker.UI
         /// <summary>Shows the settings of the thing on this tile.</summary>
         public void ShowThing(Point t)
         {
-            FinishDetails();
-            detailTile = t;
-            if (!placeButton.Checked) placeButton.Checked = true;
-            detailTabs.SelectedIndex = 0;
-            ShowDetails();
+            ShowMark("thing", t);
         }
 
         /// <summary>Fills the panel from the World board. Nothing may be typed in it at that time, see FinishDetails.</summary>
@@ -180,10 +180,11 @@ namespace MinishMaker.UI
             if (detailTabs.SelectedIndex == 0)
             {
                 var thing = DetailThing;
+                var mark = DetailMark;
                 var fields = thing == null ? null : StoryFields.Of(thing.Name, ScenesHere());
-                detailTitle.Text = thing == null ? "Nothing picked" : Thing.NameOf(thing.Name);
-                thingFields.Fill(fields ?? new List<Field> { Field.Note(thing != null ? "There is nothing to set up for this. Right-click it to change or remove it."
-                    : "Click a tile to put something there. Click a character, sign, switch or gate to set it up here.") }, thing == null ? new WorldLayout.Settings() : thing.Set);
+                detailTitle.Text = mark == null ? "Nothing picked" : fields != null ? Thing.NameOf(thing.Name) : mark.Name;
+                if (mark == null) thingFields.Fill(new[] { Field.Note("Click a tile to put something there. Click anything that is marked on the map to see and change its properties here.") }, new WorldLayout.Settings());
+                else thingFields.Fill((fields ?? mark.Fields).Concat(ButtonsOf(mark, detailTile.Value)), fields != null ? thing.Set : mark.Values);
             }
             else if (detailTabs.SelectedIndex == 1) roomFields.Fill(StoryFields.Room, World.SetupOf(detailRoom));
             else ShowScene();
@@ -260,7 +261,13 @@ namespace MinishMaker.UI
         void ChangeThing(string key, string value)
         {
             var thing = DetailThing;
-            if (thing == null) return;
+            if (thing == null || !Thing.IsStory(thing.Name))
+            {
+                var mark = DetailMark;
+                // Later, because the panel shows something else then.
+                if (mark != null) BeginInvoke((Action)(() => TryPlace(() => { try { mark.Change(key, value); } finally { ShowDetails(); } })));
+                return;
+            }
             if (key == "id")
             {
                 var old = thing.Set["id"];
@@ -406,7 +413,7 @@ namespace MinishMaker.UI
         {
             var step = DetailStep;
             if (step == null) return;
-            var home = detailRoom;
+            var home = pickHome = detailRoom;
             bool away = step.What == "warp";
             statusText.Text = away ? "Open the room that Link goes to, and click the tile he arrives on. Esc cancels." : "Now click the tile on the map. Esc cancels.";
             placePick = (area, room, t) =>
@@ -448,7 +455,7 @@ namespace MinishMaker.UI
         {
             if (placePick == null) return false;
             placePick = null;
-            if (detailRoom != null) GoHome(detailRoom);
+            if (pickHome != null) GoHome(pickHome);
             statusText.Text = "No place picked.";
             ShowDetails();
             mapGridBox.Invalidate();
@@ -469,8 +476,11 @@ namespace MinishMaker.UI
             }
             if (!placeButton.Checked) return;
             var thing = DetailThing;
-            if (detailTabs.SelectedIndex == 0 && thing != null)
-                using (var pen = new Pen(Color.White, 2)) g.DrawRectangle(pen, thing.X * 16 - 1, thing.Y * 16 - 1, 18, 18);
+            if (detailTabs.SelectedIndex == 0 && DetailMark != null)
+            {
+                var spot = thing == null ? detailTile.Value : new Point(thing.X, thing.Y);
+                using (var pen = new Pen(Color.White, 2)) g.DrawRectangle(pen, spot.X * 16 - 1, spot.Y * 16 - 1, 18, 18);
+            }
             var scene = DetailScene;
             if (detailTabs.SelectedIndex != 2 || scene == null || scene.Room != id) return;
             var at = World.Things.Where(t => t.Room == id && t.Name == "person" && t.Set["id"] != "").GroupBy(t => WorldLayout.Same(t.Set["id"])).ToDictionary(t => t.Key, t => new Point(t.First().X, t.First().Y));

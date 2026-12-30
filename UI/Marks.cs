@@ -1,0 +1,361 @@
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Linq;
+using System.Windows.Forms;
+using MinishMaker.Core;
+using MinishMaker.Core.ChangeTypes;
+
+namespace MinishMaker.UI
+{
+    /// <summary>Every mark on the drawing map: what it is, and how to change, move or remove it. A right-click on a mark opens its menu.</summary>
+    public partial class MainWindow
+    {
+        class MapMark
+        {
+            public string Key;  // tells the marks of one tile apart
+            public string Name; // starts with a capital, such as "The chest"
+            public string Text; // on the map, while it is dragged
+            public Color Color;
+            public List<Field> Fields = new List<Field>();
+            public WorldLayout.Settings Values = new WorldLayout.Settings();
+            public Action<string, string> Change = (key, value) => { };
+            public Action<Point> Move; // null if it can't be moved
+            public Action Remove;
+            public string RemoveText = "Remove it";
+            public List<KeyValuePair<string, Action>> More = new List<KeyValuePair<string, Action>>();
+            public void Add(string text, Action act) { More.Add(new KeyValuePair<string, Action>(text, act)); }
+        }
+
+        string pickHome; // the room to go back to after a place was picked in another one
+
+        /// <summary>The marks on a tile, with the one that is drawn on top first.</summary>
+        List<MapMark> MarksAt(Point t)
+        {
+            var found = new List<MapMark>();
+            int area = currentArea, room = currentRoom.Index;
+            var board = worldWindow; // while it is closed, only the room's own marks show
+            if (board != null)
+            {
+                if (board.HasCap(area, room, t))
+                    found.Add(new MapMark
+                    {
+                        Key = "cap", Name = "The hat", Text = "H", Color = Color.LimeGreen, Move = to => board.CapAt(area, room, to),
+                        Remove = board.TakeCap, RemoveText = "Take it away (Link starts with it)",
+                        Fields = { Field.Note("Link finds his hat here, and can climb from then on.") }
+                    });
+                if (board.HasStart(area, room, t))
+                    found.Add(new MapMark
+                    {
+                        Key = "start", Name = "The start", Text = "S", Color = Color.DeepSkyBlue, Move = to => board.StartAt(area, room, to),
+                        Fields = { Field.Note("A new game starts here.") }
+                    });
+                foreach (var l in Enumerable.Reverse(board.LinksAt(area, room, t))) found.Add(LinkMark(l));
+                var thing = board.ThingAt(area, room, t);
+                if (thing != null) found.Add(ThingMark(thing, t));
+            }
+            if (ChestAt(t) >= 0) found.Add(ChestMark(t));
+            foreach (var o in OriginalsAt(t)) found.Add(OriginalMark(o, t));
+            var wall = BombWalls.At(currentRoom, t);
+            if (wall != null) found.Add(WallMark(wall, t));
+            return found;
+        }
+
+        // ---- the kinds of marks
+
+        MapMark LinkMark(WorldWindow.LinkEnd l)
+        {
+            var end = worldWindow.OtherEnd(l);
+            var mark = new MapMark
+            {
+                Key = "link:" + l.Name + (l.Far ? ":far" : ""), Name = char.ToUpper(l.Name[0]) + l.Name.Substring(1), Text = l.Name.Split(' ').Last(),
+                Color = l.Door.Ring ? Color.Gold : Color.White, Move = to => worldWindow.MoveLink(l, to), Remove = () => worldWindow.RemoveLink(l),
+                Fields =
+                {
+                    Field.Note((l.Far ? "Its other end is in " : "It leads to ") + worldWindow.RoomName(end) + ", column " + (end.X + 1) + ", row " + (end.Y + 1) + "."),
+                    Field.Tick("both", "Works both ways")
+                }
+            };
+            mark.Values["both"] = l.Door.TwoWay ? "1" : "";
+            mark.Change = (key, value) => { if (l.Door.TwoWay != (value == "1")) worldWindow.FlipLink(l); };
+            mark.Add("Go to the other end", () => { ChangeRoom(end.Area, end.Room); ShowTile(end.X, end.Y); });
+            mark.Add("Move the other end...", () => PickTile("Open the room where the other end goes, and click the tile. Esc cancels.", true, (area, room, to) =>
+            {
+                var now = worldWindow.LinksAt(currentArea, currentRoom.Index, l.Far ? new Point(l.Door.ToX, l.Door.ToY) : new Point(l.Door.FromX, l.Door.FromY)).FirstOrDefault(q => q.Name == l.Name && q.Far == l.Far);
+                if (now != null) worldWindow.MoveOtherEnd(now, area, room, to);
+            }));
+            return mark;
+        }
+
+        MapMark ThingMark(WorldLayout.PlacedThing thing, Point t)
+        {
+            int area = currentArea, room = currentRoom.Index;
+            var board = worldWindow;
+            var mark = new MapMark
+            {
+                Key = "thing", Name = thing.Set["id"] != "" ? thing.Set["id"] : Thing.NameOf(thing.Name), Text = Thing.Short(thing), Color = Thing.ColorOf(thing.Name),
+                Remove = () => board.RemoveThing(thing),
+                Move = to =>
+                {
+                    // A gate or a spot can be held by any of its tiles.
+                    to = new Point(Math.Max(0, to.X + thing.X - t.X), Math.Max(0, to.Y + thing.Y - t.Y));
+                    var there = board.ThingAt(area, room, to);
+                    if (there != null && there != thing) throw new InvalidOperationException("Something else is already on that tile.");
+                    board.MoveThing(thing, to);
+                }
+            };
+            var kind = Thing.All.FirstOrDefault(q => q.Id == thing.Name);
+            if (Thing.IsStory(thing.Name) || kind == null) return mark; // the panel fills these in by itself, see ShowDetails
+            mark.Fields.Add(Field.Pick("kind", kind.Enemy ? "Which enemy" : "Which object", KindsOf(kind.Enemy)));
+            mark.Values["kind"] = thing.Name;
+            mark.Change = (key, value) => board.PutThing(area, room, new Point(thing.X, thing.Y), Thing.Find(value));
+            return mark;
+        }
+
+        static KeyValuePair<string, string>[] KindsOf(bool enemy)
+        {
+            return Thing.All.Where(q => q.Enemy == enemy).Select(q => new KeyValuePair<string, string>(q.Id, q.Name)).ToArray();
+        }
+
+        MapMark ChestMark(Point t)
+        {
+            var holds = (ItemType)currentRoom.GetChestData()[ChestAt(t)].itemId;
+            var items = ChestItems.SelectMany(g => g.Value).Select(i => new KeyValuePair<string, string>(i.ToString(), Words(i))).ToList();
+            if (!items.Any(i => i.Key == holds.ToString())) items.Insert(0, new KeyValuePair<string, string>(holds.ToString(), Words(holds)));
+            var mark = new MapMark
+            {
+                Key = "chest", Name = "The chest", Text = "C", Color = Color.SaddleBrown, Move = to => MoveChest(t, to), Remove = () => RemoveChest(t),
+                Fields = { Field.Pick("item", "Holds", items.ToArray()) }
+            };
+            mark.Values["item"] = holds.ToString();
+            mark.Change = (key, value) => PutChest(t, (ItemType)Enum.Parse(typeof(ItemType), value));
+            return mark;
+        }
+
+        MapMark OriginalMark(Original o, Point t)
+        {
+            int area = currentArea, room = currentRoom.Index;
+            var id = HereId;
+            var at = PlaceOf(o);
+            bool isIn = o.IsIn(World, id), moved = at != new Point(o.X, o.Y);
+            var name = "original " + id + o.List + "." + o.Number;
+            Action<string, Action<WorldLayout.Settings>> edit = (what, act) => { EditDetails(name + what, w => act(w.OwnOf(id, o.List, o.Number))); if (worldWindow != null) ShowDetails(); };
+            Action<bool> put = on => { edit(on ? "in" : "out", s => s["in"] = on ? "1" : "0"); statusText.Text = o.Name + (on ? " is in your game now." : " is not in your game now."); };
+            var mark = new MapMark { Key = "original:" + o.List + ":" + o.Number, Name = o.Name, Text = o.Kind.ToString(), Color = o.Color };
+            mark.Move = to =>
+            {
+                // It keeps its place within the tile. Moving something means that it should be there.
+                int x = at.X + (to.X - t.X) * 16, y = at.Y + (to.Y - t.Y) * 16;
+                x = Math.Max(0, Math.Min(currentRoom.roomSize.X * 16 - 1, x));
+                y = Math.Max(0, Math.Min(currentRoom.roomSize.Y * 16 - 1, y));
+                edit("move" + x + "," + y, s => { s["x"] = x.ToString(); s["y"] = y.ToString(); s["in"] = "1"; });
+            };
+            mark.Values["in"] = isIn ? "1" : "";
+            mark.Fields.Add(Field.Note("This is from the original game. " + (isIn ? "A filled circle is in your game." : "A hollow circle is not in your game.")));
+            mark.Fields.Add(Field.Tick("in", "In my game"));
+            if (o.Kind == 'P')
+            {
+                mark.Fields.Add(Field.Note("Characters keep their original words and habits, and some only show up at a certain point of the original story."));
+                var look = People.LookOf(o.Data.objectId, o.Data.d1item);
+                if (look != null)
+                    mark.Add("Give them my own words", () =>
+                    {
+                        var place = Inside(at);
+                        Free(place);
+                        Board().PutStory(area, room, place, "person", s => s["look"] = look);
+                        worldWindow.LeaveOut(id, o);
+                        ShowMark("thing", place);
+                        statusText.Text = "This one is yours now. Write what they say in the panel beside the map.";
+                    });
+            }
+            else
+            {
+                mark.Fields.Add(Field.Pick("kind", "Change it into", new[] { new KeyValuePair<string, string>("", "Leave it as it is") }.Concat(KindsOf(o.Kind == 'E')).ToArray()));
+                if (o.Kind == 'O') mark.Fields.Add(Field.Note("Some objects only work together with others of their room, or at a certain point of the original story."));
+            }
+            mark.Change = (key, value) =>
+            {
+                if (key == "in") { put(value == "1"); return; }
+                if (value == "") return;
+                var place = Inside(at);
+                Free(place);
+                Board().PutThing(area, room, place, Thing.Find(value));
+                worldWindow.LeaveOut(id, o);
+                ShowMark("thing", place);
+            };
+            if (moved) mark.Add("Put it back where it was", () => edit("back", s => s["x"] = s["y"] = ""));
+            if (isIn) { mark.Remove = () => put(false); mark.RemoveText = "Take it out of my game"; }
+            else mark.More.Insert(0, new KeyValuePair<string, Action>("Put it in my game", () => put(true)));
+            return mark;
+        }
+
+        Point Inside(Point pixel) { return new Point(Math.Min(pixel.X / 16, currentRoom.roomSize.X - 1), Math.Min(pixel.Y / 16, currentRoom.roomSize.Y - 1)); }
+
+        /// <summary>Something of the original game turns into a thing of its own, which must not push another one away.</summary>
+        void Free(Point t)
+        {
+            if (Board().ThingAt(currentArea, currentRoom.Index, t) != null) throw new InvalidOperationException("Something else is already on that tile. Move one of them first.");
+        }
+
+        MapMark WallMark(BombWalls.Wall wall, Point t)
+        {
+            var looks = BombWalls.Looks(currentRoom);
+            int now = currentRoom.GetTileData(wall.Layer, (wall.Y * currentRoom.roomSize.X + wall.X) * 2);
+            var mark = new MapMark
+            {
+                Key = "wall", Name = "Bombable wall", Text = "X", Color = Color.FromArgb(255, 72, 72),
+                Move = to => MoveWall(wall, new Point(to.X + wall.X - t.X, to.Y + wall.Y - t.Y)), Remove = () => MoveWall(wall, null), RemoveText = "Make it a plain wall",
+                Fields = { Field.Note("Link opens this wall with a bomb. It is drawn with tiles, so Undo brings it back while \"Place things\" is off.") }
+            };
+            if (wall.Layer == 2 && looks.Contains(now))
+            {
+                mark.Fields.Add(Field.Pick("look", "Look", looks.Select((c, i) => new KeyValuePair<string, string>(c.ToString(), "Look " + (i + 1))).ToArray()));
+                mark.Values["look"] = now.ToString();
+                mark.Change = (key, value) => PutWall(new Point(wall.X, wall.Y), int.Parse(value));
+                mark.Add("Hide an entrance behind it", () => { Board(); BeginLink(new Point(wall.X, wall.Y), false); });
+            }
+            return mark;
+        }
+
+        /// <summary>Moves the six tiles of a bombable wall. The wall beside it fills the gap. Without a place, the wall just goes.</summary>
+        void MoveWall(BombWalls.Wall wall, Point? to)
+        {
+            int w = currentRoom.roomSize.X, h = currentRoom.roomSize.Y;
+            var across = new Size(wall.Front.Y != 0 ? 1 : 0, wall.Front.Y != 0 ? 0 : 1);
+            Func<Point, bool> fits = p => p.X >= 0 && p.Y >= 0 && p.X < w && p.Y < h;
+            Func<Point, int, int, Point> at = (middle, side, deep) => new Point(middle.X + across.Width * side - wall.Front.X * deep, middle.Y + across.Height * side - wall.Front.Y * deep);
+            var from = new Point(wall.X, wall.Y);
+            var cells = new[] { 0, 1 }.SelectMany(deep => new[] { -1, 0, 1 }.Select(side => new Point(side, deep))).ToList();
+            if (to != null && !cells.All(c => fits(at(to.Value, c.X, c.Y)))) throw new InvalidOperationException("The wall doesn't fit there. It is three tiles wide and two deep.");
+            Func<Point, int> read = p => currentRoom.GetTileData(wall.Layer, (p.Y * w + p.X) * 2);
+            int beside = fits(at(from, -2, 0)) && fits(at(from, -2, 1)) ? -2 : 2;
+            var tiles = cells.Select(c => read(at(from, c.X, c.Y))).ToList();
+            var plain = cells.Select(c => fits(at(from, beside, c.Y)) ? read(at(from, beside, c.Y)) : read(at(from, c.X, c.Y))).ToList();
+            EndStroke();
+            BeginStroke();
+            Action<Point, List<int>> write = (middle, with) =>
+            {
+                for (int i = 0; i < cells.Count; i++) { var p = at(middle, cells[i].X, cells[i].Y); currentRoom.SetTileData(wall.Layer, (p.Y * w + p.X) * 2, with[i]); }
+            };
+            write(from, plain);
+            if (to != null) write(to.Value, tiles);
+            WallDrawn(wall.Layer);
+        }
+
+        // ---- the menu of a right-click
+
+        /// <summary>The menu of the marks on a tile, or null if there are none.</summary>
+        public ContextMenuStrip MarkMenu(Point t)
+        {
+            var marks = MarksAt(t);
+            if (marks.Count == 0) return null;
+            var menu = new ContextMenuStrip();
+            foreach (var m in marks)
+            {
+                var to = menu.Items;
+                if (marks.Count > 1) { var sub = new ToolStripMenuItem(m.Name); menu.Items.Add(sub); to = sub.DropDownItems; }
+                else { menu.Items.Add(new ToolStripMenuItem(m.Name) { Enabled = false }); menu.Items.Add(new ToolStripSeparator()); }
+                AddMark(to, m, t);
+            }
+            menu.Items.Add(new ToolStripSeparator());
+            menu.Items.Add("Draw with the tile below it", null, (s, e) => TryPlace(() => TakeTile(t.Y * currentRoom.roomSize.X + t.X)));
+            menu.Items.Add("Put something else here...", null, (s, e) => TryPlace(() => PlaceMenu(t).Show(MousePosition)));
+            return menu;
+        }
+
+        void AddMark(ToolStripItemCollection to, MapMark mark, Point t)
+        {
+            Action<string, Action> add = (text, act) => to.Add(text, null, (s, e) => TryPlace(act));
+            add("Properties", () => ShowMark(mark.Key, t));
+            if (mark.Move != null) add("Move it...", () => MoveMark(mark, t));
+            foreach (var m in mark.More) add(m.Key, m.Value);
+            if (mark.Remove != null) add(mark.RemoveText, mark.Remove);
+        }
+
+        void MoveMark(MapMark mark, Point t)
+        {
+            PickTile(mark.Name + ": click where it goes. Esc cancels.", false, (area, room, to) =>
+            {
+                var now = MarksAt(t).FirstOrDefault(m => m.Key == mark.Key); // an undo may have read the board anew since
+                if (now != null) Moved(now, to);
+            });
+        }
+
+        /// <summary>Moves a mark, and keeps its properties in view.</summary>
+        void Moved(MapMark mark, Point to)
+        {
+            mark.Move(to);
+            mapGridBox.SelectedIndex = to.Y * currentRoom.roomSize.X + to.X;
+            if (placeButton.Checked) ShowMark(mark.Key, to);
+            statusText.Text = mark.Name + " moved to column " + (to.X + 1) + ", row " + (to.Y + 1) + ".";
+        }
+
+        /// <summary>Waits for a click on the map. Away means that it may be in another room.</summary>
+        void PickTile(string say, bool away, Action<int, int, Point> then)
+        {
+            var home = HereId;
+            pickHome = home;
+            statusText.Text = say;
+            placePick = (area, room, t) =>
+            {
+                if (!away && WorldWindow.IdOf(area, room) != home) { statusText.Text = "That is another room. Click a tile in " + home + ", or press Esc."; return; }
+                GoHome(home);
+                placePick = null;
+                then(area, room, t);
+                if (away) { statusText.Text = "Column " + (t.X + 1) + ", row " + (t.Y + 1) + " in " + WorldWindow.IdOf(area, room) + " picked."; ShowDetails(); }
+            };
+            mapGridBox.Invalidate();
+        }
+
+        // ---- its properties
+
+        MapMark DetailMark
+        {
+            get { return detailTile == null || currentRoom == null || detailRoom != HereId ? null : MarksAt(detailTile.Value).FirstOrDefault(m => m.Key == detailKey); }
+        }
+
+        /// <summary>Shows the properties of a mark in the panel beside the map.</summary>
+        void ShowMark(string key, Point t)
+        {
+            FinishDetails();
+            Board();
+            if (detailRoom != HereId) { detailRoom = HereId; sceneName = null; stepAt = 0; }
+            detailTile = t;
+            detailKey = key;
+            if (!placeButton.Checked) placeButton.Checked = true;
+            detailTabs.SelectedIndex = 0;
+            ShowDetails();
+        }
+
+        /// <summary>The buttons below the fields: what the menu of the mark has.</summary>
+        IEnumerable<Field> ButtonsOf(MapMark mark, Point t)
+        {
+            if (mark.Move != null) yield return Field.Button("Move it...", () => MoveMark(mark, t));
+            foreach (var m in mark.More) yield return Field.Button(m.Key, m.Value);
+            if (mark.Remove != null) yield return Field.Button(mark.RemoveText, mark.Remove);
+        }
+    }
+
+    public partial class WorldWindow
+    {
+        public string RoomName(Spot s) { return NameOf(new WorldLayout.PlacedRoom { Area = s.Area, Room = s.Room }); }
+
+        public void MoveOtherEnd(LinkEnd l, int area, int room, Point t)
+        {
+            var id = PlaceRoom(area, room).Id;
+            var d = l.Door;
+            if (l.Far ? d.To == id && d.ToX == t.X && d.ToY == t.Y : d.From == id && d.FromX == t.X && d.FromY == t.Y) throw new InvalidOperationException("Both ends can't be on the same tile.");
+            Remember();
+            if (l.Far) { d.From = id; d.FromX = t.X; d.FromY = t.Y; }
+            else { d.To = id; d.ToX = t.X; d.ToY = t.Y; }
+            Changed();
+        }
+
+        /// <summary>Leaves out something of the original room, as part of the change before it: something else took its place.</summary>
+        public void LeaveOut(string room, Original o)
+        {
+            world.OwnOf(room, o.List, o.Number)["in"] = "0";
+            Changed();
+        }
+    }
+}

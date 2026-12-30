@@ -10,10 +10,11 @@ namespace MinishMaker.UI
     /// <summary>One thing that can be filled in: what it is called, how it is shown and which setting it changes.</summary>
     class Field
     {
-        public enum As { Text, Name, Pick, Signal, Tick, Number, Place, Note }
+        public enum As { Text, Name, Pick, Signal, Tick, Number, Place, Note, Button }
 
         public string Key = "", Label = "", Help = "", Else = ""; // Else is what an empty setting means
         public As Kind;
+        public Action Do; // what a button does
         public int Min = 1, Max = 8;
         public KeyValuePair<string, string>[] Choices; // the setting and what it is called
 
@@ -28,6 +29,8 @@ namespace MinishMaker.UI
         public static Field Tick(string key, string label, string help = "") { return new Field { Kind = As.Tick, Key = key, Label = label, Help = help }; }
         public static Field Number(string key, string label, int min, int max) { return new Field { Kind = As.Number, Key = key, Label = label, Min = min, Max = max }; }
         public static Field Note(string text) { return new Field { Kind = As.Note, Label = text }; }
+
+        public static Field Button(string text, Action act) { return new Field { Kind = As.Button, Label = text, Do = act }; }
 
         public string NameOf(string value)
         {
@@ -78,6 +81,14 @@ namespace MinishMaker.UI
                 var size = TextRenderer.MeasureText(f.Label, Font, new Size(Room, 0), TextFormatFlags.WordBreak);
                 Put(new Label { Text = f.Label }, left, y, Room, size.Height + 6);
                 return y + size.Height + 12;
+            }
+            if (f.Kind == Field.As.Button)
+            {
+                var press = new Button { Text = f.Label };
+                // Later, because it may fill this panel anew.
+                press.Click += (s, e) => BeginInvoke(f.Do);
+                Put(press, left, y, Room, 25);
+                return y + 29;
             }
             if (f.Kind == Field.As.Tick)
             {
