@@ -258,6 +258,7 @@ namespace MinishMaker.UI
         void BeginStroke()
         {
             strokeRoom = currentRoom;
+            marksLast = false;
             before = new[] { LayerNow(1), LayerNow(2), LayerNow(ClimbLayer) };
         }
 
@@ -283,12 +284,14 @@ namespace MinishMaker.UI
         void StepDrawing(bool redo)
         {
             if (currentRoom == null) return;
-            if (placeButton.Checked && worldWindow != null)
+            if ((placeButton.Checked || marksLast) && worldWindow != null)
             {
                 FinishDetails();
-                statusText.Text = worldWindow.StepBack(redo) ? (redo ? "Did the last change on the World board again." : "Took back the last change on the World board.") : (redo ? "Nothing to redo." : "Nothing to undo.");
+                bool done = worldWindow.StepBack(redo);
+                statusText.Text = done ? (redo ? "Did the last change on the World board again." : "Took back the last change on the World board.") : (redo ? "Nothing to redo." : "Nothing to undo.");
                 mapGridBox.Invalidate();
-                return;
+                if (done || placeButton.Checked) return;
+                marksLast = false; // only drawings are left
             }
             EndStroke();
             var h = HistoryNow();

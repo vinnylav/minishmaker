@@ -27,6 +27,7 @@ namespace MinishMaker.UI
             public void Add(string text, Action act) { More.Add(new KeyValuePair<string, Action>(text, act)); }
         }
 
+        bool marksLast;  // the newest change was to a mark and not to the drawing, so Undo is about that
         string pickHome; // the room to go back to after a place was picked in another one
 
         /// <summary>The marks on a tile, with the one that is drawn on top first.</summary>
@@ -82,7 +83,7 @@ namespace MinishMaker.UI
             mark.Add("Move the other end...", () => PickTile("Open the room where the other end goes, and click the tile. Esc cancels.", true, (area, room, to) =>
             {
                 var now = worldWindow.LinksAt(currentArea, currentRoom.Index, l.Far ? new Point(l.Door.ToX, l.Door.ToY) : new Point(l.Door.FromX, l.Door.FromY)).FirstOrDefault(q => q.Name == l.Name && q.Far == l.Far);
-                if (now != null) worldWindow.MoveOtherEnd(now, area, room, to);
+                if (now != null) OnMarks(() => worldWindow.MoveOtherEnd(now, area, room, to));
             }));
             return mark;
         }
@@ -265,11 +266,19 @@ namespace MinishMaker.UI
 
         void AddMark(ToolStripItemCollection to, MapMark mark, Point t)
         {
-            Action<string, Action> add = (text, act) => to.Add(text, null, (s, e) => TryPlace(act));
+            Action<string, Action> add = (text, act) => to.Add(text, null, (s, e) => TryPlace(() => OnMarks(act)));
             add("Properties", () => ShowMark(mark.Key, t));
             if (mark.Move != null) add("Move it...", () => MoveMark(mark, t));
             foreach (var m in mark.More) add(m.Key, m.Value);
             if (mark.Remove != null) add(mark.RemoveText, mark.Remove);
+        }
+
+        /// <summary>Does something with a mark, and sees whether Undo has to take it back on the World board.</summary>
+        void OnMarks(Action act)
+        {
+            var was = worldWindow == null ? 0 : worldWindow.UndoSteps;
+            act();
+            if (worldWindow != null && worldWindow.UndoSteps != was) marksLast = true;
         }
 
         void MoveMark(MapMark mark, Point t)
@@ -277,7 +286,7 @@ namespace MinishMaker.UI
             PickTile(mark.Name + ": click where it goes. Esc cancels.", false, (area, room, to) =>
             {
                 var now = MarksAt(t).FirstOrDefault(m => m.Key == mark.Key); // an undo may have read the board anew since
-                if (now != null) Moved(now, to);
+                if (now != null) OnMarks(() => Moved(now, to));
             });
         }
 
@@ -338,6 +347,8 @@ namespace MinishMaker.UI
 
     public partial class WorldWindow
     {
+        public int UndoSteps { get { return undo.Count; } }
+
         public string RoomName(Spot s) { return NameOf(new WorldLayout.PlacedRoom { Area = s.Area, Room = s.Room }); }
 
         public void MoveOtherEnd(LinkEnd l, int area, int room, Point t)
