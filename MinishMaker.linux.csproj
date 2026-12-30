@@ -114,6 +114,7 @@
     <Compile Include="UI\Paint.cs" />
     <Compile Include="UI\CopyPaste.cs" />
     <Compile Include="UI\Climb.cs" />
+    <Compile Include="UI\RoughIn.cs" />
     <Compile Include="UI\MoveThings.cs" />
     <Compile Include="UI\NumberKeys.cs" />
     <Compile Include="UI\TilePanel.cs" />

@@ -64,6 +64,24 @@ namespace MinishMaker.UI
             return block < 15 ? new Tile { Kind = Kind.Corners, Corners = block } : new Tile { Kind = Kind.Partly };
         }
 
+        public enum Surface { Open, Path, Solid, Water, Shallow, Other }
+
+        /// <summary>What a tile does, in the few sorts that rough strokes need.</summary>
+        public static Surface SurfaceOf(Room room, int number, int layer = 2)
+        {
+            byte[] type = null;
+            if (number < 0 || number >= 0x800 || room.GetMetaTileData(ref type, number, layer) == null || type == null) return Surface.Other;
+            int value = type[0] | type[1] << 8;
+            switch (Read(value).Kind)
+            {
+                case Kind.Open: return acts[value] == 10 ? Surface.Path : acts[value] == 0 || acts[value] == 9 ? Surface.Open : Surface.Other; // 9 is grass and soil, 10 is paving
+                case Kind.Solid: return Surface.Solid;
+                case Kind.Water: return Surface.Water;
+                case Kind.Shallow: return Surface.Shallow;
+                default: return Surface.Other;
+            }
+        }
+
         /// <summary>Shows walls that were marked with the Climbable brush as climbable.</summary>
         public Collision Mark(IEnumerable<Point> climb)
         {
