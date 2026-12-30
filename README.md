@@ -1,31 +1,41 @@
-# Minish Maker
+# Minish Maker (custom fork)
 
-> **This is a modified version** of [Minish Maker 0.6.1a](https://github.com/minishmaker/minishmaker) by the minishmaker team, changed since December 2026 and shared under the same license, the GNU GPL version 3 (see [LICENCE](LICENCE)).
-> It adds a World window, drawing tools, placing things and characters on the map, cutscenes, and updates from inside the app. [READ-ME-FIRST.txt](READ-ME-FIRST.txt) lists the changes.
-> Get it from [Releases](https://github.com/vinnylav/minishmaker/releases/latest). It holds no game data: you need your own ROM.
+This is a custom fork of [Minish Maker 0.6.1a](https://github.com/minishmaker/minishmaker), the level editor for The Legend of Zelda: The Minish Cap, made by the minishmaker team. We changed it to build our own hack. It isn't the official version, so please don't take problems with this fork to the original team.
 
-[![Documentation](https://img.shields.io/badge/gitbook-docs-187818.svg)](https://docs.minishmaker.com)
-[![Discord](https://discordapp.com/api/guilds/342341497024151553/embed.png?style=shield)](https://discord.gg/ndFuWbV)
-[![Twitter Follow](https://img.shields.io/badge/follow-%40minishmaker-blue.svg?style=flat&logo=twitter)](https://twitter.com/minishmaker)
+**Download:** [latest release](https://github.com/vinnylav/minishmaker/releases/latest). You need your own ROM. No game data is included.
 
-Minish Maker is a level editor for The Legend of Zelda: The Minish Cap.
+## What we changed
 
-Current version: 0.6.1a
+**World window**
+- Arrange every room on one big board. Rooms that touch are connected.
+- Add the original overworld, or every cave, house and dungeon, from your ROM
+- Draw entrances, teleports and beam rings between rooms
+- Rough in roads, water, cliffs and ground across the whole board, then fill the rooms underneath
+- Regions, a grid, a sketch of your own behind the board, and box or lasso select
+- See the original warps, shrink spots, bombable walls and room contents
 
-The project is still in early development and will not see a full release for a while.
-However, prerelease binaries will be made available as each featureset is implemented.
+**Drawing map**
+- Brush sizes, paint bucket, select, copy, cut, paste, undo and redo
+- A brush that makes any wall climbable
+- Zoom, and a tile panel you can move and resize
+- Show collision: blocked tiles, water, holes and one-way ledges
 
-### Current Features
-Feature | Status
-------- | ------
-Map Editing | released
-Metatile Editing | released
-Chest Editing | released
-Area Editing | released
-Text Editing | planned
-Object Editing | released
-Tileset Editing | released
+**Placing things on the map**
+- Chests, enemies, objects, items, entrances and bombable walls. Drag to move them.
+- Characters and signs with your own words, switches, gates, hidden spots and fairies
+- Signals that join things together, such as a switch that opens a gate
+- Cutscenes, and music and light for each room
 
-Please join our [Discord server](https://discord.gg/ndFuWbV) to discuss the project!
+**The app**
+- Update app: saves your work, installs the newest version and reopens the same room
+- Stays open after most errors and writes a crash report
 
-Documentation available [here](https://docs.minishmaker.com).
+What you add in the World window, and most things you place, are saved in our own format (`World.txt`). They only appear in a game built with our hack's tools, which aren't in this repo. Drawn rooms and chests still build the normal way.
+
+[READ-ME-FIRST.txt](READ-ME-FIRST.txt) has the details.
+
+## Credits and license
+
+Minish Maker is by the [minishmaker team](https://github.com/minishmaker/minishmaker). Their [documentation](https://docs.minishmaker.com) covers the basics, which work the same here.
+
+This fork has been changed since December 2026. Like the original, it is under the GNU GPL version 3 (see [LICENCE](LICENCE)).
