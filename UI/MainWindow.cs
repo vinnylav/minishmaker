@@ -73,6 +73,7 @@ namespace MinishMaker.UI
             SetUpPlacing();
             SetUpZoom();
             SetUpPaint();
+            SetUpDetails();
             SetUpTilePanel();
             SetUpUpdating();
             EnableEditor(false);
@@ -828,7 +829,7 @@ namespace MinishMaker.UI
             if (worldWindow == null)
             {
                 worldWindow = new WorldWindow(this, Project.Instance.projectPath);
-                worldWindow.FormClosed += (s, e) => worldWindow = null;
+                worldWindow.FormClosed += (s, e) => { worldWindow = null; placeButton.Checked = false; };
                 worldWindow.Show(); // not owned by this window, so that either can be in front
             }
             worldWindow.Activate();
@@ -1043,6 +1044,7 @@ namespace MinishMaker.UI
             statusRoomIdText.Text = "Room Id:" + roomId.Hex().PadLeft(2, '0');
             statusAreaIdText.Text = "Area Id:" + areaId.Hex().PadLeft(2, '0');
 
+            FinishDetails();
             var isDifferentArea = currentArea != areaId;
             var room = FindRoom(areaId, roomId);
             
@@ -1112,6 +1114,8 @@ namespace MinishMaker.UI
             {
                 objectPlacementEditor.LoadData();
             }
+            if (currentRoom.GroundIsPicture) statusText.Text = "This house is one picture, so nothing can be drawn in it. Things can still be placed.";
+            ShowDetailPanel();
         }
 
         public bool RoomExists(int areaId, int roomId)

@@ -56,11 +56,15 @@ namespace MinishMaker.UI
             if (thing != null)
                 return new Grab
                 {
-                    Name = Thing.NameOf(thing.Name), Text = Thing.Short(thing.Name), Color = Thing.ColorOf(thing.Name),
+                    Name = thing.Set["id"] != "" ? thing.Set["id"] : Thing.NameOf(thing.Name), Text = Thing.Short(thing), Color = Thing.ColorOf(thing.Name),
                     Move = to =>
                     {
-                        if (board.ThingAt(area, room, to) != null) throw new InvalidOperationException("Something else is already on that tile.");
+                        // A gate or a spot can be held by any of its tiles.
+                        to = new Point(Math.Max(0, to.X + thing.X - t.X), Math.Max(0, to.Y + thing.Y - t.Y));
+                        var there = board.ThingAt(area, room, to);
+                        if (there != null && there != thing) throw new InvalidOperationException("Something else is already on that tile.");
                         board.MoveThing(thing, to);
+                        if (Thing.IsStory(thing.Name)) ShowThing(to);
                     }
                 };
             if (ChestAt(t) >= 0) return new Grab { Name = "The chest", Text = "C", Color = Color.SaddleBrown, Move = to => MoveChest(t, to) };
@@ -103,6 +107,8 @@ namespace MinishMaker.UI
             bool moved = grabMoved, same = currentRoom == grabRoom;
             LetGo();
             if (!same) return;
+            var clicked = moved ? null : Board().ThingAt(currentArea, currentRoom.Index, from);
+            if (clicked != null && Thing.IsStory(clicked.Name)) { ShowThing(from); return; } // its settings; a right-click opens the menu
             if (!moved) { TryPlace(() => PlaceMenu(from).Show(mapGridBox, mouse)); return; }
             if (tile == null || tile == from) { statusText.Text = held.Name + " stays where it was."; return; }
             TryPlace(() =>

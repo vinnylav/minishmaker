@@ -66,7 +66,7 @@ namespace MinishMaker.UI
             Controls.Add(tileSplitter);
             Controls.Add(roomSplitter);
             // The first one here is laid out last, and takes the space that is left.
-            var order = new Control[] { mapPanel, tileSplitter, tilePanel, roomSplitter, roomPanel };
+            var order = DockOrder();
             for (int i = 0; i < order.Length; i++) Controls.SetChildIndex(order[i], i);
 
             tileHandle = new Label
@@ -186,12 +186,13 @@ namespace MinishMaker.UI
                     tilePanel.Width = dockedWidth;
                 }
                 tilePanel.Dock = tileSplitter.Dock = side == TileSide.Left ? DockStyle.Left : DockStyle.Right;
-                var order = new Control[] { mapPanel, tileSplitter, tilePanel, roomSplitter, roomPanel };
+                var order = DockOrder();
                 for (int i = 0; i < order.Length; i++) Controls.SetChildIndex(order[i], i);
                 ResumeLayout(true);
                 lastDock = side;
             }
-            tileSplitter.Visible = side != TileSide.Window;
+            tileSplitter.Visible = side != TileSide.Window && !detailPanel.Visible;
+            tilePanel.Visible = side == TileSide.Window || !detailPanel.Visible;
             if (old != null) old.Dispose();
             tileSide = side;
             for (int i = 0; i < 3; i++) tileSideItems[i].Checked = i == (int)side;

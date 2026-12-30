@@ -82,7 +82,9 @@ namespace MinishMaker.UI
 
         bool DrawingKey(Keys keys)
         {
-            if (ActiveControl is TextBoxBase) return false;
+            if (ActiveControl is TextBoxBase || ActiveControl is UpDownBase) return false;
+            var list = ActiveControl as ComboBox;
+            if (list != null && list.DropDownStyle == ComboBoxStyle.DropDown) return false;
             if (CopyPasteKey(keys)) return true;
             switch (keys)
             {
@@ -180,7 +182,7 @@ namespace MinishMaker.UI
             return found;
         }
 
-        bool HasLayer(int layer) { return layer == ClimbLayer || (layer == 1 ? currentRoom.Bg1Exists : layer == 2 && currentRoom.Bg2Exists); }
+        bool HasLayer(int layer) { return layer == ClimbLayer || (layer == 1 ? currentRoom.Bg1Exists : layer == 2 && currentRoom.Bg2Exists && !currentRoom.GroundIsPicture); }
 
         /// <summary>Puts one tile on many places, and says how many changed.</summary>
         int Paint(IEnumerable<Point> tiles, int tile, int layer)
@@ -281,6 +283,13 @@ namespace MinishMaker.UI
         void StepDrawing(bool redo)
         {
             if (currentRoom == null) return;
+            if (placeButton.Checked && worldWindow != null)
+            {
+                FinishDetails();
+                statusText.Text = worldWindow.StepBack(redo) ? (redo ? "Did the last change on the World board again." : "Took back the last change on the World board.") : (redo ? "Nothing to redo." : "Nothing to undo.");
+                mapGridBox.Invalidate();
+                return;
+            }
             EndStroke();
             var h = HistoryNow();
             var from = redo ? h.Redo : h.Undo;

@@ -11,7 +11,7 @@ namespace MinishMaker.UI
         public string Id, Name, Group;
         public bool Enemy;
 
-        public const int MaxEnemies = 12, MaxObjects = 30; // in one room
+        public const int MaxEnemies = 12, MaxObjects = 30, MaxStory = 24; // in one room
 
         static IEnumerable<Thing> Make(bool enemy, string group, params string[] pairs)
         {
@@ -32,20 +32,50 @@ namespace MinishMaker.UI
                 "pot", "Pot", "pot-heart", "Pot with a heart", "pot-bombs", "Pot with bombs", "pot-arrows", "Pot with arrows", "statue", "Statue"))
             .Concat(Make(false, "Lying on the ground (once)",
                 "rupee-1", "Green rupee", "rupee-5", "Blue rupee", "rupee-20", "Red rupee", "rupee-50", "Big rupee (50)",
-                "heart-piece", "Piece of heart", "heart-container", "Heart container"))
+                "rupee-100", "Big blue rupee (100)", "rupee-200", "Big red rupee (200)",
+                "heart-piece", "Piece of heart", "heart-container", "Heart container", "small-key", "Small key"))
+            .Concat(Make(false, "Gear on the ground (once)",
+                "sword", "Sword", "shield", "Shield", "bombs", "Bombs", "bow", "Bow", "boomerang", "Boomerang", "gust-jar", "Gust jar", "glider", "Glider",
+                "lantern", "Lantern", "cane", "Cane of Pacci", "mole-mitts", "Mole mitts", "boots", "Pegasus boots", "flippers", "Flippers",
+                "bracelets", "Power bracelets", "bottle", "Empty bottle", "bomb-bag", "Bigger bomb bag", "quiver", "Bigger quiver", "wallet", "Bigger wallet"))
             .Concat(Make(false, "Weapons, food and materials",
                 "stick", "Stick", "apple", "Apple", "mushroom", "Mushroom", "meat", "Roasted meat", "wood", "Wood", "stone", "Stone", "herb", "Herb"))
             .Concat(Make(false, "People and quests",
                 "ghost", "Ghost who wants a last fight"))
             .ToList();
 
+        /// <summary>Things with settings of their own, see StoryFields. Characters are apart, because there are so many looks.</summary>
+        public static readonly List<Thing> Story = Make(false, "a sign, switch or gate",
+                "sign", "Sign", "switch", "Switch to hit", "button", "Floor button", "door", "Gate that a signal opens", "key-door", "Gate with a keyhole",
+                "big-chest", "Big chest", "spot", "Hidden spot that starts something")
+            .Concat(Make(false, "a fairy or shrink spot", "fairy", "Fairy", "fairy-fountain", "Fairy fountain (four fairies)", "great-fairy", "Great Fairy", "shrink", "Stump that shrinks Link"))
+            .Concat(Make(false, "", "person", "Character"))
+            .ToList();
+
+        static readonly Dictionary<string, string> Marks = new Dictionary<string, string>
+        {
+            { "sign", "Si" }, { "switch", "Sw" }, { "button", "Bt" }, { "door", "Ga" }, { "key-door", "Ke" }, { "big-chest", "BC" }, { "spot", "..." },
+            { "fairy", "Fa" }, { "fairy-fountain", "FF" }, { "great-fairy", "GF" }, { "shrink", "Sh" },
+        };
+
+        /// <summary>The same for a thing that is on the map. A character has the first letters of the name.</summary>
+        public static string Short(Core.WorldLayout.PlacedThing t)
+        {
+            var id = t.Set["id"];
+            return id == "" ? Short(t.Name) : id.Length > 1 ? id.Substring(0, 2) : id;
+        }
+
+        public static bool IsStory(string id) { return Story.Any(t => t.Id == id); }
+
         public static Thing Find(string id) { return All.FirstOrDefault(t => t.Id == id); }
-        public static string NameOf(string id) { var t = Find(id); return t == null ? id : t.Name; }
-        public static Color ColorOf(string id) { var t = Find(id); return t != null && t.Enemy ? Color.Firebrick : Color.MediumPurple; }
+        public static string NameOf(string id) { var t = Find(id) ?? Story.FirstOrDefault(q => q.Id == id); return t == null ? id : t.Name; }
+        public static Color ColorOf(string id) { var t = Find(id); return t != null && t.Enemy ? Color.Firebrick : IsStory(id) ? id == "person" ? Color.DarkOrange : Color.Teal : Color.MediumPurple; }
 
         /// <summary>Two letters for the map, such as "Oc" for an octorok.</summary>
         public static string Short(string id)
         {
+            string mark;
+            if (Marks.TryGetValue(id, out mark)) return mark;
             var words = NameOf(id).Split(' ');
             return words.Length > 1 && char.IsLetter(words[1][0]) ? "" + words[0][0] + char.ToLower(words[1][0]) : words[0].Substring(0, 2);
         }
@@ -56,13 +86,14 @@ namespace MinishMaker.UI
         public Core.WorldLayout.PlacedThing ThingAt(int area, int room, Point t)
         {
             var id = IdOf(area, room);
-            return world.Things.LastOrDefault(q => q.Room == id && q.X == t.X && q.Y == t.Y);
+            return world.Things.LastOrDefault(q => q.Room == id && q.X == t.X && q.Y == t.Y)
+                ?? world.Things.LastOrDefault(q => q.Room == id && q.Name != "great-fairy" && AreaOf(q).Contains(t));
         }
 
         public void PutThing(int area, int room, Point t, Thing thing)
         {
             var r = PlaceRoom(area, room);
-            var old = ThingAt(area, room, t);
+            var old = world.Things.LastOrDefault(q => q.Room == r.Id && q.X == t.X && q.Y == t.Y);
             int same = world.Things.Count(q => q.Room == r.Id && q != old && Thing.Find(q.Name) != null && Thing.Find(q.Name).Enemy == thing.Enemy);
             int most = thing.Enemy ? Thing.MaxEnemies : Thing.MaxObjects;
             if (same >= most)
