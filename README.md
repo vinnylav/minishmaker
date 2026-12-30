@@ -2,7 +2,7 @@
 
 This is a custom fork of [Minish Maker 0.6.1a](https://github.com/minishmaker/minishmaker), the level editor for The Legend of Zelda: The Minish Cap, made by the minishmaker team. We changed it to build our own hack. It isn't the official version, so please don't take problems with this fork to the original team.
 
-**Download:** [latest release](https://github.com/vinnylav/minishmaker/releases/latest). You need your own ROM. No game data is included.
+There is no release to download yet. You need your own ROM. No game data is included.
 
 ## What we changed
 
