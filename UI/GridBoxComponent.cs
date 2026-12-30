@@ -35,6 +35,34 @@ namespace MinishMaker.UI
             SetStyle(ControlStyles.OptimizedDoubleBuffer, true);
         }
 
+        private float zoom = 1;
+        private bool zoomable = false;
+
+        /// <summary>How large the picture is drawn. Everything that is drawn on it or read from it stays in the picture's own pixels.</summary>
+        [Browsable(false), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public float Zoom
+        {
+            get { return zoom; }
+            set { zoom = value; zoomable = true; FitToZoom(); }
+        }
+
+        public new Image Image
+        {
+            get { return base.Image; }
+            set { base.Image = value; if (zoomable) FitToZoom(); }
+        }
+
+        private void FitToZoom()
+        {
+            SizeMode = PictureBoxSizeMode.Normal;
+            if (Image == null)
+                return;
+            canvas = Image.Size;
+            Size = new Size((int)(Image.Width * zoom), (int)(Image.Height * zoom));
+            hoverIndex = lastHoverIndex = -1;
+            Invalidate();
+        }
+
         [Description("The window's update mode."), Browsable(true)]
         public InterpolationMode InterpolationMode
         {
@@ -114,6 +142,11 @@ namespace MinishMaker.UI
         protected override void OnPaint(PaintEventArgs e)
         {
             e.Graphics.InterpolationMode = mode;
+            if (zoom != 1)
+            {
+                e.Graphics.PixelOffsetMode = PixelOffsetMode.Half; // without it, the picture is half a pixel off its grid
+                e.Graphics.ScaleTransform(zoom, zoom);
+            }
             try
             {
                 base.OnPaint(e);
@@ -182,6 +215,7 @@ namespace MinishMaker.UI
             int y;
             int width;
             int height;
+            e = Unzoomed(e);
             if (allowMultiSelection && startSelection != -1)
             {
                 x = e.X / selectionSize.Width;
@@ -241,8 +275,14 @@ namespace MinishMaker.UI
             }
         }
 
+        private MouseEventArgs Unzoomed(MouseEventArgs e)
+        {
+            return zoom == 1 ? e : new MouseEventArgs(e.Button, e.Clicks, (int)Math.Floor(e.X / zoom), (int)Math.Floor(e.Y / zoom), e.Delta);
+        }
+
         private void GridBox_MouseDown(object sender, MouseEventArgs e)
         {
+            e = Unzoomed(e);
             if (e.Button == MouseButtons.Left)
             {
                 if (canSelect && hoverIndex != -1)

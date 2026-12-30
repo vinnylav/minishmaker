@@ -36,7 +36,7 @@ namespace MinishMaker.Core.ChangeTypes
 
         public override bool Compare(Change change)
         {
-            return change.changeType == changeType && change.areaId == areaId;
+            return change.changeType == changeType && change.areaId == areaId && change.roomId == roomId;
         }
     }
 }

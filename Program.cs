@@ -11,6 +11,7 @@ namespace MinishMaker
         [STAThread]
         static void Main()
         {
+            Core.CrashReport.Install();
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             Application.Run(new UI.MainWindow());

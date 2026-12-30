@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Windows.Forms;
@@ -23,6 +23,8 @@ namespace MinishMaker.UI
         private WarpEditorWindow warpEditor = null;
         private ObjectPlacementEditorWindow objectPlacementEditor = null;
         private RenameDialog renameWindow = null;
+        private WorldWindow worldWindow = null;
+        private ToolStripMenuItem worldMenuItem, fillRoomMenuItem;
 
         private Bitmap[] mapLayers;
         private Bitmap[] tileMaps;
@@ -64,6 +66,14 @@ namespace MinishMaker.UI
         public MainWindow()
         {
             InitializeComponent();
+            worldMenuItem = new ToolStripMenuItem("World", null, (s, e) => OpenWorld()) { ShortcutKeys = Keys.Control | Keys.W };
+            windowToolStripMenuItem.DropDownItems.Add(worldMenuItem);
+            fillRoomMenuItem = new ToolStripMenuItem("Fill Room With Selected Ground Tile", null, (s, e) => FillRoom());
+            editToolStripMenuItem.DropDownItems.Add(fillRoomMenuItem);
+            SetUpPlacing();
+            SetUpZoom();
+            SetUpPaint();
+            SetUpTilePanel();
             EnableEditor(false);
             UpdateWindowTitle();
             /*
@@ -345,6 +355,9 @@ namespace MinishMaker.UI
                 if (renameWindow != null)
                     renameWindow.Close();
 
+                if (worldWindow != null) // it belongs to the project that was open before
+                    worldWindow.Close();
+
                 project_ = newProjectWindow.project;
                 if (project_.Loaded)
                 {
@@ -391,10 +404,14 @@ namespace MinishMaker.UI
             if (warpEditor != null)
                 warpEditor.Close();
 
-            if (project_ == null)
+            if (worldWindow != null)
             {
-                project_ = new Project(ofd.FileName);
+                worldWindow.Close();
+                if (worldWindow != null) // kept open to save first
+                    return;
             }
+
+            project_ = new Project(ofd.FileName);
 
             if (project_.Loaded)
             {
@@ -427,6 +444,8 @@ namespace MinishMaker.UI
             buildProjectToolStripMenuItem.Enabled = enabled;
 
             resizeRoomToolStripMenuItem.Enabled = enabled;
+            fillRoomMenuItem.Enabled = enabled;
+            worldMenuItem.Enabled = enabled;
 
             viewToolStripMenuItem.Enabled = enabled;
 
@@ -785,13 +804,68 @@ namespace MinishMaker.UI
             if (Project.Instance == null)
                 return;
 
+            SaveQuietly();
+
+            MessageBox.Show("Project Saved");
+        }
+
+        public void SaveQuietly()
+        {
+            if (worldWindow != null)
+                worldWindow.SaveIfChanged();
             Project.Instance.StartSave();
             Project.Instance.Save();
             Project.Instance.EndSave();
 
             Project.Instance.CreateProjectFile();
+        }
 
-            MessageBox.Show("Project Saved");
+        public WorldWindow OpenWorld()
+        {
+            if (Project.Instance == null || !Project.Instance.Loaded)
+                return null;
+            if (worldWindow == null)
+            {
+                worldWindow = new WorldWindow(this, Project.Instance.projectPath);
+                worldWindow.FormClosed += (s, e) => worldWindow = null;
+                worldWindow.Show(); // not owned by this window, so that either can be in front
+            }
+            worldWindow.Activate();
+            return worldWindow;
+        }
+
+        /// <summary>Covers the whole room with the tile picked in the bottom layer, and empties the top layer.</summary>
+        private void FillRoom()
+        {
+            if (currentRoom == null)
+                return;
+            if (bottomTileGridBox.SelectedIndex < 0 || selectedLayer != 2)
+            {
+                Notify("Pick a ground tile in the bottom layer first.", "Fill Room");
+                return;
+            }
+            if (MessageBox.Show("Replace everything drawn in this room?", "Fill Room", MessageBoxButtons.OKCancel) == DialogResult.OK)
+                FillRoomWith(bottomTileGridBox.SelectedIndex);
+        }
+
+        public void FillRoomWith(int tile)
+        {
+            EndStroke();
+            BeginStroke();
+            for (int i = 0; i < currentRoom.roomSize.X * currentRoom.roomSize.Y; i++)
+            {
+                if (currentRoom.Bg2Exists)
+                    currentRoom.SetTileData(2, i * 2, tile);
+                if (currentRoom.Bg1Exists)
+                    currentRoom.SetTileData(1, i * 2, 0);
+            }
+            if (currentRoom.Bg2Exists)
+                Project.Instance.AddPendingChange(new Bg2DataChange(currentArea, currentRoom.Index));
+            if (currentRoom.Bg1Exists)
+                Project.Instance.AddPendingChange(new Bg1DataChange(currentArea, currentRoom.Index));
+            mapLayers = currentRoom.DrawRoom(currentArea, true, true);
+            UpdateViewLayer(viewLayer);
+            EndStroke();
         }
 
         public void HighlightChest(int tileX, int tileY)
@@ -855,6 +929,12 @@ namespace MinishMaker.UI
             if (currentRoom == null)
                 return;
 
+            if (PlaceClick(e) || SelectClick(e.Button))
+                return;
+
+            if (HoverTile() == null) // the mouse is not on a tile
+                return;
+
             var tsTileWidth = tileMaps[0].Width / 16;
 
             lastTilePos = mapGridBox.GetIndexPoint(mapGridBox.HoverIndex);
@@ -878,10 +958,15 @@ namespace MinishMaker.UI
             }
             else if (e.Button == MouseButtons.Left)
             {
-                if (selectedTileData == -1) //no selected tile, nothing to paste
+                if (selectedTileData == -1 && !climbButton.Checked) //no selected tile, nothing to paste
+                {
+                    statusText.Text = "Pick a tile first: click one in the tile list, or right-click one on the map.";
+                    return;
+                }
+                if (mapGridBox.HoverIndex < 0)
                     return;
 
-                WriteTile(mapGridBox.GetIndexPoint(mapGridBox.HoverIndex), mapGridBox.HoverIndex, selectedTileData, selectedLayer);
+                StartPaint(new Point(mapGridBox.HoverIndex % currentRoom.roomSize.X, mapGridBox.HoverIndex / currentRoom.roomSize.X));
             }
         }
 
@@ -895,19 +980,25 @@ namespace MinishMaker.UI
             statusXposText.Text = "X:" + xspot.Hex().PadLeft(2, '0');
             statusYposText.Text = "Y:" + yspot.Hex().PadLeft(2, '0');
 
-            if (e.Button == MouseButtons.Left)
+            if (e.Button == MouseButtons.Left && !placeClick && mapGridBox.HoverIndex >= 0)
             {
                 var currentPos = mapGridBox.GetIndexPoint(mapGridBox.HoverIndex);
 
                 if (!lastTilePos.Equals(currentPos))
                 {
-                    if (selectedTileData == -1) //no selected tile, nothing to paste
+                    if (SelectDrag(new Point(xspot, yspot)))
+                    {
+                        lastTilePos = currentPos;
+                        return;
+                    }
+
+                    if (selectedTileData == -1 && !climbButton.Checked) //no selected tile, nothing to paste
                         return;
 
                     lastTilePos = currentPos;
                     mapGridBox.SelectedIndex = mapGridBox.HoverIndex;
 
-                    WriteTile(mapGridBox.GetIndexPoint(mapGridBox.HoverIndex), mapGridBox.HoverIndex, selectedTileData, selectedLayer);
+                    DragPaint(new Point(xspot, yspot));
                 }
             }
         }
@@ -934,28 +1025,6 @@ namespace MinishMaker.UI
             selectedTileData = topTileGridBox.SelectedIndex;
         }
         #endregion
-
-        private void WriteTile(Point p, int pos, int tileData, int layer)
-        {
-            if (p.X < 0 || p.Y < 0 || p.X > currentRoom.roomSize.X * 16 || p.Y > currentRoom.roomSize.Y * 16)
-                return;
-
-            if (layer == 1 && currentRoom.Bg1Exists)
-            {
-                currentRoom.DrawTile(ref mapLayers[0], p, currentArea, selectedLayer, tileData);
-                Project.Instance.AddPendingChange(new Bg1DataChange(currentArea, currentRoom.Index));
-            }
-            else if (layer == 2 && currentRoom.Bg2Exists)
-            {
-                currentRoom.DrawTile(ref mapLayers[1], p, currentArea, selectedLayer, tileData);
-                Project.Instance.AddPendingChange(new Bg2DataChange(currentArea, currentRoom.Index));
-            }
-
-            currentRoom.SetTileData(selectedLayer, pos * 2, selectedTileData);
-
-            // TODO switch on layer view
-            UpdateViewLayer(viewLayer);
-        }
 
         public void Notify(string info, string title)
         {
@@ -1078,6 +1147,13 @@ namespace MinishMaker.UI
                 if (dimensions.X < 15 || dimensions.Y < 10)
                 {
                     Notify("Make sure the room is at least 15 by 10.", "Invalid room size");
+                    return;
+                }
+
+                if (dimensions.X > 63 || dimensions.Y > 63)
+                {
+                    Notify("Make sure the room is at most 63 by 63.", "Invalid room size");
+                    return;
                 }
 
                 currentRoom.ResizeRoom(currentArea, dimensions.X, dimensions.Y);

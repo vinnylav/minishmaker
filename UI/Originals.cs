@@ -1,0 +1,222 @@
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Linq;
+using System.Windows.Forms;
+using MinishMaker.Core;
+
+namespace MinishMaker.UI
+{
+    /// <summary>Something that a room of the original game holds. Our build leaves these out unless they are kept.</summary>
+    public class Original
+    {
+        public int X, Y; // pixels in the room
+        public string Name, Keep; // Keep is the matching entry of Thing.All, if there is one
+        public char Kind;         // E enemy, O object, P person
+        public Point Tile { get { return new Point(X / 16, Y / 16); } }
+
+        static readonly string[] Objects = {
+            "Item on the ground", "Death fx", "Shop item", "Button", "Minish emoticon", "Pot", "Ezlo cap", "Pushed block",
+            "Locked door", "Camera target", "", "Link holding item", "Chest spawner", "Unused skull", "Cracking ground", "Special fx",
+            "Player clone", "Bush", "Light door", "Railtrack", "Lilypad large", "Chuchu boss particle", "Floating platform", "Gust jar particle",
+            "Evil spirit", "House door ext", "Rupee object", "Great fairy", "House sign", "", "Mole mitts particle", "",
+            "Smoke particle", "Dirt particle", "Figurine device", "Eye switch", "Pressure plate", "Big barrel", "Barrel inside", "Pushable statue",
+            "Parallax room view", "Ambient clouds", "Flame", "Lilypad large falling", "Beanstalk", "Smoke", "Pushable rock", "Hittable lever",
+            "", "Frozen flower", "Pullable mushroom", "Bollard", "Warp point", "Figurine shop machine", "Barrel spiderweb", "",
+            "Jar portal", "Boss door", "White triangle effect", "Portal mushroom stalks", "Portal falling player", "Minish portal closeup", "Minish village object", "Giant leaf",
+            "Fairy", "Ladder up", "Link fire", "Sword particle", "Rotating trapdoor", "Lamp particle", "Giant book ladder", "Heart container",
+            "File screen objects", "Chuchu boss start particle", "Background cloud", "Chuchu boss cutscene", "Pushable furniture", "Furniture", "Minish sized entrance", "Archway",
+            "Giant rock", "Giant rock2", "Special chest", "", "Pullable lever", "Minecart", "Thought bubble", "Hidden ladder down",
+            "Gentari curtain", "Lava platform", "Paper", "Bed cover", "Mask", "House door int", "Whirlwind", "Block on the stairs",
+            "Swordsman newsletter", "Ezlo cap flying", "Giant twig", "", "Thunderbolt", "Ladder hole", "Water drop object", "Gleerok particle",
+            "Link emptying bottle", "Cutscene orchestrator", "Cutscene misc object", "Crenel bean sprout", "Minecart door", "Object on pillar", "Mineral water source", "Minish sized archway",
+            "", "Pushable grave", "Stone tablet", "Lilypad small", "Minish portal stone", "Macro crystal", "Macro leaf", "Bell",
+            "Huge decoration", "Shrinking hieroglyphs", "Steam", "Pushable lever", "Huge shoes", "Object on beetle", "Mazaal object", "Pico bloom",
+            "Board", "Bench", "Big vortex", "Big pushable lever", "Small ice block", "Big ice block", "Trapdoor", "Octorok boss object",
+            "Huge book", "Mazaal boss object", "Cabin furniture", "Double bookshelf", "Book", "Fireplace", "Light ray", "Frozen water element",
+            "Water element", "Frozen octorok", "Baker oven", "Lamp", "Wind tribe flag", "Bird", "Graveyard key", "Key stealing takkuri",
+            "Guruguru bar", "Hit switch", "Huge acorn", "Vaati2 particle", "Tree hiding portal", "Lightable switch", "Tree thorns", "Fan",
+            "Angry statue", "Palace archway", "", "Cloud", "Minish light", "Fireball chain", "Sanctuary stone tablet", "",
+            "", "Mulldozer spawn point", "Waterfall opening", "Vaati1 portal", "Four elements", "Elements background", "Floating block", "Vaati3 arm",
+            "Metal door", "Jail bars", "Fan wind", "Kinstone spark", "Japanese subtitle", "Vaati3 player object", "Vaati3 death", "Well",
+            "Wind tribe teleporter", "Cucco minigame", "Gyorg boss object", "Wind crest", "Lit area", "Title screen object", "Pinwheel", "",
+            "Enemy item", "Link animation",
+        };
+        static readonly string[] Enemies = {
+            "Octorok", "Chuchu", "Leever", "Peahat", "Rollobite", "Dark nut", "Hanging seed", "Beetle",
+            "Keese", "Door mimic", "Rock chuchu", "Spiny chuchu", "Cucco chick aggr", "Moldorm", "", "Moldworm",
+            "Sluggula", "Pesto", "Puffstool", "Chuchu boss", "Like like", "Spear moblin", "Business scrub", "Rupee like",
+            "Madderpillar", "Water drop", "Wall master", "Bomb peahat", "Spark", "Chaser", "Spiked beetle", "Sensor blade trap",
+            "Helmasaur", "Falling boulder", "Bob-omb", "Wall master 2", "Gleerok", "Vaati eyes macro", "Tektite", "Wizzrobe wind",
+            "Wizzrobe fire", "Wizzrobe ice", "Armos", "Eyegore", "Rope", "Small pesto", "Acro bandit", "Blade trap",
+            "Keaton", "Crow", "Mulldozer", "Bombarossa", "Wisp", "Spiny beetle", "Mazaal head", "Mazaal macro",
+            "Mazaal hand", "Octorok boss", "Flying pot", "Gibdo", "Octorok golden", "Tektite golden", "Rope golden", "Cloud piranha",
+            "Scissors beetle", "Cucco aggr", "Stalfos", "Flying skull", "Mazaal bracelet", "Takkuri", "Bow moblin", "Lakitu",
+            "Lakitu cloud", "Torch trap", "Vaati reborn enemy", "Vaati projectile", "Ball chain solider", "", "Ghini", "Vaati transfigured",
+            "", "Vaati wrath", "Vaati arm", "Dust", "Vaati ball", "Octorok2", "Slime", "Mini slime",
+            "Fireball guy", "Mini fireball guy", "Vaati transfigured eye", "Business scrub prologue", "Gyorg female", "Gyorg male", "Curtain", "Vaati wrath eye",
+            "Gyorg child", "Gyorg female eye", "Gyorg male eye", "Gyorg female mouth", "", "Tree item", "",
+        };
+        static readonly string[] People = {
+            "", "Gentari", "Festari", "Forest minish", "Postman", "", "Townsperson", "Kid",
+            "Guard", "", "Stamp", "Maid", "Marcy", "Wheaton", "Pita", "Minish ezlo",
+            "Mailbox", "Beedle", "Brocco", "Sitting person", "Pina", "Guard 1", "Maid 1", "Din",
+            "Nayru", "Farore", "Sturgeon", "Tingle siblings", "Stockwell", "Talon", "Malon", "Epona",
+            "Milk cart", "Ghost brothers", "Smith", "", "King daltus", "Minister potho", "", "Vaati",
+            "Zelda", "Mutoh", "Carpenter", "Castor wilds statue", "Cat", "Mountain minish", "Zelda follower", "Melari",
+            "Blade brothers", "Cow", "Goron", "Goron merchant", "Gorman", "Dog", "Syrup", "Rem",
+            "Town minish", "Librari", "Percy", "Vaati reborn", "Moblin lady", "Librarians", "Farmers", "Carlov",
+            "Dampe", "Dr left", "King gustaf", "Gina", "Simon", "Anju", "Mama", "Emma",
+            "Teachers", "Wind tribespeople", "Gregal", "Mayor hagen", "Big goron", "Ezlo", "", "",
+            "Clothes rack", "Picolyte bottle", "Small town minish", "Hurdy gurdy man", "Cucco", "Cucco chick", "Fusion menu npc", "Phonograph",
+        };
+        static readonly Dictionary<int, string> Match = new Dictionary<int, string>
+        {
+            { 0x030000, "octorok" },
+            { 0x030001, "octorok-blue" },
+            { 0x030100, "chuchu-green" },
+            { 0x030101, "chuchu-red" },
+            { 0x030102, "chuchu-blue" },
+            { 0x030200, "leever" },
+            { 0x030300, "peahat" },
+            { 0x030400, "rollobite" },
+            { 0x030500, "darknut" },
+            { 0x030700, "beetle" },
+            { 0x030800, "keese" },
+            { 0x030b00, "spiny-chuchu" },
+            { 0x031000, "sluggula" },
+            { 0x031100, "pesto" },
+            { 0x031200, "puffstool" },
+            { 0x031400, "like-like" },
+            { 0x031500, "moblin-spear" },
+            { 0x031e00, "spiked-beetle" },
+            { 0x032000, "helmasaur" },
+            { 0x032200, "bob-omb" },
+            { 0x032600, "tektite" },
+            { 0x032700, "wizzrobe" },
+            { 0x032c00, "rope" },
+            { 0x033100, "crow" },
+            { 0x033b00, "gibdo" },
+            { 0x034000, "scissors-beetle" },
+            { 0x034200, "stalfos" },
+            { 0x034600, "moblin-bow" },
+            { 0x034e00, "ghini" },
+            { 0x060500, "pot" },
+            { 0x06055f, "pot-heart" },
+            { 0x06055d, "pot-bombs" },
+            { 0x06055e, "pot-arrows" },
+            { 0x062700, "statue" },
+            { 0x060054, "rupee-1" },
+            { 0x060055, "rupee-5" },
+            { 0x060056, "rupee-20" },
+            { 0x060057, "rupee-50" },
+            { 0x060063, "heart-piece" },
+            { 0x060062, "heart-container" },
+        };
+
+        public static List<Original> In(Room room)
+        {
+            var found = new List<Original>();
+            foreach (var list in new[] { room.GetList1Data(), room.GetList2Data(), room.GetList3Data() })
+                foreach (var o in list)
+                {
+                    int type = o.objectType & 15;
+                    var names = type == 3 ? Enemies : type == 6 ? Objects : type == 7 ? People : null;
+                    if (names == null || o.pixelX >= room.roomSize.X * 16 || o.pixelY >= room.roomSize.Y * 16) continue;
+                    if (type == 6 && o.objectId == 0x38) continue; // a pot that shrinks Link has its own orange mark
+                    string keep, name = o.objectId < names.Length ? names[o.objectId] : "";
+                    Match.TryGetValue(type << 16 | o.objectId << 8 | o.d1item, out keep);
+                    if (name == "") name = (type == 3 ? "Unnamed enemy " : type == 6 ? "Unnamed object " : "Unnamed person ") + o.objectId.ToString("X2");
+                    if (type == 6 && o.objectId == 0)
+                        name = keep != null ? Thing.NameOf(keep) : ((ItemType)o.d1item) + " on the ground";
+                    if (found.Any(q => q.X == o.pixelX && q.Y == o.pixelY && q.Name == name)) continue;
+                    found.Add(new Original { X = o.pixelX, Y = o.pixelY, Name = name, Keep = keep, Kind = type == 3 ? 'E' : type == 6 ? 'O' : 'P' });
+                }
+            return found;
+        }
+
+        static readonly Color[] Colors = { Color.FromArgb(255, 72, 72), Color.FromArgb(72, 224, 255), Color.FromArgb(120, 255, 96) };
+
+        /// <summary>A hollow circle with a letter, so that it can't be mistaken for something of yours.</summary>
+        public void Draw(Graphics g, PointF p, float r)
+        {
+            var color = Colors["EOP".IndexOf(Kind)];
+            if (r < 5)
+            {
+                using (var fill = new SolidBrush(color)) g.FillEllipse(fill, p.X - 2, p.Y - 2, 4, 4);
+                return;
+            }
+            using (var back = new SolidBrush(Color.FromArgb(150, 0, 0, 0))) g.FillEllipse(back, p.X - r, p.Y - r, r * 2, r * 2);
+            using (var pen = new Pen(color, 1.5f)) g.DrawEllipse(pen, p.X - r, p.Y - r, r * 2, r * 2);
+            using (var ink = new SolidBrush(color))
+            using (var font = new Font(FontFamily.GenericSansSerif, r * 1.35f, FontStyle.Bold, GraphicsUnit.Pixel))
+            using (var middle = new StringFormat { FormatFlags = StringFormatFlags.NoWrap | StringFormatFlags.NoClip, Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
+                g.DrawString(Kind.ToString(), font, ink, new RectangleF(p.X - r - 4, p.Y - r, r * 2 + 8, r * 2 + 1), middle);
+        }
+    }
+
+    public partial class MainWindow
+    {
+        ToolStripMenuItem originalsItem;
+        List<Original> originals;
+        Room originalsOf;
+
+        void SetUpOriginals()
+        {
+            originalsItem = new ToolStripMenuItem("What the original room has") { CheckOnClick = true, Checked = true };
+            originalsItem.CheckedChanged += (s, e) => mapGridBox.Invalidate();
+            viewToolStripMenuItem.DropDownItems.Add(new ToolStripSeparator());
+            viewToolStripMenuItem.DropDownItems.Add(originalsItem);
+            mapGridBox.MouseMove += (s, e) =>
+            {
+                int at = mapGridBox.HoverIndex;
+                if (Linking || e.Button != MouseButtons.None || currentRoom == null || at < 0) return;
+                var here = OriginalsAt(new Point(at % currentRoom.roomSize.X, at / currentRoom.roomSize.X));
+                if (here.Count > 0) statusText.Text = "In the original game: " + string.Join(", ", here.Select(o => o.Name)) + ". Not in yours unless you keep it.";
+                else if (statusText.Text.StartsWith("In the original game: ")) statusText.Text = "";
+            };
+        }
+
+        List<Original> Originals()
+        {
+            if (currentRoom == null || !originalsItem.Checked) return new List<Original>();
+            if (originalsOf != currentRoom) { originals = Original.In(currentRoom); originalsOf = currentRoom; }
+            return originals;
+        }
+
+        List<Original> OriginalsAt(Point tile) { return Originals().Where(o => o.Tile == tile).ToList(); }
+    }
+
+    public partial class WorldWindow
+    {
+        readonly Dictionary<string, List<Original>> originals = new Dictionary<string, List<Original>>();
+
+        List<Original> OriginalsIn(WorldLayout.PlacedRoom r)
+        {
+            List<Original> found;
+            if (originals.TryGetValue(r.Id, out found)) return found;
+            var room = Loaded(r.Area, r.Room);
+            return originals[r.Id] = room == null ? new List<Original>() : Original.In(room);
+        }
+
+        void DrawOriginals(Graphics g, Func<double, double, PointF> at, double z, bool live)
+        {
+            if (!live || !showContents.Checked || z < 2) return; // from further away they would hide the rooms
+            foreach (var r in world.Rooms.Where(Visible))
+            {
+                PointF a = at(r.X, r.Y), b = at(r.X + r.W, r.Y + r.H);
+                if (b.X < 0 || b.Y < 0 || a.X > board.Width || a.Y > board.Height) continue;
+                foreach (var o in OriginalsIn(r))
+                    if (o.X < r.W * 16 && o.Y < r.H * 16) o.Draw(g, at(r.X + o.X / 16.0, r.Y + o.Y / 16.0), z >= 8 ? 7 : 3);
+            }
+        }
+
+        /// <summary>The names of what the original game has on a tile of the board.</summary>
+        string OriginalNames(Point tile)
+        {
+            var r = !showContents.Checked || zoom < 2 ? null : world.Rooms.LastOrDefault(q => Visible(q) && q.Bounds.Contains(tile));
+            return r == null ? "" : string.Join(", ", OriginalsIn(r).Where(o => o.Tile == new Point(tile.X - r.X, tile.Y - r.Y)).Select(o => o.Name));
+        }
+    }
+}
