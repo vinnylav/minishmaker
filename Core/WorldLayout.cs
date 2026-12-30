@@ -72,6 +72,11 @@ namespace MinishMaker.Core
         public List<PlacedThing> Things = new List<PlacedThing>();
         /// <summary>The walls that Link can climb, as tiles inside each room.</summary>
         public Dictionary<string, HashSet<Point>> Climb = new Dictionary<string, HashSet<Point>>();
+        /// <summary>Strokes that are not tiles yet, in world tiles: R road, W water, C cliff, G ground.</summary>
+        public Dictionary<Point, char> Rough = new Dictionary<Point, char>();
+        /// <summary>The tile that an area uses for a stroke. The key is the area and the stroke, such as 06R.</summary>
+        public SortedDictionary<string, int> RoughTiles = new SortedDictionary<string, int>(StringComparer.Ordinal);
+        public int Fills; // how many times strokes were turned into tiles, so that undo knows when to put rooms back
         public HashSet<string> Closed = new HashSet<string>();
         public string StartId = "";
         public int StartX, StartY;
@@ -184,6 +189,26 @@ namespace MinishMaker.Core
             return notes;
         }
 
+        /// <summary>Strokes as rows of tiles that are the same.</summary>
+        public static List<KeyValuePair<char, Rectangle>> Runs(Dictionary<Point, char> strokes)
+        {
+            var runs = new List<KeyValuePair<char, Rectangle>>();
+            foreach (var t in strokes.OrderBy(t => t.Key.Y).ThenBy(t => t.Key.X))
+            {
+                if (runs.Count > 0)
+                {
+                    var last = runs[runs.Count - 1];
+                    if (last.Key == t.Value && last.Value.Y == t.Key.Y && last.Value.Right == t.Key.X)
+                    {
+                        runs[runs.Count - 1] = new KeyValuePair<char, Rectangle>(last.Key, new Rectangle(last.Value.X, last.Value.Y, last.Value.Width + 1, 1));
+                        continue;
+                    }
+                }
+                runs.Add(new KeyValuePair<char, Rectangle>(t.Value, new Rectangle(t.Key, new Size(1, 1))));
+            }
+            return runs;
+        }
+
         static string Clean(string s) { return (s ?? "").Replace("\r", " ").Replace("\n", " ").Replace("|", "/").Trim(); }
 
         public override string ToString()
@@ -214,6 +239,11 @@ namespace MinishMaker.Core
                     while (room.Value.Contains(new Point(t.X + n, t.Y))) n++;
                     sb.Append(string.Format(c, "climb|{0}|{1}|{2}|{3}\n", room.Key, t.X, t.Y, n));
                 }
+            foreach (var r in Runs(Rough))
+                sb.Append(string.Format(c, "rough|{0}|{1}|{2}|{3}\n", r.Key, r.Value.X, r.Value.Y, r.Value.Width));
+            foreach (var t in RoughTiles)
+                sb.Append(string.Format(c, "roughtile|{0}|{1}\n", t.Key, t.Value));
+            if (Fills > 0) sb.Append(string.Format(c, "fills|{0}\n", Fills));
             if (SketchPath != "")
                 sb.Append(string.Format(c, "sketch|{0:R}|{1:R}|{2:R}|{3}|{4}\n", SketchX, SketchY, SketchTilesPerPixel, SketchOpacity, Clean(SketchPath)));
             return sb.ToString();
@@ -266,6 +296,15 @@ namespace MinishMaker.Core
                         HashSet<Point> tiles;
                         if (!w.Climb.TryGetValue(p[1], out tiles)) w.Climb[p[1]] = tiles = new HashSet<Point>();
                         for (int i = 0; i < int.Parse(p[4], c); i++) tiles.Add(new Point(int.Parse(p[2], c) + i, int.Parse(p[3], c)));
+                        break;
+                    case "rough":
+                        for (int i = 0; i < int.Parse(p[4], c); i++) w.Rough[new Point(int.Parse(p[2], c) + i, int.Parse(p[3], c))] = p[1][0];
+                        break;
+                    case "roughtile":
+                        w.RoughTiles[p[1]] = int.Parse(p[2], c);
+                        break;
+                    case "fills":
+                        w.Fills = int.Parse(p[1], c);
                         break;
                     case "cap":
                         w.CapId = p[1]; w.CapX = int.Parse(p[2], c); w.CapY = int.Parse(p[3], c);

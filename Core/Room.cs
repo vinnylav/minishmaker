@@ -332,6 +332,19 @@ namespace MinishMaker.Core
             return chnk;
         }
 
+        /// <summary>True if the top layer is one drawn picture, so that its numbers are not tiles.</summary>
+        public bool TopIsPicture { get { return metadata.Bg1Use20344B0; } }
+
+        public Bitmap TilePicture(int layer, int tile)
+        {
+            var tiles = layer == 1 ? bg1MetaTiles : bg2MetaTiles;
+            if (tiles == null || tile < 0 || tiles.GetTileInfo(tile) == null) return null;
+            var b = new Bitmap(16, 16, PixelFormat.Format32bppArgb);
+            try { tiles.DrawMetaTile(ref b, Point.Empty, tset, pset, tile, false); }
+            catch (Exception) { b.Dispose(); return null; }
+            return b;
+        }
+
         public int GetTileData(int layer, int position)
         {
             if (layer == 1)//bg1

@@ -27,7 +27,7 @@ namespace MinishMaker.UI
             }
         }
 
-        enum Drag { None, View, Room, Sketch, Door, Box, Lasso }
+        enum Drag { None, View, Room, Sketch, Door, Box, Lasso, Rough }
 
         const string Help = "Drag a room to move it. Click the line where two rooms touch to close or open it. "
             + "Drag empty space to move the view, and use the wheel to zoom. Shift + drag selects many rooms. Double-click a room to draw in it. "
@@ -137,6 +137,7 @@ namespace MinishMaker.UI
             Controls.Add(board);
             Controls.Add(side);
             Controls.Add(hint);
+            Controls.Add(RoughBar());
             Controls.Add(bar);
 
             board.Paint += (s, e) =>
@@ -637,7 +638,9 @@ namespace MinishMaker.UI
             if (from.Count == 0) return;
             to.Push(world.ToString());
             var path = world.SketchPath;
+            int was = world.Fills;
             world = WorldLayout.Parse(from.Pop());
+            StepFills(was);
             pending = null;
             if (world.SketchPath != path) LoadSketchPicture();
             selected = selected == null ? null : world.Find(selected.Id);
@@ -697,7 +700,7 @@ namespace MinishMaker.UI
 
         void SavePicture()
         {
-            if (world.Rooms.Count == 0) return;
+            if (world.Rooms.Count == 0 && world.Rough.Count == 0) return;
             using (var d = new SaveFileDialog { Filter = "PNG picture|*.png", FileName = "world.png" })
                 if (d.ShowDialog(this) == DialogResult.OK) PictureTo(d.FileName);
         }
@@ -1082,8 +1085,8 @@ namespace MinishMaker.UI
         Rectangle Extent()
         {
             var rooms = world.Rooms.Where(Visible).ToList();
-            if (rooms.Count == 0) return new Rectangle(0, 0, 120, 80);
-            return rooms.Select(r => r.Bounds).Aggregate(Rectangle.Union);
+            var boxes = rooms.Select(r => r.Bounds).Concat(WorldLayout.Runs(world.Rough).Select(r => r.Value)).ToList();
+            return boxes.Count == 0 ? new Rectangle(0, 0, 120, 80) : boxes.Aggregate(Rectangle.Union);
         }
 
         public void FitView()
@@ -1204,6 +1207,7 @@ namespace MinishMaker.UI
                         g.Restore(clip);
                     }
                 }
+                DrawRough(g, at, z, live);
                 if (more) drawMore.Start();
                 foreach (var j in Joints().Where(j => Visible(j.A) && Visible(j.B)))
                 {
@@ -1302,6 +1306,7 @@ namespace MinishMaker.UI
             if (e.Button == MouseButtons.Right) { Try(() => ShowMenu(e.Location)); return; }
             if (e.Button == MouseButtons.Middle) { drag = Drag.View; return; }
             if (e.Button != MouseButtons.Left) return;
+            if (roughKind != 0) { BeginRough(e.Location); board.Invalidate(); return; }
             if (moveSketch.Checked && sketch != null) { drag = Drag.Sketch; return; }
             if (pending != null)
             {
@@ -1350,7 +1355,11 @@ namespace MinishMaker.UI
             double dx = (e.X - lastAt.X) / zoom, dy = (e.Y - lastAt.Y) / zoom;
             switch (drag)
             {
+                case Drag.Rough:
+                    DragRough(e.Location);
+                    break;
                 case Drag.None:
+                    if (roughKind != 0) { board.Invalidate(); return; }
                     bool far;
                     PlacedRoom owner;
                     if (pending != null)
@@ -1423,7 +1432,7 @@ namespace MinishMaker.UI
             drag = Drag.None;
             if (was == Drag.Box || was == Drag.Lasso) { FinishSelecting(e.Location); board.Invalidate(); return; }
             if (was == Drag.Room && !moved && group.Count > 1) SelectGroup(new[] { selected }, false); // a plain click picks one room
-            if ((was == Drag.Room || was == Drag.Sketch || was == Drag.Door) && world.ToString() != beforeDrag)
+            if ((was == Drag.Room || was == Drag.Sketch || was == Drag.Door || was == Drag.Rough) && world.ToString() != beforeDrag)
             {
                 Remember(beforeDrag);
                 Changed();
@@ -1543,7 +1552,8 @@ namespace MinishMaker.UI
 
         void Keys_(object sender, KeyEventArgs e)
         {
-            if (e.Control && e.KeyCode == Keys.Z) Try(() => Step(undo, redo));
+            if (RoughKey(e)) { }
+            else if (e.Control && e.KeyCode == Keys.Z) Try(() => Step(undo, redo));
             else if (e.Control && e.KeyCode == Keys.Y) Try(() => Step(redo, undo));
             else if (e.Control && e.KeyCode == Keys.S) Try(SaveWorld);
             else if (e.KeyCode == Keys.Escape && pending != null) CancelDoor();
