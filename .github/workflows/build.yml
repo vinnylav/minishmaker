@@ -1,4 +1,4 @@
-# Builds on Windows, updates a running copy with the new build, and publishes it when main changes.
+# Builds on Windows, updates a running copy with the new build, and publishes it when master changes.
 name: Build
 on:
   push:
@@ -39,7 +39,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         with: { name: MinishMaker-World, path: dist/MinishMaker-World.zip }
       - name: Publish
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
         shell: bash
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
