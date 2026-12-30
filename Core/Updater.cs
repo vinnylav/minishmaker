@@ -20,8 +20,8 @@ namespace MinishMaker.Core
     /// </summary>
     public static class Updater
     {
-        /// <summary>The GitHub repository whose releases hold new builds, as "owner/name". Empty until there is one.</summary>
-        public const string Repository = "";
+        /// <summary>The GitHub repository whose releases hold new builds, as "owner/name".</summary>
+        public const string Repository = "vinnylav/minishmaker";
 
         public const string ZipName = "MinishMaker-World.zip";
         const string VersionFile = "version.txt", NewFolder = "update-new", OldFolder = "update-old", ExeName = "MinishMaker.exe";

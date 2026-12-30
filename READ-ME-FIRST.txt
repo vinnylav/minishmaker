@@ -1,6 +1,6 @@
 MinishMaker with a World window, for our hack.
 Based on MinishMaker 0.6.1a by the minishmaker team: https://github.com/minishmaker/minishmaker
-It is under the GNU GPL version 3 (see LICENCE). The changes are in world-window-source.patch.
+It is under the GNU GPL version 3 (see LICENCE). The changed source is at https://github.com/vinnylav/minishmaker
 
 Run MinishMaker.exe and open your project as usual. The World window is under Window > World (Ctrl+W).
 Keep a copy of your project folder before the first use.
@@ -31,4 +31,5 @@ Selecting many rooms (World window): use Box select or Lasso select, or hold Shi
 - Every number box: the up and down keys change the value, and Shift makes bigger steps.
 - "Place things": drag anything you placed to another tile to move it. A click without dragging still opens its menu. Fixed: clicking the drawing map with no tile under the mouse could crash.
 - World window: "Rough in". Paint roads, water, cliffs and ground across the whole board, then press "Fill rooms" to turn the strokes into tiles. "Tiles" picks which tile each area uses.
+- Help > "Update app": gets the newest version from GitHub. "Update ready" at the top right means there is one.
 - Help > "Update app from a zip": pick a newer MinishMaker-World.zip, still zipped. MinishMaker saves your work, swaps itself for the new version and opens the same room again.
