@@ -9,12 +9,15 @@ namespace MinishMaker
         /// The main entry point for the application.
         /// </summary>
         [STAThread]
-        static void Main()
+        static void Main(string[] args)
         {
             Core.CrashReport.Install();
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
-            Application.Run(new UI.MainWindow());
+            var main = new UI.MainWindow();
+            main.Shown += (s, e) => main.OpenAfterUpdate(args);
+            Application.Run(main);
+            Core.Updater.Finish();
         }
     }
 }

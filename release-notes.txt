@@ -1,0 +1,1 @@
+- MinishMaker can update itself: Help > Update app.

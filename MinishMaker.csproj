@@ -106,6 +106,8 @@
     <Compile Include="Core\Project.cs" />
     <Compile Include="Core\WorldLayout.cs" />
     <Compile Include="Core\CrashReport.cs" />
+    <Compile Include="Core\Updater.cs" />
+    <Compile Include="UI\UpdateApp.cs" />
     <Compile Include="UI\PlaceMenu.cs" />
     <Compile Include="UI\MapZoom.cs" />
     <Compile Include="UI\Things.cs" />

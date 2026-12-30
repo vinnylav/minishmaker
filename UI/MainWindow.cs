@@ -74,6 +74,7 @@ namespace MinishMaker.UI
             SetUpZoom();
             SetUpPaint();
             SetUpTilePanel();
+            SetUpUpdating();
             EnableEditor(false);
             UpdateWindowTitle();
             /*
