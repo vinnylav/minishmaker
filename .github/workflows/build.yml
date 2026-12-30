@@ -1,0 +1,47 @@
+# Builds on Windows, updates a running copy with the new build, and publishes it when main changes.
+name: Build
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+        with: { submodules: true, fetch-depth: 0 }
+      - uses: microsoft/setup-msbuild@v3
+      - name: Get packages
+        shell: bash
+        run: |
+          nuget restore packages.config -PackagesDirectory packages
+          nuget install Microsoft.NETFramework.ReferenceAssemblies.net45 -Version 1.0.3 -OutputDirectory packages
+      - name: Build
+        shell: pwsh
+        run: |
+          $ref = "$pwd\packages\Microsoft.NETFramework.ReferenceAssemblies.net45.1.0.3\build"
+          msbuild MinishMaker.csproj /nologo /v:m /p:Configuration=Release "/p:TargetFrameworkRootPath=$ref"
+      - name: Package
+        shell: bash
+        run: tools/package.sh
+      - name: Update a running copy
+        shell: pwsh
+        timeout-minutes: 3
+        run: |
+          Copy-Item -Recurse bin/Release run
+          $csc = Join-Path (Split-Path (Get-Command msbuild).Source) "Roslyn\csc.exe"
+          & $csc /nologo /out:run\UpdateTest.exe /r:run\MinishMaker.exe /r:System.Windows.Forms.dll test\UpdateTest.cs
+          if ($LASTEXITCODE) { exit 1 }
+          & run\UpdateTest.exe dist | Out-Host
+          exit $LASTEXITCODE
+      - uses: actions/upload-artifact@v7
+        with: { name: MinishMaker-World, path: dist/MinishMaker-World.zip }
+      - name: Publish
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        shell: bash
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          tag=$(sed -n 's/^tag=//p' dist/latest.txt)
+          gh release create "$tag" dist/MinishMaker-World.zip dist/latest.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest --title "$tag" --notes-file release-notes.txt
