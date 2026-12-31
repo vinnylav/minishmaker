@@ -25,8 +25,8 @@ namespace MinishMaker.UI
         Point? HoverTile()
         {
             int at = mapGridBox.HoverIndex;
-            if (currentRoom == null || at < 0 || at >= currentRoom.roomSize.X * currentRoom.roomSize.Y) return null;
-            return new Point(at % currentRoom.roomSize.X, at / currentRoom.roomSize.X);
+            if (currentRoom == null || at < 0 || at >= SeenRoom.roomSize.X * SeenRoom.roomSize.Y) return null;
+            return new Point(at % SeenRoom.roomSize.X, at / SeenRoom.roomSize.X);
         }
 
         void MoveChest(Point from, Point to)
