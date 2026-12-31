@@ -443,6 +443,7 @@ namespace MinishMaker.UI
             selectedTileData = -1;
             selectedLayer = 2;
             LoadMaps();
+            FindNeighbors(true);
             StampsForRoom();
             roomTab.Text = "Room";
             ShowWorld(false);
@@ -931,6 +932,7 @@ namespace MinishMaker.UI
                     break;
             }
             SyncLayers();
+            if (neighbors.Count > 0) mapPanel.Invalidate();
         }
 
         private void discardRoomChangesToolStripMenuItem_Click(object sender, EventArgs e)
@@ -1104,6 +1106,7 @@ namespace MinishMaker.UI
             LoadOriginal();
             mapGridBox.Image = OverlayImage(SeenLayers[1], SeenLayers[0]);
             tileMaps = room.DrawTilesetImages(16, currentArea);
+            FindNeighbors(true);
             NewTileLists();
             StampsForRoom();
 
@@ -1199,6 +1202,7 @@ namespace MinishMaker.UI
                 currentRoom.ResizeRoom(currentArea, dimensions.X, dimensions.Y);
                 mapLayers = currentRoom.DrawRoom(currentArea, true, true);
                 UpdateViewLayer(viewLayer);
+                FindNeighbors(false);
             }
         }
     }

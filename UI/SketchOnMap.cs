@@ -203,6 +203,7 @@ namespace MinishMaker.UI
         /// <summary>The World board was drawn: follow it if the sketch, the strokes or this room changed there.</summary>
         internal void FollowBoard(string state)
         {
+            if (!WorldShowing) FindNeighbors(false); // the board can be in a window of its own
             if (!sketchButton.Checked) return;
             var room = SketchRoom(worldWindow == null ? null : worldWindow.Layout_);
             state += room == null ? "" : room.Bounds.ToString();
