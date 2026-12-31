@@ -10,7 +10,7 @@ namespace MinishMaker.Core
     public enum Can
     {
         None = 0, Climb = 1, Sword = 2, Stick = 4, Bombs = 8, Bow = 16, Boomerang = 32, GustJar = 64, Glider = 128, Lantern = 256, Cane = 512,
-        MoleMitts = 1024, Boots = 2048, Flippers = 4096, Bracelets = 8192, RockBreaker = 16384, Shield = 32768, All = 65535
+        MoleMitts = 1024, Boots = 2048, Flippers = 4096, Bracelets = 8192, RockBreaker = 16384, Shield = 32768, Copies = 65536, All = 131071
     }
 
     /// <summary>The ground of one room, as far as walking goes.</summary>
@@ -118,12 +118,16 @@ namespace MinishMaker.Core
 
         struct Trip { public int R, X, Y; public bool House; } // House: it is the inside of a tiny Minish house
 
+        /// <summary>A minecart takes Link from one place to another. A platform makes the tiles along its path good to stand on.</summary>
+        class Ride { public Rectangle From; public Point To; public string When; public bool Bridge; }
+
         class RoomPlan
         {
             public string Id;
             public PlayGround G;
             public RoomFacts Facts;
             public bool House;
+            public List<Ride> Rides = new List<Ride>();
             public int[] BlockAt; // number of the block + 1, or null
             public Trip?[][] Edge = new Trip?[4][];
             public Dictionary<Point, List<Trip>> Doors = new Dictionary<Point, List<Trip>>(), OneWay = new Dictionary<Point, List<Trip>>(), Rings = new Dictionary<Point, List<Trip>>();
@@ -296,6 +300,8 @@ namespace MinishMaker.Core
                     targets.Add(new Target { R = r, X = i.X, Y = i.Y, Name = i.Name, Gives = i.Id, Below = i.Chest, NeedsOne = i.Needs });
                     if (i.Chest) Put(new Block { R = r, X = i.X, Y = i.Y });
                 }
+            // What a button can be held down with, so that Link can walk on.
+            var weights = new HashSet<string>(world.Things.Where(t => t.Name == "block" || t.Name == "statue" || t.Name == "pot").Select(t => t.Room));
             foreach (var t in world.Things)
             {
                 int r;
@@ -321,7 +327,43 @@ namespace MinishMaker.Core
                         if (!Yes(s["hidden"])) Put(new Block { R = r, X = t.X, Y = t.Y });
                         break;
                     case "switch": q.Near = 2; q.NeedsOne = hits; break;
-                    case "button": q.Held = Yes(s["hold"]); break;
+                    case "button":
+                        q.Held = Yes(s["hold"]) && !weights.Contains(t.Room);
+                        if (Yes(s["heavy"]) && !weights.Contains(t.Room)) q.NeedsOne = Can.Copies;
+                        break;
+                    case "lever":
+                        q.Near = 2;
+                        q.NeedsOne = hits;
+                        Put(new Block { R = r, X = t.X, Y = t.Y, Gate = false });
+                        break;
+                    case "pull-lever": q.Near = 3; break;
+                    case "torch":
+                        q.Near = 2;
+                        if (Yes(s["lit"])) q.Enter = true;
+                        else q.NeedsOne = Can.Lantern;
+                        q.Report = q.Sets != "";
+                        Put(new Block { R = r, X = t.X, Y = t.Y });
+                        break;
+                    case "eye": q.Near = 14; q.NeedsOne = Can.Bow; break; // he shoots it from afar
+                    case "block":
+                        if (q.Sets == "") continue;
+                        q.W = Math.Min(4, Size(s["w"]));
+                        q.H = Math.Min(4, Size(s["h"]));
+                        q.Near = 2;
+                        if (Size(s["links"]) > 1) q.NeedsOne = Can.Copies;
+                        break;
+                    case "minecart": Rails(rooms[r], t); continue;
+                    case "platform": Bridge(rooms[r], t); continue;
+                    case "rule":
+                        var inputs = Enumerable.Range(1, 5).Select(n => s["in" + n]).Where(n => n != "").ToArray();
+                        if (inputs.Length == 0 || q.Sets == "") continue;
+                        q.Enter = true;
+                        q.Report = false;
+                        if (s["rule"] == "any")
+                            foreach (var one in inputs.Skip(1)) targets.Add(new Target { R = r, X = t.X, Y = t.Y, Name = q.Name, Sets = q.Sets, When = one, Enter = true, Report = false });
+                        if (s["rule"] != "not") q.When = inputs[0];
+                        if (s["rule"] != "not" && s["rule"] != "any") q.Needs = inputs;
+                        break;
                     case "spot": q.W = Size(s["w"]); q.H = Size(s["h"]); q.Near = 0; break;
                     case "big-chest":
                         q.Below = true;
@@ -356,6 +398,41 @@ namespace MinishMaker.Core
             foreach (var s in world.Setups.Where(s => s.Value["beaten"] != "" && number.ContainsKey(s.Key)))
                 targets.Add(new Target { R = number[s.Key], Name = "beating the enemies", Sets = s.Value["beaten"], Enter = true, Beaten = true, Report = false, NeedsOne = Can.Sword | Can.Stick | Can.Bombs | Can.Bow });
             foreach (var t in targets) t.Room = rooms[t.R].Id;
+        }
+
+        /// <summary>The cart waits at one end, and Link hops off past the other one. He can always ride back.</summary>
+        static void Rails(RoomPlan r, WorldLayout.PlacedThing t)
+        {
+            var path = new List<Point> { new Point(t.X, t.Y) };
+            foreach (var p in WorldLayout.PathOf(t.Set["path"]))
+            {
+                var last = path[path.Count - 1];
+                if (p.X != last.X && p.Y != last.Y) path.Add(new Point(p.X, last.Y));
+                if (p != path[path.Count - 1]) path.Add(p);
+            }
+            if (path.Count < 2) return;
+            Func<Point, Point, Point> past = (end, before) => new Point(end.X + Math.Sign(end.X - before.X), end.Y + Math.Sign(end.Y - before.Y));
+            var first = path[0];
+            var stop = path[path.Count - 1];
+            Point there = past(stop, path[path.Count - 2]), back = past(first, path[1]);
+            if (r.G.Has(there.X, there.Y)) r.Rides.Add(new Ride { From = new Rectangle(first.X - 1, first.Y - 1, 3, 3), To = there });
+            if (r.G.Has(back.X, back.Y)) r.Rides.Add(new Ride { From = new Rectangle(stop.X - 1, stop.Y - 1, 3, 3), To = back });
+        }
+
+        static void Bridge(RoomPlan r, WorldLayout.PlacedThing t)
+        {
+            int n, w = int.TryParse(t.Set["w"], out n) ? Math.Max(1, Math.Min(6, n)) : 2, h = int.TryParse(t.Set["h"], out n) ? Math.Max(1, Math.Min(6, n)) : 2;
+            var at = new Point(t.X, t.Y);
+            r.Rides.Add(new Ride { Bridge = true, From = new Rectangle(at.X, at.Y, w, h) });
+            foreach (var p in WorldLayout.PathOf(t.Set["path"]))
+            {
+                // It moves slantwise first when it goes both ways, the same distance each.
+                while (at != p)
+                {
+                    at = new Point(at.X + Math.Sign(p.X - at.X), at.Y + Math.Sign(p.Y - at.Y));
+                    r.Rides.Add(new Ride { Bridge = true, From = new Rectangle(at.X, at.Y, w, h), When = t.Set["when"] });
+                }
+            }
         }
 
         /// <summary>What a shop or a trade asks and gives.</summary>
@@ -409,10 +486,12 @@ namespace MinishMaker.Core
 
         static readonly Dictionary<string, Can> Abilities = new Dictionary<string, Can>
         {
-            { "hat", Can.Climb }, { "sword", Can.Sword }, { "stick", Can.Stick }, { "bombs", Can.Bombs }, { "bow", Can.Bow }, { "boomerang", Can.Boomerang }, { "gust-jar", Can.GustJar },
+            { "hat", Can.Climb }, { "sword", Can.Sword }, { "white-sword-1", Can.Sword | Can.Copies }, { "white-sword-2", Can.Sword | Can.Copies }, { "four-sword", Can.Sword | Can.Copies }, { "stick", Can.Stick }, { "bombs", Can.Bombs }, { "bow", Can.Bow }, { "boomerang", Can.Boomerang }, { "gust-jar", Can.GustJar },
             { "glider", Can.Glider }, { "lantern", Can.Lantern }, { "cane", Can.Cane }, { "mole-mitts", Can.MoleMitts }, { "boots", Can.Boots }, { "flippers", Can.Flippers },
             { "bracelets", Can.Bracelets }, { "rock-breaker", Can.RockBreaker }, { "shield", Can.Shield }
         };
+
+        static readonly Can[] Single = Enumerable.Range(0, 17).Select(n => (Can)(1 << n)).ToArray();
 
         static readonly HashSet<string> Pickups = new HashSet<string> { "rupee-1", "rupee-5", "rupee-20", "rupee-50", "rupee-100", "rupee-200", "heart-piece", "heart-container", "small-key",
             "bottle", "bomb-bag", "quiver", "wallet", "apple", "mushroom", "meat", "wood", "stone", "herb", "fairy", "fairy-fountain" };
@@ -422,6 +501,8 @@ namespace MinishMaker.Core
             switch (c)
             {
                 case Can.Climb: return "the hat";
+                case Can.Copies:
+                case Can.Sword | Can.Copies: return "a White Sword";
                 case Can.Stick: return "a stick";
                 case Can.Bombs: return "bombs";
                 case Can.GustJar: return "the gust jar";
@@ -546,6 +627,7 @@ namespace MinishMaker.Core
             var r = rooms[room];
             if (!Fits(s, r, i, j, who == Tiny)) return -1;
             var t = r.G.Tiles[(j >> 1) * r.G.W + (i >> 1)];
+            if ((t.Does == PlayGround.Does.Water || t.Does == PlayGround.Does.Hole) && who != Air && r.Rides.Any(q => q.Bridge && q.From.Contains(i >> 1, j >> 1) && SignalOn(s, q.When))) return 0;
             switch (t.Does)
             {
                 case PlayGround.Does.Water:
@@ -609,6 +691,8 @@ namespace MinishMaker.Core
                 if (r.OneWay.TryGetValue(at, out trips)) foreach (var t in trips) Enter(s, n, r, t, who, true);
                 if (r.Rings.TryGetValue(at, out trips)) foreach (var t in trips) Arrive(s, t, Big);
             }
+            if (who == Big)
+                foreach (var q in r.Rides.Where(q => !q.Bridge && q.From.Contains(i >> 1, j >> 1))) Reach(s, room, who, q.To.X * 2 + 1, q.To.Y * 2 + 1, Full);
             foreach (var p in r.Stumps)
                 if (Math.Abs(p.Key.X * 2 + 1 - i) <= p.Value && Math.Abs(p.Key.Y * 2 + 1 - j) <= p.Value) Reach(s, room, 1 - who, i, j, Full);
             return stopped;
@@ -894,7 +978,7 @@ namespace MinishMaker.Core
                 Run(t, null, null, 0);
                 return t;
             };
-            var lacks = Abilities.Values.Where(c => (s.Can & c) == 0).ToList();
+            var lacks = Single.Where(c => (s.Can & c) == 0).ToList();
             var all = open().ToList();
             foreach (var c in lacks)
             {
@@ -979,7 +1063,7 @@ namespace MinishMaker.Core
                 string pay = t.Price > Purse[Math.Min(s.Wallets, 3)] ? "it costs " + t.Price + " rupees, and his wallet holds " + Purse[Math.Min(s.Wallets, 3)] : "it takes " + Called(t.Want) + ", and he can't get any";
                 return own ? pay + "." : "it waits for " + t.Name + ", and there " + pay + ".";
             }
-            var parts = Abilities.Values.Where(c => (y.Needs & c) != 0).Select(Words).ToList();
+            var parts = Single.Where(c => (y.Needs & c) != 0).Select(Words).ToList();
             if (y.Keys) parts.Add("a small key");
             if (y.Pay) parts.Add("something to pay with");
             string text = parts.Count == 0 ? "" : "he needs " + List(parts, y.Either ? "or" : "and");

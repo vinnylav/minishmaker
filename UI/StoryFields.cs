@@ -11,7 +11,7 @@ namespace MinishMaker.UI
         public static readonly KeyValuePair<string, string>[] Items = Field.Pairs(
             "", "Nothing", "rupee-1", "Green rupee (1)", "rupee-5", "Blue rupee (5)", "rupee-20", "Red rupee (20)", "rupee-50", "Big rupee (50)",
             "rupee-100", "Big blue rupee (100)", "rupee-200", "Big red rupee (200)", "small-key", "Small key", "heart-piece", "Piece of heart",
-            "heart-container", "Heart container", "sword", "Sword", "shield", "Shield", "bombs", "Bombs", "bomb-bag", "Bigger bomb bag",
+            "heart-container", "Heart container", "sword", "Sword", "white-sword-1", "White Sword (1 copy of Link)", "white-sword-2", "White Sword (2 copies)", "four-sword", "Four Sword (3 copies)", "shield", "Shield", "bombs", "Bombs", "bomb-bag", "Bigger bomb bag",
             "bow", "Bow", "quiver", "Bigger quiver", "boomerang", "Boomerang", "gust-jar", "Gust jar", "glider", "Glider", "lantern", "Lantern",
             "cane", "Cane of Pacci", "mole-mitts", "Mole mitts", "boots", "Pegasus boots", "flippers", "Flippers", "bracelets", "Power bracelets",
             "bottle", "Empty bottle", "wallet", "Bigger wallet");
@@ -38,6 +38,8 @@ namespace MinishMaker.UI
 
         static readonly Field When = Field.Signal("when", "Only there while this signal is on", AboutSignals);
         static readonly Field Unless = Field.Signal("unless", "Gone once this signal is on", AboutSignals);
+        static readonly Field Fresh = Field.Tick("fresh", "As new each time Link comes in", "Its signal goes off then.");
+        static Field Number(string key, string label, int min, int max, int normal) { var f = Field.Number(key, label, min, max); f.Else = normal.ToString(); return f; }
         static Field Turns(string label) { return Field.Signal("sets", label, AboutSignals); }
 
         /// <summary>The fields of a thing on the map, or null if it has none.</summary>
@@ -65,7 +67,8 @@ namespace MinishMaker.UI
                 case "switch":
                     return new List<Field> { Turns("Hitting it turns on this signal"), Field.Note("Link hits it with his sword. Give a gate the same signal, and the switch opens it.") };
                 case "button":
-                    return new[] { Turns("Standing on it turns on this signal"), Field.Tick("hold", "Only while Link stands on it") }.Concat(scene).ToList();
+                    return new[] { Turns("Standing on it turns on this signal"), Field.Tick("hold", "Only while something is on it"), Field.Tick("heavy", "Link is too light for it", "Then only a block, a statue, a pot or a copy of Link presses it."),
+                        Field.Tick("hidden", "No picture (I drew the button myself)"), Fresh }.Concat(scene).Concat(new[] { Field.Note("Blocks, statues, pots and copies of Link press it too.") }).ToList();
                 case "door":
                     return new List<Field>
                     {
@@ -93,6 +96,64 @@ namespace MinishMaker.UI
                     };
                 case "fairy": return new List<Field> { Field.Note("A small fairy. She heals Link when he touches her, and is back when he returns to the room.") };
                 case "fairy-fountain": return new List<Field> { Field.Note("Four small fairies. The room plays the fairy fountain music, unless you pick other music under \"This room\".") };
+                case "block":
+                    return new List<Field>
+                    {
+                        Field.Note("Link pushes it one tile at a time. It stops at walls, water and holes, and is back in its place when he returns to the room."),
+                        Field.Pick("face", "Goes", Field.Pairs("", "Any way", "down", "Only down", "up", "Only up", "left", "Only left", "right", "Only right")),
+                        Field.Tick("once", "Only moves once", "With one way to go and a signal, it also stays where it was pushed."), Turns("Pushing it turns on this signal"),
+                        Field.Number("w", "Tiles wide", 1, 4), Field.Number("h", "Tiles high", 1, 4),
+                        Field.Number("links", "How many Links it takes", 1, 4), Field.Note("For more than one, Link needs clone tiles and a White Sword or the Four Sword."), When, Unless
+                    };
+                case "lever":
+                    return new List<Field> { Turns("Hitting it turns this signal on, and off again"), Fresh, Field.Note("Link hits it with his sword, an arrow or the boomerang."), When, Unless };
+                case "pull-lever":
+                    return new List<Field>
+                    {
+                        Turns("Pulling it all the way turns on this signal"), Field.Pick("face", "Link pulls it", Faces, "down"), Field.Number("far", "How many tiles", 1, 6),
+                        Field.Tick("back", "Turn the signal off again once it has slid back"), Field.Note("Link holds R and walks backwards. It needs open ground on that side.")
+                    };
+                case "torch":
+                    return new List<Field>
+                    {
+                        Field.Note("Link lights it with the lantern. In a dark room it lights up the ground around it."), Turns("Burning turns on this signal"), Field.Tick("lit", "Burns from the start"),
+                        Field.Pick("seconds", "Goes out", Field.Pairs("", "Never", "3", "After 3 seconds", "5", "After 5 seconds", "10", "After 10 seconds", "20", "After 20 seconds", "40", "After 40 seconds")), Fresh, When, Unless
+                    };
+                case "eye":
+                    return new List<Field>
+                    {
+                        Turns("An arrow turns on this signal"), Field.Pick("face", "Looks", Faces, "down", "Link has to shoot it from that side."),
+                        Field.Pick("seconds", "Opens again", Field.Pairs("", "Never", "2", "After 2 seconds", "3", "After 3 seconds", "5", "After 5 seconds", "8", "After 8 seconds")),
+                        Field.Signal("done", "Stays shut once this signal is on", "For several eyes that Link has to hit in time: join them with a rule, and put the rule's signal here."),
+                    };
+                case "clone":
+                    return new List<Field> { Field.Note("Link charges his sword and walks over the clone tiles to make copies of himself. Put 2 next to each other for one copy, 3 for two and 4 for three. He needs a White Sword or the Four Sword.") , When, Unless };
+                case "minecart":
+                    return new List<Field>
+                    {
+                        Field.Note("Link rides from here to the other end and back. He hops off past the end, so leave open ground there. It waits where he left it. A room can have four."),
+                        Field.Path("The rails", "Click each corner, then the end."), Field.Tick("hidden", "No picture (I drew the rails myself)")
+                    };
+                case "platform":
+                    return new List<Field>
+                    {
+                        Field.Note("It carries Link over holes and water. Put one end next to the ground."), Field.Path("Where it goes", "Click each stop in turn."),
+                        Field.Pick("trip", "Then it", Field.Pairs("back", "Comes back the same way", "around", "Goes straight to the start again", "once", "Stays there"), "back"),
+                        Number("w", "Tiles wide", 1, 6, 2), Number("h", "Tiles high", 1, 6, 2), Field.Pick("speed", "Speed", Speeds, "normal"),
+                        Field.Pick("wait", "Rests at the ends", Field.Pairs("0", "Not at all", "0.5", "Half a second", "1", "1 second", "2", "2 seconds", "4", "4 seconds"), "1"),
+                        Field.Tick("waits", "Only sets off with Link on it"), Field.Signal("when", "Only moves while this signal is on", AboutSignals), Field.Signal("unless", "Stops while this signal is on", AboutSignals)
+                    };
+                case "rule":
+                    return new[]
+                    {
+                        Field.Note("Link can't see this. It watches signals in this room, and turns on another one."),
+                        Field.Pick("rule", "When", Field.Pairs("all", "All of them are on", "any", "Any of them is on", "order", "They go on in this order", "timer", "They are on, for a while", "not", "Not all of them are on"), "all")
+                    }.Concat(Enumerable.Range(1, 5).Select(n => Field.Signal("in" + n, "Signal " + n, AboutSignals))).Concat(new[]
+                    {
+                        Turns("Turns on this signal"), Field.Tick("stays", "It stays on for good"),
+                        Field.Pick("seconds", "For a while means", Field.Pairs("3", "3 seconds", "5", "5 seconds", "10", "10 seconds", "15", "15 seconds", "20", "20 seconds", "30", "30 seconds", "60", "A minute"), "10"),
+                        Field.Note("In the wrong order they all go off again. After a while they go off too, so Link can try once more.")
+                    }).ToList();
                 case "shrink": return new List<Field> { Field.Note("A stump that shrinks Link. He hops on and presses R. The same stump makes him big again.") };
             }
             return null;

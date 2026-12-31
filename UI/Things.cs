@@ -35,7 +35,7 @@ namespace MinishMaker.UI
                 "rupee-100", "Big blue rupee (100)", "rupee-200", "Big red rupee (200)",
                 "heart-piece", "Piece of heart", "heart-container", "Heart container", "small-key", "Small key"))
             .Concat(Make(false, "Gear on the ground (once)",
-                "sword", "Sword", "shield", "Shield", "bombs", "Bombs", "bow", "Bow", "boomerang", "Boomerang", "gust-jar", "Gust jar", "glider", "Glider",
+                "sword", "Sword", "white-sword-1", "White Sword (1 copy of Link)", "white-sword-2", "White Sword (2 copies)", "four-sword", "Four Sword (3 copies)", "shield", "Shield", "bombs", "Bombs", "bow", "Bow", "boomerang", "Boomerang", "gust-jar", "Gust jar", "glider", "Glider",
                 "lantern", "Lantern", "cane", "Cane of Pacci", "mole-mitts", "Mole mitts", "boots", "Pegasus boots", "flippers", "Flippers",
                 "bracelets", "Power bracelets", "bottle", "Empty bottle", "bomb-bag", "Bigger bomb bag", "quiver", "Bigger quiver", "wallet", "Bigger wallet"))
             .Concat(Make(false, "Weapons, food and materials",
@@ -48,6 +48,9 @@ namespace MinishMaker.UI
         public static readonly List<Thing> Story = Make(false, "a sign, switch or gate",
                 "sign", "Sign", "switch", "Switch to hit", "button", "Floor button", "door", "Gate that a signal opens", "key-door", "Gate with a keyhole",
                 "big-chest", "Big chest", "spot", "Hidden spot that starts something")
+            .Concat(Make(false, "a puzzle piece",
+                "block", "Block to push", "lever", "Lever to hit", "pull-lever", "Lever to pull", "torch", "Torch", "eye", "Eye switch", "clone", "Clone tile",
+                "minecart", "Minecart with rails", "platform", "Moving platform", "rule", "Rule that joins signals"))
             .Concat(Make(false, "a fairy or shrink spot", "fairy", "Fairy", "fairy-fountain", "Fairy fountain (four fairies)", "great-fairy", "Great Fairy", "shrink", "Stump that shrinks Link"))
             .Concat(Make(false, "something for sale", "for-sale", "Something for sale"))
             .Concat(Make(false, "", "person", "Character"))
@@ -57,6 +60,7 @@ namespace MinishMaker.UI
         {
             { "sign", "Si" }, { "switch", "Sw" }, { "button", "Bt" }, { "door", "Ga" }, { "key-door", "Ke" }, { "big-chest", "BC" }, { "spot", "..." },
             { "fairy", "Fa" }, { "fairy-fountain", "FF" }, { "great-fairy", "GF" }, { "shrink", "Sh" }, { "for-sale", "$" },
+            { "block", "Bl" }, { "lever", "Le" }, { "pull-lever", "Pl" }, { "torch", "To" }, { "eye", "Ey" }, { "clone", "Cl" }, { "minecart", "Mc" }, { "platform", "Pf" }, { "rule", "Ru" },
         };
 
         /// <summary>The same for a thing that is on the map. A character has the first letters of the name.</summary>
