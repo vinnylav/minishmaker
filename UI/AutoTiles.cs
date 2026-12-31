@@ -30,6 +30,7 @@ namespace MinishMaker.UI
             internal int[] Details = new int[0];     // what lies in the middle of a patch that was learned, each as often as it does there
             internal List<AutoLesson> Lessons;
             internal Corners Corners;   // set if its tiles are read from the tile pictures, corner by corner
+            internal Mass Mass;         // set for a solid mass with a face: a bank of cloud, the rock of a cave
             /// <summary>For high ground: how many rows its wall has, and how many it usually has in this area.</summary>
             public int Tall = 2, UsualTall = 2;
         }
@@ -96,6 +97,9 @@ namespace MinishMaker.UI
                 int block, act;
                 if (first.GetMetaTileData(ref type, t, 2) == null || type == null || type.Length < 2) { sorts[t] = Other; continue; }
                 Collision.Raw(type[0] | type[1] << 8, out block, out act);
+                // The rims of clouds that Link jumps off are cliffs by other numbers: 64 to 67 for down, up, right and left, and 68 to 75 for their corners.
+                if (act >= 64 && act <= 67) act -= 22;
+                else if (act >= 68 && act <= 75) { act = 0; block = 15; }
                 acts[t] = act;
                 blocks[t] = block;
                 sorts[t] = act == 16 ? Wet : act >= 42 && act <= 45 || act >= 76 && act <= 79 ? Cliff
@@ -241,6 +245,10 @@ namespace MinishMaker.UI
             if (tile < 0 || tile >= Count || pink[tile]) return null;
             Family f;
             if (families.TryGetValue(tile, out f)) return f;
+            // In the sky the floor itself is what is drawn, with its rim: there is nothing under it to clear.
+            if (tile == plain && Floats && High() != null) return families[tile] = High();
+            // And the open sky is no pit with a rim of its own: its rim is the rim of the clouds.
+            if (IsSky(tile) && High() != null) return families[tile] = null;
             f = lessons.Any(l => !l.IsHill && l.Fill == tile) ? Make(tile) : null;
             if (f != null) return families[tile] = f;
             // A whole set in the tile pictures comes before what the rooms happen to show.
@@ -276,7 +284,7 @@ namespace MinishMaker.UI
                 {
                     // Corners of cliffs are not marked as cliffs. They only count if the original rooms use them as such.
                     var high = High();
-                    return high != null && high.Member[tile] ? high : null;
+                    return high != null && high.Member[tile] ? high : MassFamily(tile);
                 }
                 f.Name = "High ground";
                 f.Raised = true;
@@ -406,9 +414,9 @@ namespace MinishMaker.UI
         /// <summary>Where high ground is: cliffs tell which of their sides is up, and the ground between them follows the nearest one.</summary>
         bool[] HighMask(int[] tiles, int w, int h, bool[] known)
         {
-            if (known != null)
+            if (known != null && !Floats)
             {
-                // The banks of water and holes are cliffs too, but the ground above them is not high for that.
+                // The banks of water and holes are cliffs too, but the ground above them is not high for that. In the sky, the drop is the low ground.
                 Func<int, int, bool> low = (x, y) => x >= 0 && y >= 0 && x < w && y < h && tiles[y * w + x] >= 0 && tiles[y * w + x] < Count && sorts[tiles[y * w + x]] != Cliff && Marked.ContainsKey(acts[tiles[y * w + x]]);
                 tiles = tiles.Select((t, i) =>
                 {
@@ -793,6 +801,7 @@ namespace MinishMaker.UI
         public int[] Draw(Family f, int[] tiles, int w, ICollection<int> places, bool remove, int start = -1, ICollection<int> corners = null)
         {
             if (f.Corners != null) return DrawCorners(f, tiles, w, places, remove, corners);
+            if (f.Mass != null) return DrawMass(f, tiles, w, places, remove);
             int h = tiles.Length / w;
             var view = View(f);
             var old = MaskOf(f, tiles, w);
@@ -815,8 +824,13 @@ namespace MinishMaker.UI
                 bool known = t >= 0 && t < Count;
                 if (f.Raised)
                 {
-                    if (HighEdge(p)) { open[i] = f.Learned.For(p); if (known && f.Member[t]) result[i] = plain; }
+                    bool hole = known && sorts[t] != Cliff && acts[t] == 13;
+                    if (HighPlace(p)) { open[i] = f.Learned.For(p); if (known && f.Member[t] || hole) result[i] = plain; }
                     else if (known && f.Member[t]) result[i] = plain; // an edge once, and open ground now
+                    // High ground over a drop has a floor: a cloud drawn in the sky can be walked on.
+                    else if (mask[i] && hole) result[i] = plain;
+                    // And where it is taken away again, the drop is back.
+                    if (!mask[i] && old[i] && mine) { int drop = DropBeside(tiles, old, w, h, i); if (drop >= 0) result[i] = drop; }
                     continue;
                 }
                 if ((p & 1) != 0 && f.Soft) { if (!(known && f.Member[t])) result[i] = MiddleTile(f, i); continue; }
@@ -833,6 +847,34 @@ namespace MinishMaker.UI
             for (int i = 0; i < result.Length; i++) if (result[i] != tiles[i] && IsPink(result[i])) result[i] = tiles[i];
             return result;
         }
+
+        /// <summary>The tile of the drop that the nearest low ground is, or -1 if that is ground to walk on.</summary>
+        int DropBeside(int[] tiles, bool[] high, int w, int h, int i)
+        {
+            int x = i % w, y = i / w, best = -1, least = int.MaxValue;
+            for (int o = 0; o < tiles.Length; o++)
+            {
+                int t = tiles[o];
+                if (high[o] || t < 0 || t >= Count || sorts[t] == Cliff || sorts[t] == Solid) continue;
+                int far = Math.Max(Math.Abs(o % w - x), Math.Abs(o / w - y));
+                if (far < least) { least = far; best = t; }
+            }
+            return best >= 0 && acts[best] == 13 ? best : -1;
+        }
+
+        /// <summary>True for the open sky under an area of clouds: the drop that Link falls into.</summary>
+        public bool IsSky(int tile) { return tile >= 0 && tile < Count && Floats && sorts[tile] != Cliff && acts[tile] == 13; }
+
+        /// <summary>True for an area in the sky: most of its rooms is a drop, and the ground is what floats in it.</summary>
+        public bool Floats
+        {
+            get
+            {
+                if (floats == 0) floats = Uses(t => sorts[t] != Cliff && acts[t] == 13).Values.Sum() > Uses(t => sorts[t] == Ground).Values.Sum() ? 1 : -1;
+                return floats > 0;
+            }
+        }
+        int floats;
 
         /// <summary>The open ground that lies around a place, such as dirt, for where an edge goes away.</summary>
         int Around(Family f, int[] tiles, int w, int h, int i)
@@ -879,7 +921,7 @@ namespace MinishMaker.UI
         {
             var near = new HashSet<int>();
             foreach (int i in places) for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) if (i % w + x >= 0 && i % w + x < w && i / w + y >= 0 && (i / w + y) * w < tiles.Length) near.Add(i + y * w + x);
-            foreach (var f in near.Select(i => tiles[i]).Distinct().ToList().Select(Of).Where(f => f != null && !f.Raised).Distinct().ToList())
+            foreach (var f in near.Select(i => tiles[i]).Distinct().ToList().Select(Of).Where(f => f != null && !f.Raised && f.Mass == null).Distinct().ToList())
                 if (places.Any(i => tiles[i] >= 0 && tiles[i] < Count && (f.Member[tiles[i]] || f.Ring[tiles[i]]))) tiles = Draw(f, tiles, w, places, true);
             return tiles;
         }
