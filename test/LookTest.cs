@@ -90,6 +90,7 @@ static class LookTest
         // Closing is checked like the rest: a window that throws when it goes shows here, with its words.
         try
         {
+            if (File.Exists("VERSION")) Say("the title has the release number: " + main.Text, main.Text.EndsWith(" " + File.ReadAllText("VERSION").Trim()));
             foreach (var f in Application.OpenForms.Cast<Form>().ToList()) f.Dispose();
             Pump();
             Say("every window closes", true);

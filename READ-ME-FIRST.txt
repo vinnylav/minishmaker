@@ -1,4 +1,4 @@
-MinishMaker with a World window, for our hack.
+MinishMaker 0.7.0, a custom fork with a World window, for our hack.
 Based on MinishMaker 0.6.1a by the minishmaker team: https://github.com/minishmaker/minishmaker
 It is under the GNU GPL version 3 (see LICENCE). The changed source is at https://github.com/vinnylav/minishmaker
 
