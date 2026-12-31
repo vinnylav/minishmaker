@@ -267,7 +267,7 @@ namespace MinishMaker.UI
         void SetUpTileOptions()
         {
             var menu = new ToolStripDropDownButton("Options") { DisplayStyle = ToolStripItemDisplayStyle.Text, Alignment = ToolStripItemAlignment.Right };
-            foreach (var b in new[] { pickerButton, blanksButton, wrapButton })
+            foreach (var b in new[] { pickerButton, blanksButton, pinkButton, wrapButton })
             {
                 pickerBar.Items.Remove(b);
                 menu.DropDownItems.Add(Twin(b));
