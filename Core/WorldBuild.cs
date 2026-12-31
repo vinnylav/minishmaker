@@ -409,8 +409,8 @@ namespace MinishMaker.Core
             }
         }
 
-        /// <summary>The 16 bytes of an enemy or object, as the game keeps them.</summary>
-        public static byte[] Entity(BuiltRoom m, WorldLayout.PlacedThing t, int flag, out bool enemy)
+        /// <summary>The 16 bytes of an enemy or object, as the game keeps them. Time is 1 if it is only there by day, and 2 only by night.</summary>
+        public static byte[] Entity(BuiltRoom m, WorldLayout.PlacedThing t, int flag, int time, out bool enemy)
         {
             int kind = 0, form = 0;
             long b = 0, c = 0;
@@ -432,7 +432,7 @@ namespace MinishMaker.Core
             else if (WorldTables.Bag.ContainsKey(t.Name)) { kind = 6; form = 4; b = WorldTables.Bag[t.Name]; }
             else { form = WorldTables.Items[t.Name]; b = 0x400 | WorldStory.Amount(t.Name); c = (long)flag << 16; }
             var o = new Bytes();
-            o.U8(enemy ? 3 : 6, 0xF, kind, form);
+            o.U8((enemy ? 3 : 6) | time << 6, 0xF, kind, form);
             o.U32((uint)b);
             o.U16(t.X * 16 + 8, t.Y * 16 + 8);
             o.U32((uint)c);

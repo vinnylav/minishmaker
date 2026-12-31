@@ -49,7 +49,7 @@ namespace MinishMaker.UI
         static readonly KeyValuePair<string, string>[] Speeds = Field.Pairs("slow", "Slow", "normal", "Normal", "fast", "Fast");
         static readonly KeyValuePair<string, string>[] CameraSpeeds = Field.Pairs("slow", "Slow", "normal", "Normal", "fast", "Fast", "instant", "At once");
 
-        const string AboutSignals = "A signal is a name you make up, such as \"bridge open\". It is off until something turns it on. The game remembers it, in every room.";
+        const string AboutSignals = "A signal is a name you make up, such as \"bridge open\". It is off until something turns it on. The game remembers it, in every room. The signals \"day\", \"night\", \"dusk\" and \"dawn\" are on at that time, and turning one on makes it that time.";
         const string AboutWords = "Long lines fold by themselves. {Link} is the player's name, and {red} and {white} change the color.";
 
         const string Usual = " Leave it empty for the usual words.";
@@ -58,6 +58,8 @@ namespace MinishMaker.UI
 
         static readonly Field When = Field.Signal("when", "Only there while this signal is on", AboutSignals);
         static readonly Field Unless = Field.Signal("unless", "Gone once this signal is on", AboutSignals);
+        /// <summary>For anything that can be there only by day or only by night.</summary>
+        public static readonly Field There = Field.Pick("there", "There", Field.Pairs("", "Always", "day", "Only by day", "night", "Only by night"), "", "Day is from 6:00 to 19:00. Enemies come and go while Link watches. Anything else changes when he comes back to the room.");
         static readonly Field Fresh = Field.Tick("fresh", "As new each time Link comes in", "Its signal goes off then.");
         static Field Number(string key, string label, int min, int max, int normal) { var f = Field.Number(key, label, min, max); f.Else = normal.ToString(); return f; }
         static Field Turns(string label) { return Field.Signal("sets", label, AboutSignals); }
@@ -98,7 +100,7 @@ namespace MinishMaker.UI
                         Field.Text("after", "Says from then on", "What they say after the gift, or once the signal below is on."),
                         Turns("Talking turns on this signal"),
                         Field.Signal("done", "Or says that once this signal is on", AboutSignals),
-                    }.Concat(scene).Concat(new[] { When, Unless }).Concat(Kinstones(set)).ToList();
+                    }.Concat(scene).Concat(new[] { There, When, Unless }).Concat(Kinstones(set)).ToList();
                 case "teacher":
                     return new[]
                     {
@@ -114,12 +116,12 @@ namespace MinishMaker.UI
                         Field.Text("after", "Says once Link can do it", AboutWords + Usual),
                         Field.Text("notready", "Says while Link isn't ready", "That is without a sword, or without what he must have first." + Usual),
                         Turns("Showing it turns on this signal"),
-                    }.Concat(scene).Concat(new[] { When, Unless, Field.Note("For the rock breaker, put a pot nearby. The peril beam works when Link has one heart left.") }).ToList();
+                    }.Concat(scene).Concat(new[] { There, When, Unless, Field.Note("For the rock breaker, put a pot nearby. The peril beam works when Link has one heart left.") }).ToList();
                 case "figurine":
                     return new List<Field>
                     {
                         Field.Number("figure", "Which figurine (0: one Link doesn't have)", 0, WorldStory.LastFigurine, "0", "The numbers are those of the game's own figurine list."),
-                        Turns("Taking it turns on this signal"), When, Unless,
+                        Turns("Taking it turns on this signal"), There, When, Unless,
                         Field.Note("Link takes it once. It opens the game's figurine page, and stays in his collection.")
                     };
                 case "gallery":
@@ -145,7 +147,7 @@ namespace MinishMaker.UI
                         Field.Text("after", "Says when Link wins", AboutWords + Usual),
                         Field.Text("lost", "Says when Link loses", AboutWords + Usual),
                         Turns("Winning turns on this signal"),
-                    }.Concat(scene.Select(s => Field.Pick(s.Key, "Winning starts the cutscene", s.Choices))).Concat(new[] { When, Unless }).ToList();
+                    }.Concat(scene.Select(s => Field.Pick(s.Key, "Winning starts the cutscene", s.Choices))).Concat(new[] { There, When, Unless }).ToList();
                 case "game-piece":
                     var about = Field.Note("It appears when someone in this room with a minigame starts the game.");
                     switch (set["piece"])
@@ -161,10 +163,10 @@ namespace MinishMaker.UI
                                 Field.Pick("face", "Slides", Field.Pairs("down", "Up and down", "right", "Left and right"), "down")
                             };
                     }
-                case "for-sale": return QuestFields.Trade(true).Concat(new[] { When, Unless }).ToList();
+                case "for-sale": return QuestFields.Trade(true).Concat(new[] { There, When, Unless }).ToList();
                 case "sign":
                     return new[] { Field.Text("text", "Reads", AboutWords), Field.Tick("hidden", "No picture (I drew the sign myself)"), Turns("Reading it turns on this signal") }
-                        .Concat(scene).Concat(new[] { When, Unless }).ToList();
+                        .Concat(scene).Concat(new[] { There, When, Unless }).ToList();
                 case "switch":
                     return new List<Field> { Turns("Hitting it turns on this signal"), Field.Note("Link hits it with his sword. Give a gate the same signal, and the switch opens it.") };
                 case "button":
@@ -200,14 +202,14 @@ namespace MinishMaker.UI
                         Field.Pick("item", "Leaves behind", Items),
                         Turns("Beating it turns on this signal"),
                         Field.Signal("calm", "On, except during the fight", "Give a gate this signal, and it shuts when the fight starts and opens when the boss is beaten."),
-                        Field.Note("The boss comes when Link has walked a few steps into the room. Once beaten it stays away."), When, Unless
+                        Field.Note("The boss comes when Link has walked a few steps into the room. Once beaten it stays away."), There, When, Unless
                     }.Where(f => f != null).ToList();
                 case "big-chest":
                     return new List<Field> { Field.Pick("item", "Holds", Items.Skip(1).ToArray(), "rupee-20"), Field.Signal("when", "Appears when this signal is on", AboutSignals) };
                 case "spot":
                     return new[] { Field.Note("Link can't see this. It works when he walks over it."), Field.Number("w", "Tiles wide", 1, 63), Field.Number("h", "Tiles high", 1, 63) }
                         .Concat(scene).Concat(new[] { Field.Text("text", "Shows these words", AboutWords), Turns("Turns on this signal"),
-                            Field.Tick("again", "Works every time, not just once"), Field.Signal("when", "Only works while this signal is on", AboutSignals), Field.Signal("unless", "Stops once this signal is on", AboutSignals) }).ToList();
+                            Field.Tick("again", "Works every time, not just once"), There, Field.Signal("when", "Only works while this signal is on", AboutSignals), Field.Signal("unless", "Stops once this signal is on", AboutSignals) }).ToList();
                 case "great-fairy":
                     return new List<Field>
                     {
@@ -219,7 +221,7 @@ namespace MinishMaker.UI
                     return new List<Field>
                     {
                         Field.Pick("piece", "Piece", Pieces("", ""), "green-1", "Enemies and grass can drop green, blue and red ones too. Gold ones are only where you put them."),
-                        Field.Pick("hide", "Hidden", Hiding), When, Unless,
+                        Field.Pick("hide", "Hidden", Hiding), There, When, Unless,
                         Field.Note("Link finds it once, and it counts. The Map page of his menu shows how many he has found, and a character can wait for a number of them.")
                     };
                 case "crest":
@@ -239,10 +241,10 @@ namespace MinishMaker.UI
                         Field.Pick("face", "Goes", Field.Pairs("", "Any way", "down", "Only down", "up", "Only up", "left", "Only left", "right", "Only right")),
                         Field.Tick("once", "Only moves once", "With one way to go and a signal, it also stays where it was pushed."), Turns("Pushing it turns on this signal"),
                         Field.Number("w", "Tiles wide", 1, 4), Field.Number("h", "Tiles high", 1, 4),
-                        Field.Number("links", "How many Links it takes", 1, 4), Field.Note("For more than one, Link needs clone tiles and a White Sword or the Four Sword."), When, Unless
+                        Field.Number("links", "How many Links it takes", 1, 4), Field.Note("For more than one, Link needs clone tiles and a White Sword or the Four Sword."), There, When, Unless
                     };
                 case "lever":
-                    return new List<Field> { Turns("Hitting it turns this signal on, and off again"), Fresh, Field.Note("Link hits it with his sword, an arrow or the boomerang."), When, Unless };
+                    return new List<Field> { Turns("Hitting it turns this signal on, and off again"), Fresh, Field.Note("Link hits it with his sword, an arrow or the boomerang."), There, When, Unless };
                 case "pull-lever":
                     return new List<Field>
                     {
@@ -253,7 +255,7 @@ namespace MinishMaker.UI
                     return new List<Field>
                     {
                         Field.Note("Link lights it with the lantern. In a dark room it lights up the ground around it."), Turns("Burning turns on this signal"), Field.Tick("lit", "Burns from the start"),
-                        Field.Pick("seconds", "Goes out", Field.Pairs("", "Never", "3", "After 3 seconds", "5", "After 5 seconds", "10", "After 10 seconds", "20", "After 20 seconds", "40", "After 40 seconds")), Fresh, When, Unless
+                        Field.Pick("seconds", "Goes out", Field.Pairs("", "Never", "3", "After 3 seconds", "5", "After 5 seconds", "10", "After 10 seconds", "20", "After 20 seconds", "40", "After 40 seconds")), Fresh, There, When, Unless
                     };
                 case "eye":
                     return new List<Field>
@@ -263,7 +265,7 @@ namespace MinishMaker.UI
                         Field.Signal("done", "Stays shut once this signal is on", "For several eyes that Link has to hit in time: join them with a rule, and put the rule's signal here."),
                     };
                 case "clone":
-                    return new List<Field> { Field.Note("Link charges his sword and walks over the clone tiles to make copies of himself. Put 2 next to each other for one copy, 3 for two and 4 for three. He needs a White Sword or the Four Sword.") , When, Unless };
+                    return new List<Field> { Field.Note("Link charges his sword and walks over the clone tiles to make copies of himself. Put 2 next to each other for one copy, 3 for two and 4 for three. He needs a White Sword or the Four Sword.") , There, When, Unless };
                 case "minecart":
                     return new List<Field>
                     {
@@ -312,8 +314,20 @@ namespace MinishMaker.UI
         {
             Field.Pick("music", "Music", Music),
             Field.Pick("light", "Light", Field.Pairs("", "Full daylight", "75", "Dusk", "50", "Dim", "25", "Dark", "0", "Pitch black"), "", "In a dark room there is only a circle of light around Link."),
+            Field.Pick("nightmusic", "Music at night", new[] { new KeyValuePair<string, string>("", "The same as by day") }.Concat(Music.Skip(1)).ToArray()),
+            Field.Pick("sky", "Light of day and night", Field.Pairs("", "Only if this area is outdoors", "yes", "Always shows here", "no", "Never shows here"), "", "Caves, houses, dungeons and rooms with a light of their own stay the same all day, unless you pick \"Always\"."),
             Field.Signal("beaten", "Beating every enemy turns on this signal", AboutSignals),
             Field.Tick("keep", "Keep the original room's own characters, enemies and events"),
+        };
+
+        /// <summary>Day and night, for the whole world.</summary>
+        public static readonly Field[] Time =
+        {
+            Field.Pick("minutes", "A whole day and night takes", Field.Pairs("0", "No night: it is always day", "6", "6 minutes", "12", "12 minutes", "24", "24 minutes (a minute is an hour)", "48", "48 minutes", "72", "72 minutes", "120", "2 hours"), WorldLayout.UsualDay.ToString()),
+            Field.Pick("start", "A new game starts at", Enumerable.Range(0, 24).Select(h => new KeyValuePair<string, string>(h.ToString("00") + ":00", h + ":00" + (h == 6 ? " (sunrise)" : h == 7 ? " (morning)" : h == 12 ? " (noon)" : h == 19 ? " (sunset)" : h == 20 ? " (night)" : ""))).ToArray(), "07:00"),
+            Field.Note("It gets light from 5:00 to 7:00 and dark from 18:00 to 20:00. The clock stands still in menus, conversations and cutscenes."),
+            Field.Note("Link changes the time with the Ocarina of Wind: he plays it on a wind crest or on a note tile, and picks between flying and bringing the night or the day."),
+            Field.Note("Characters, enemies and other things have a field \"There\", for only by day or only by night. The signals \"day\", \"night\", \"dusk\" and \"dawn\" work for gates, rules and cutscenes. A room can have its own music at night, in the Room tab."),
         };
 
         public static readonly KeyValuePair<string, string>[] Steps = Field.Pairs(

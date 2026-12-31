@@ -139,6 +139,26 @@ namespace MinishMaker.Core
         /// <summary>Music, light and so on, by room.</summary>
         public SortedDictionary<string, Settings> Setups = new SortedDictionary<string, Settings>(StringComparer.Ordinal);
         public List<Scene> Scenes = new List<Scene>();
+
+        /// <summary>Day and night: minutes (how long a day takes, 0 for no night) and start (when a new game starts, such as 07:00).</summary>
+        public Settings Time = new Settings();
+        /// <summary>Signals that are on at that time of day. The numbers match include/hackTime.h of the game's source.</summary>
+        public static readonly Dictionary<string, int> Times = new Dictionary<string, int> { { "day", 1 }, { "night", 2 }, { "dusk", 3 }, { "dawn", 4 } };
+        public const int UsualDay = 24, UsualStart = 7 * 60;
+        public int DayMinutes { get { int n; return int.TryParse(Time["minutes"], NumberStyles.None, CultureInfo.InvariantCulture, out n) ? Math.Min(240, n) : UsualDay; } }
+        public bool HasTime { get { return DayMinutes > 0; } }
+        /// <summary>When a new game starts, in minutes after midnight.</summary>
+        public int DayStart
+        {
+            get
+            {
+                var p = Time["start"].Split(':');
+                int h, m;
+                return p.Length == 2 && int.TryParse(p[0], out h) && int.TryParse(p[1], out m) && h >= 0 && h < 24 && m >= 0 && m < 60 ? h * 60 + m : UsualStart;
+            }
+        }
+        /// <summary>Whether this signal is a time of day, which the clock turns on.</summary>
+        public bool IsTime(string signal) { return HasTime && Times.ContainsKey(Same(signal)); }
         public List<Quest> Quests = new List<Quest>();
 
         /// <summary>A character by "ROOM NAME", the way quests name them, or null.</summary>
@@ -340,6 +360,7 @@ namespace MinishMaker.Core
                 foreach (var key in t.Name == "rule" ? RuleInputs : new[] { "when", "unless", "done" }) tell(waits, t.Set[key], t.Room);
             }
             foreach (var s in Setups) tell(on, s.Value["beaten"], s.Key);
+            if (HasTime) foreach (var time in Times.Keys) on(time, null);
             foreach (var s in Scenes)
             {
                 foreach (var set in new[] { s.Set }.Concat(s.Steps.Select(q => q.Set)))
@@ -368,6 +389,8 @@ namespace MinishMaker.Core
             {
                 var r = Find(t.Room);
                 if (r == null) continue;
+                if (t.Set["there"] != "" && !HasTime && told.Add("no time")) add("Something in " + name(r) + " is only there by " + t.Set["there"] + ", but this world has no day and night. Until then it is always there.", r);
+                if (t.Set["sets"] != "" && IsTime(t.Set["sets"]) && told.Add("sets " + Same(t.Set["sets"]))) add("Something in " + name(r) + " turns on \"" + t.Set["sets"] + "\", so it changes the time of day.", r);
                 if (t.Name == "door" && t.Set["when"] == "") add("A gate in " + name(r) + " never opens. Click it and pick what opens it.", r);
                 if ((t.Name == "switch" || t.Name == "button" || t.Name == "lever" || t.Name == "pull-lever" || t.Name == "eye" || t.Name == "rule") && t.Set["sets"] == "")
                     add((t.Name == "rule" ? "A rule in " : "A switch in ") + name(r) + " does nothing. Click it and name what it turns on.", r);
@@ -497,6 +520,7 @@ namespace MinishMaker.Core
                 sb.Append(string.Format(c, "cap|{0}|{1}|{2}\n", CapId, CapX, CapY));
             foreach (var t in Things)
                 sb.Append(string.Format(c, "thing|{0}|{1}|{2}|{3}{4}\n", t.Room, t.Name, t.X, t.Y, t.Set));
+            if (Time.Any) sb.Append("time" + Time + "\n");
             foreach (var s in Setups.Where(s => s.Value.Any))
                 sb.Append("setup|" + s.Key + s.Value + "\n");
             foreach (var s in Own.Where(s => s.Value.Any))
@@ -568,6 +592,9 @@ namespace MinishMaker.Core
                         break;
                     case "thing":
                         w.Things.Add(new PlacedThing { Room = p[1], Name = p[2], X = int.Parse(p[3], c), Y = int.Parse(p[4], c), Set = Settings.Read(p.Skip(5)) });
+                        break;
+                    case "time":
+                        w.Time = Settings.Read(p.Skip(1));
                         break;
                     case "setup":
                         w.Setups[p[1]] = Settings.Read(p.Skip(2));

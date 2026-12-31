@@ -104,7 +104,7 @@ namespace MinishMaker.Core
             uint things = table(story.Things, "bbbbhhhhhhhhhbbbbbbhh");
             uint scenes = table(story.Scenes, "bbbbhhhh");
             uint steps = table(story.Steps, "bbhhhhhh..");
-            uint setups = table(story.Rooms.Concat(new[] { new[] { 0, 0, 0xFF, 0, 0xFFFF, 0, 0, 0 } }), "bbbbhhbb.."); // the last one is for every other room
+            uint setups = table(story.Rooms.Concat(new[] { new[] { 0, 0, 0xFF, 0, 0xFFFF, 0, 0, 0, 0xFF } }), "bbbbhhbbb."); // the last one is for every other room
             uint originals = table(story.Originals, "bbbbbbhh..");
 
             uint trades = table(story.Trades, "hhhhhbbbb..");
@@ -145,10 +145,10 @@ namespace MinishMaker.Core
             h.U8(world.StartRoom.Area, world.StartRoom.Room, cap[0], cap[1]);
             h.U16(world.Start.X * 16 + 8, world.Start.Y * 16 + 8, cap[2], cap[3]);
             h.U8(Math.Max(0, world.Pool) >> 8, Math.Max(0, world.Pool) & 0xFF);
-            h.U16(world.Rings.Count, story.Things.Count, story.Scenes.Count, story.Rooms.Count, story.Originals.Count, texts.Count, pictures.Count, mapRooms.Count);
+            h.U16(world.Rings.Count, story.Things.Count, story.Scenes.Count, story.Rooms.Count, story.Originals.Count, texts.Count, pictures.Count, mapRooms.Count, world.Layout.DayMinutes);
             h.Align();
             h.U32(rooms, climb, joins, doors, rings, things, scenes, steps, setups, originals, textList, pictureList, mapList, trades, quests);
-            h.U16(story.Quests.Count, 0);
+            h.U16(story.Quests.Count, world.Layout.DayStart);
             var block = o.ToArray();
             var head = h.ToArray();
             if (head.Length > header) throw new InvalidOperationException("The head of the world is too long.");
@@ -175,7 +175,7 @@ namespace MinishMaker.Core
                 foreach (var t in m.Things)
                 {
                     bool enemy;
-                    var e = WorldBuild.Entity(m, t.Key, t.Value, out enemy);
+                    var e = WorldBuild.Entity(m, t.Key, t.Value, !world.Layout.HasTime ? 0 : t.Key.Set["there"] == "day" ? 1 : t.Key.Set["there"] == "night" ? 2 : 0, out enemy);
                     lists[enemy ? 1 : 0].Add(e);
                 }
                 var ends = new uint[2];

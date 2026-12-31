@@ -276,6 +276,9 @@ namespace MinishMaker.Core
             }
         }
 
+        /// <summary>Whether something is there from the start and at any time of day. Link can wait for the right time.</summary>
+        bool Always(WorldLayout.Settings s) { return s["when"] == "" && (s["there"] == "" || !world.HasTime); }
+
         static bool Yes(string v) { return v == "1"; }
         static int Size(string v) { int n; return int.TryParse(v, out n) ? Math.Max(1, Math.Min(63, n)) : 1; }
         static string Key(string signal) { return WorldLayout.Same(signal); }
@@ -321,7 +324,7 @@ namespace MinishMaker.Core
                         int found;
                         if (int.TryParse(s["need"], out found)) q.Found = found;
                         if (s["fuse"] != "") targets.Add(new Target { R = r, X = t.X, Y = t.Y, Near = 2, Name = "a fusion with " + q.Name, Who = q.Who, When = q.When, Sets = s["fused"], Fuse = s["fuse"] });
-                        if (s["when"] == "") Put(new Block { R = r, X = t.X, Y = t.Y, Opens = s["unless"], Who = s["id"] });
+                        if (Always(s)) Put(new Block { R = r, X = t.X, Y = t.Y, Opens = s["unless"], Who = s["id"] });
                         break;
                     case "teacher":
                         q.Near = 2;
@@ -347,7 +350,7 @@ namespace MinishMaker.Core
                         q.Near = 2;
                         Offer(q, s);
                         q.Name = s["id"] != "" ? s["id"] : Called(q.Gives) + " for sale";
-                        if (s["when"] == "") Put(new Block { R = r, X = t.X, Y = t.Y, Opens = q.Once ?? s["unless"] });
+                        if (Always(s)) Put(new Block { R = r, X = t.X, Y = t.Y, Opens = q.Once ?? s["unless"] });
                         break;
                     case "sign":
                         q.Near = 2;
@@ -646,7 +649,7 @@ namespace MinishMaker.Core
             var b = blocks[number];
             if (b.Key) return true; // opened one at a time, see UseKeys
             if (b.Boss) return !(s.Open[number] = s.AllBig || s.On.Contains(BigKey(b.R)));
-            bool open = b.Opens != null && b.Opens != "" && (s.On.Contains(Key(b.Opens)) || (s.AllSignals && b.Opens != "\n"));
+            bool open = b.Opens != null && b.Opens != "" && (s.On.Contains(Key(b.Opens)) || world.IsTime(b.Opens) || (s.AllSignals && b.Opens != "\n"));
             // A gate stays open for Link while he is right in front of it, so a button there will do.
             if (!open && b.Gate && s.Held.Contains(Key(b.Opens)))
                 open = targets.Any(t => t.Held && t.R == b.R && Key(t.Sets) == Key(b.Opens) && t.X >= b.X - 1 && t.Y >= b.Y - 1 && t.X <= b.X + b.W && t.Y <= b.Y + b.H);
@@ -836,7 +839,7 @@ namespace MinishMaker.Core
 
         // ---- collecting
 
-        bool SignalOn(State s, string signal) { return string.IsNullOrEmpty(signal) || s.AllSignals || s.On.Contains(Key(signal)) || s.Held.Contains(Key(signal)); }
+        bool SignalOn(State s, string signal) { return string.IsNullOrEmpty(signal) || s.AllSignals || world.IsTime(signal) || s.On.Contains(Key(signal)) || s.Held.Contains(Key(signal)); }
 
         bool IsNear(State s, int room, int x, int y, int w, int h, int near)
         {

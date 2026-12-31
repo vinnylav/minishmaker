@@ -110,7 +110,7 @@ namespace MinishMaker.UI
                 mark.Duplicate = to =>
                 {
                     if (board.ThingAt(area, room, to) != null) throw new InvalidOperationException("Something else is already on that tile.");
-                    if (!Thing.IsStory(thing.Name)) { board.PutThing(area, room, to, Thing.Find(thing.Name)); return; }
+                    if (!Thing.IsStory(thing.Name)) { board.PutThing(area, room, to, Thing.Find(thing.Name), thing.Set["there"]); return; }
                     // A character gets a new name, because cutscenes call them by it.
                     board.PutStory(area, room, to, thing.Name, s =>
                     {
@@ -122,7 +122,9 @@ namespace MinishMaker.UI
             if (Thing.IsStory(thing.Name) || kind == null) return mark; // the panel fills these in by itself, see ShowDetails
             mark.Fields.Add(Field.Pick("kind", kind.Enemy ? "Which enemy" : "Which object", KindsOf(kind.Enemy)));
             mark.Values["kind"] = thing.Name;
-            mark.Change = (key, value) => board.PutThing(area, room, new Point(thing.X, thing.Y), Thing.Find(value));
+            mark.Fields.Add(StoryFields.There);
+            mark.Values["there"] = thing.Set["there"];
+            mark.Change = (key, value) => board.PutThing(area, room, new Point(thing.X, thing.Y), Thing.Find(key == "kind" ? value : thing.Name), key == "there" ? value : thing.Set["there"]);
             return mark;
         }
 

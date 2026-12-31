@@ -36,6 +36,7 @@ namespace MinishMaker.UI
             item(add.DropDownItems, "Add original world", "Places the overworld of your ROM, the way the original game has it", AddOriginalWorld);
             item(add.DropDownItems, "Open everything", "Adds every cave, house and dungeon room of your ROM, with all of its warps as entrances", OpenEverything);
             item(topBar.Items, "Fit", "Shows the whole world", FitView);
+            item(topBar.Items, "Day and night", "How long a day takes, and when a new game starts", () => AskTime());
             topBar.Items.Add(new ToolStripSeparator());
             item(topBar.Items, "Save board", "Ctrl+S", SaveWorld);
             item(topBar.Items, "Save picture", "Saves the whole board as a PNG", SavePicture);
