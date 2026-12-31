@@ -17,7 +17,7 @@ namespace MinishMaker.UI
         ToolStrip rail, optionBar;
         ToolStripButton drawTool, worldTab, roomTab, showButton, packButton;
         ToolStripLabel toolName, sizeLabel, placeHint;
-        readonly List<ToolStripButton> sizeButtons = new List<ToolStripButton>(), selectOptions = new List<ToolStripButton>();
+        readonly List<ToolStripButton> sizeButtons = new List<ToolStripButton>(), selectOptions = new List<ToolStripButton>(), autoOptions = new List<ToolStripButton>();
         readonly ToolStripButton[] fillWays = new ToolStripButton[2], layerButtons = new ToolStripButton[3];
         readonly List<ToolStrip> sideTabs = new List<ToolStrip>();
         ShowPanel showPanel;
@@ -167,6 +167,9 @@ namespace MinishMaker.UI
             selectOptions.Add(option("Paste", "Ctrl + V", StartPasting));
             selectOptions.Add(option("Delete", "Del", DeleteSelection));
             selectOptions.Add(option("Whole room", "Ctrl + A", SelectAll));
+            selectOptions.Add(option("Learn from this", "Auto edges learns the edges, corners and middle of the selected patch.\nPut the box around a finished patch, with some ground around it.", LearnFromSelection));
+            autoOptions.Add(option("Teach it", "Shows Auto edges how you want it: select a patch that you finished by hand", StartTeaching));
+            autoOptions.Add(option("Forget the last lesson", "Takes back the last \"Learn from this\". What is drawn stays.", ForgetLastLesson));
             placeHint = new ToolStripLabel("Pick a thing on the right, then click the map. With nothing picked, a click opens the menu.");
             optionBar.Items.Add(placeHint);
 
@@ -195,10 +198,12 @@ namespace MinishMaker.UI
         {
             optionBar.SuspendLayout();
             toolName.Text = tool.Text;
+            int smallest = SmallestAutoBrush; // high ground needs some room
             for (int i = 0; i < sizeButtons.Count; i++)
             {
                 sizeButtons[i].Visible = tool == drawTool || tool == climbButton || tool == autoButton;
-                sizeButtons[i].Checked = BrushSizes[i] == brush;
+                sizeButtons[i].Checked = BrushSizes[i] == Math.Max(brush, smallest);
+                sizeButtons[i].Enabled = BrushSizes[i] >= smallest;
             }
             sizeLabel.Visible = sizeButtons[0].Visible;
             for (int i = 0; i < 2; i++)
@@ -207,6 +212,7 @@ namespace MinishMaker.UI
                 fillWays[i].Checked = fillEverywhere == (i == 1);
             }
             foreach (var b in selectOptions) b.Visible = tool == selectButton;
+            foreach (var b in autoOptions) b.Visible = tool == autoButton;
             placeHint.Visible = tool == placeButton;
             optionBar.ResumeLayout(true);
         }

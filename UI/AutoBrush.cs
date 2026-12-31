@@ -72,11 +72,12 @@ namespace MinishMaker.UI
 
         void TellAuto()
         {
+            SyncTools(); // the smallest brush depends on the tile
             if (!autoButton.Checked) { statusText.Text = "Drawing is on."; return; }
             AutoTiles auto;
             AutoTiles.Family family;
             if (currentRoom == null || selectedTileData < 0) statusText.Text = "Pick a path, water or cliff tile, then draw. Its edges follow.";
-            else if (PickedFamily(out auto, out family)) statusText.Text = family == null ? "Plain ground: it clears paths and water away, and their edges follow." : family.Name + ": draw, and the edges follow. Shift takes it away.";
+            else if (PickedFamily(out auto, out family)) statusText.Text = family == null ? "Plain ground: it clears paths and water away, and their edges follow." : family.Name + ": draw, and the edges follow. Shift takes it away." + (family.Raised ? " A hill is at least 4 by 4 tiles." : "");
             else statusText.Text = selectedLayer == 1 ? "Top tiles have no automatic edges, so this draws the tile as it is." : "No edges are known for this tile, so it is drawn as it is.";
             mapGridBox.Invalidate();
         }
