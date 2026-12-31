@@ -16,7 +16,7 @@ namespace MinishMaker.Core
     static class WorldFile
     {
         public const int MaxThings = 2048;
-        const int Place = 0xE80000, Version = 3, MostRom = 0x2000000;
+        const int Place = 0xE80000, Version = 4, MostRom = 0x2000000;
         const uint Rom = 0x8000000;
 
         [Flags]
@@ -115,6 +115,17 @@ namespace MinishMaker.Core
             uint textList = at();
             o.U32(lines);
 
+            // The areas with tiles of two areas together. A row without a picture ends the list.
+            var mixes = world.Rooms.Values.Select(m => m.Area).Distinct().OrderBy(a => a).Select(world.MixOf).Where(m => m != null).Select(m =>
+            {
+                Func<byte[], uint> put = b => { uint a = at(); o.Raw(b); return a; };
+                return new[] { (uint)m.Area, put(m.Picture), put(MixedTiles.Bytes(m.Colors).Skip(64).Take(13 * 32).ToArray()), put(MixedTiles.Bytes(m.Parts[1])), put(MixedTiles.Bytes(m.Parts[0])),
+                    put(MixedTiles.Bytes(m.Types[1])), put(MixedTiles.Bytes(m.Types[0])), put(MixedTiles.Bytes(m.Moving.Concat(new ushort[] { 0xFFFF }).ToArray())) };
+            }).ToList();
+            uint mixList = at();
+            foreach (var m in mixes) o.U32(m);
+            o.U32(new uint[8]);
+
             uint pictureList = at();
             foreach (var p in pictures)
             {
@@ -147,7 +158,7 @@ namespace MinishMaker.Core
             h.U8(Math.Max(0, world.Pool) >> 8, Math.Max(0, world.Pool) & 0xFF);
             h.U16(world.Rings.Count, story.Things.Count, story.Scenes.Count, story.Rooms.Count, story.Originals.Count, texts.Count, pictures.Count, mapRooms.Count);
             h.Align();
-            h.U32(rooms, climb, joins, doors, rings, things, scenes, steps, setups, originals, textList, pictureList, mapList, trades, quests);
+            h.U32(rooms, climb, joins, doors, rings, things, scenes, steps, setups, originals, textList, pictureList, mapList, trades, quests, mixList);
             h.U16(story.Quests.Count, 0);
             var block = o.ToArray();
             var head = h.ToArray();

@@ -42,6 +42,17 @@ namespace MinishMaker.Core
             this.isBg1 = isBg1;
         }
 
+        /// <summary>The tiles of one layer of a mix. Changes go into the mix itself.</summary>
+        public MetaTileSet(MixedTiles mix, bool isBg1)
+        {
+            this.isBg1 = isBg1;
+            this.mix = mix;
+            metaTileSetData = MixedTiles.Bytes(mix.Parts[isBg1 ? 0 : 1]);
+            metaTileTypeData = MixedTiles.Bytes(mix.Types[isBg1 ? 0 : 1]);
+        }
+
+        readonly MixedTiles mix;
+
         public void DrawMetaTile(ref Bitmap b, Point p, TileSet tset, PaletteSet pset, int tileId, bool overwrite)
         {
             byte[] tileData = new byte[8];
@@ -136,6 +147,9 @@ namespace MinishMaker.Core
             tileStart = tileNum << 1;
             metaTileTypeData[tileStart] = tileType[0];
             metaTileTypeData[tileStart + 1] = tileType[1];
+            if (mix == null) return;
+            Buffer.BlockCopy(tileInfo, 0, mix.Parts[isBg1 ? 0 : 1], tileNum * 8, 8);
+            Buffer.BlockCopy(tileType, 0, mix.Types[isBg1 ? 0 : 1], tileNum * 2, 2);
         }
 
         public long GetCompressedMetaTileSet(ref byte[] outdata)

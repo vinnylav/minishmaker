@@ -30,6 +30,7 @@ namespace MinishMaker.Core
         bg1MetaTileType,
         bg2MetaTileType,
         palette,
+        mixedTiles,
     }
 
     /// <summary>
@@ -403,6 +404,8 @@ namespace MinishMaker.Core
                     return new Bg1MetaTileTypeChange(area);
                 case DataType.bg2MetaTileType:
                     return new Bg2MetaTileTypeChange(area);
+                case DataType.mixedTiles:
+                    return new MixedTilesChange(area);
                 case DataType.palette:
                     return new PaletteChange(area);
                 default:
