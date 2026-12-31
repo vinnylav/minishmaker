@@ -656,6 +656,9 @@ namespace MinishMaker.UI
             hint.Text = "Saved.";
         }
 
+        /// <summary>For when the project behind it was replaced.</summary>
+        public void CloseWithoutSaving() { dirty = false; Close(); }
+
         public void SaveIfChanged() { if (dirty) SaveWorld(); }
 
         public string PackTo(string path)
