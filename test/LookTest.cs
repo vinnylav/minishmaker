@@ -46,6 +46,25 @@ static class LookTest
         Say(name + ": everything fits" + (cut.Count == 0 ? "" : ", except " + string.Join("; ", cut)), cut.Count == 0);
     }
 
+    /// <summary>The stamp editor, as far as it goes without a ROM: its window and all of its tools.</summary>
+    static void StampEditor(MainWindow main)
+    {
+        var type = typeof(MainWindow).GetNestedType("StampWindow", BindingFlags.NonPublic);
+        using (var editor = (Form)Activator.CreateInstance(type, main))
+        {
+            editor.StartPosition = FormStartPosition.Manual;
+            editor.Location = new Point(150, 100);
+            editor.Show(main);
+            editor.Size = editor.MinimumSize; // the tightest that it gets
+            foreach (var tool in Enum.GetValues(type.GetNestedType("Tool", BindingFlags.NonPublic)))
+            {
+                type.GetMethod("PickTool", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(editor, new[] { tool });
+                Shot("7b-stamp-editor-" + tool.ToString().ToLower());
+            }
+            editor.Close();
+        }
+    }
+
     static void Shot(string name)
     {
         Pump();
@@ -215,6 +234,9 @@ static class LookTest
         Pump();
         Say("the stamps take the place of the tiles", ((Control)Get(main, "stampList")).Visible && !((Control)Get(main, "tileTabControl")).Visible);
         Shot("7b-stamps");
+        ((ToolStripButton)Get(main, "readyStamps")).PerformClick();
+        Shot("7b-stamps-game");
+        StampEditor(main);
         ((ToolStripButton)Get(main, "drawTool")).PerformClick();
         ((ToolStripButton)Get(main, "selectButton")).PerformClick();
         Shot("7c-select");
