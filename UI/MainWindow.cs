@@ -78,6 +78,7 @@ namespace MinishMaker.UI
             SetUpTilePanel();
             SetUpPicker();
             SetUpUpdating();
+            SetUpBackups();
             SetUpShell();
             WindowPlaces.Remember(this, "main");
             EnableEditor(false);
@@ -473,6 +474,7 @@ namespace MinishMaker.UI
             objectPlacementToolStripButton.Enabled = enabled;
             warpToolStripButton.Enabled = enabled;
             ShellEnabled(enabled);
+            BackupsEnabled(enabled);
         }
 
         private void BuildProject()

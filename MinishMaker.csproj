@@ -111,6 +111,7 @@
     <Compile Include="Core\WorldPicture.cs" />
     <Compile Include="Core\WorldTables.cs" />
     <Compile Include="Core\WorldFile.cs" />
+    <Compile Include="Core\Backups.cs" />
     <Compile Include="Core\CrashReport.cs" />
     <Compile Include="Core\Updater.cs" />
     <Compile Include="Core\WindowPlaces.cs" />
@@ -144,6 +145,7 @@
     <Compile Include="UI\AutoLessons.cs" />
     <Compile Include="UI\Stamps.cs" />
     <Compile Include="UI\Play.cs" />
+    <Compile Include="UI\BackupList.cs" />
     <Compile Include="UI\RoughIn.cs" />
     <Compile Include="UI\MoveThings.cs" />
     <Compile Include="UI\NumberKeys.cs" />
