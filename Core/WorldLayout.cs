@@ -154,7 +154,7 @@ namespace MinishMaker.Core
         public void RenameSignal(string from, string to)
         {
             Action<Settings, string[]> change = (s, keys) => { foreach (var k in keys) if (s[k] != "" && Same(s[k]) == Same(from)) s[k] = to; };
-            foreach (var t in Things) change(t.Set, new[] { "sets", "when", "unless", "done", "sold" });
+            foreach (var t in Things) change(t.Set, new[] { "sets", "when", "unless", "done", "sold", "calm" });
             foreach (var s in Setups.Values) change(s, new[] { "beaten" });
             foreach (var s in Scenes.Select(s => s.Set).Concat(Scenes.SelectMany(s => s.Steps).Select(q => q.Set))) change(s, new[] { "when", "unless", "signal" });
             foreach (var q in Quests) change(q.Set, new[] { "when", "unless", "need", "need2", "need3" });
@@ -310,6 +310,19 @@ namespace MinishMaker.Core
             return notes;
         }
 
+        /// <summary>The names of the dungeons, each once.</summary>
+        public List<string> Dungeons()
+        {
+            return Setups.Values.Select(s => s["dungeon"].Trim()).Where(n => n != "").GroupBy(Same).Select(g => g.First()).OrderBy(n => n, StringComparer.OrdinalIgnoreCase).ToList();
+        }
+
+        /// <summary>The dungeon that a room belongs to, or "".</summary>
+        public string DungeonOf(string room)
+        {
+            Settings s;
+            return Setups.TryGetValue(room, out s) ? Same(s["dungeon"]) : "";
+        }
+
         public static string Same(string signal) { return signal.Trim().ToLowerInvariant(); }
 
         static readonly string[] RuleInputs = { "in1", "in2", "in3", "in4", "in5" };
@@ -321,6 +334,8 @@ namespace MinishMaker.Core
             foreach (var t in Things)
             {
                 tell(on, t.Set["sets"], t.Room);
+                if (t.Name == "boss") tell(on, t.Set["calm"], t.Room);
+                if (t.Set["fuse"] != "") tell(on, t.Set["fused"], t.Room);
                 if (t.Name == "for-sale" || t.Name == "person" && Trades(t.Set)) tell(on, t.Set["sold"], t.Room);
                 foreach (var key in t.Name == "rule" ? RuleInputs : new[] { "when", "unless", "done" }) tell(waits, t.Set[key], t.Room);
             }
@@ -362,6 +377,21 @@ namespace MinishMaker.Core
                 if (t.X >= r.W || t.Y >= r.H) add("Something you placed is outside " + name(r) + ".", r);
                 if (t.Set["scene"] != "" && !Scenes.Any(s => s.Room == t.Room && Same(s.Name) == Same(t.Set["scene"])))
                     add("The cutscene \"" + t.Set["scene"] + "\" is not in " + name(r) + ".", r);
+            }
+            if (Dungeons().Count > WorldStory.Dungeons) add("There are " + Dungeons().Count + " dungeons, and the game can keep the keys of " + WorldStory.Dungeons + " apart.", null);
+            foreach (var room in Things.Where(t => t.Name == "boss").GroupBy(t => t.Room).Where(g => g.Count() > 1 && Find(g.Key) != null))
+                if (room.GroupBy(t => Same(t.Set["when"])).Any(g => g.Count() > 1)) add(name(Find(room.Key)) + " has " + room.Count() + " bosses. Two at once can be too much for the game: let the second wait for the signal of the first.", Find(room.Key));
+            int kinstones = Things.Count(t => t.Name == "kinstone" && Find(t.Room) != null);
+            foreach (var t in Things.Where(t => t.Name == "person" && Find(t.Room) != null))
+            {
+                int need;
+                var who = t.Set["id"] + " in " + name(Find(t.Room));
+                if (int.TryParse(t.Set["need"], out need) && need > kinstones)
+                    add(who + " waits for " + need + " kinstones, but your world has " + (kinstones == 0 ? "none" : "only " + kinstones) + ".", Find(t.Room));
+                // Enemies and grass drop the others now and then, once Link has found his first one.
+                if (t.Set["fuse"].StartsWith("gold") && !Things.Any(q => q.Set["piece"] == t.Set["fuse"] || q.Set["item"] == "kinstone-" + t.Set["fuse"])
+                    && !Scenes.Any(s => s.Steps.Any(q => q.Set["item"] == "kinstone-" + t.Set["fuse"])))
+                    add(who + " wants the kinstone \"" + t.Set["fuse"].Replace('-', ' ') + "\", and nobody has placed it. Leave this if it is in a chest.", Find(t.Room));
             }
             foreach (var room in Things.Where(t => t.Name == "minecart").GroupBy(t => t.Room).Where(g => g.Count() > 4))
                 if (Find(room.Key) != null) add(name(Find(room.Key)) + " has more than 4 minecarts, so some are left out.", Find(room.Key));

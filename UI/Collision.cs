@@ -440,11 +440,13 @@ namespace MinishMaker.UI
             mapGridBox.MouseMove += (s, e) =>
             {
                 var t = HoverTile();
-                string words = t == null ? "" : new Collision(currentRoom).Mark(ClimbHere()).Words(t.Value);
+                string words = t == null ? "" : SeenCollision().Words(t.Value);
                 tileText.Text = words == "" && t != null ? "Open ground." : words;
             };
             mapGridBox.MouseLeave += (s, e) => tileText.Text = "";
         }
+
+        Collision SeenCollision() { return ShowsOriginal ? new Collision(originalRoom) : new Collision(currentRoom).Mark(ClimbHere()); }
 
         void DrawCollision(Graphics g)
         {
@@ -452,7 +454,7 @@ namespace MinishMaker.UI
             if (show == Collision.Show.None) return;
             var c = g.VisibleClipBounds;
             var part = Rectangle.FromLTRB((int)Math.Floor(c.Left / 16), (int)Math.Floor(c.Top / 16), (int)Math.Ceiling(c.Right / 16), (int)Math.Ceiling(c.Bottom / 16));
-            new Collision(currentRoom).Mark(ClimbHere()).Draw(g, show, 16, part); // read again each time, so it follows what you draw
+            SeenCollision().Draw(g, show, 16, part); // read again each time, so it follows what you draw
         }
     }
 
@@ -485,10 +487,12 @@ namespace MinishMaker.UI
             Bitmap tint;
             if (tints.TryGetValue(r.Id, out tint)) return tint;
             tint = new Bitmap(r.W * 8, r.H * 8);
-            var room = Loaded(r.Area, r.Room);
+            Room room = null;
+            try { room = main.OriginalOn ? Room.Original(r.Area, r.Room) : Loaded(r.Area, r.Room); }
+            catch (Exception) { } // a room that can't be read has no tint
             if (room != null)
                 using (var g = Graphics.FromImage(tint))
-                    new Collision(room).Mark(ClimbIn(r.Area, r.Room)).Draw(g, show, 8, new Rectangle(0, 0, r.W, r.H));
+                    new Collision(room).Mark(main.OriginalOn ? new Point[0] : ClimbIn(r.Area, r.Room)).Draw(g, show, 8, new Rectangle(0, 0, r.W, r.H));
             return tints[r.Id] = tint;
         }
     }

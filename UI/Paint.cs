@@ -112,7 +112,7 @@ namespace MinishMaker.UI
         void DrawBrush(Graphics g)
         {
             int at = mapGridBox.HoverIndex;
-            if (currentRoom == null || at < 0 || Math.Max(brush, SmallestAutoBrush) == 1 || bucketButton.Checked || placeButton.Checked || selectButton.Checked || stampButton.Checked || pasting || Linking) return;
+            if (currentRoom == null || ShowsOriginal || at < 0 || Math.Max(brush, SmallestAutoBrush) == 1 || bucketButton.Checked || placeButton.Checked || selectButton.Checked || stampButton.Checked || pasting || Linking) return;
             var b = BrushAt(new Point(at % currentRoom.roomSize.X, at / currentRoom.roomSize.X));
             g.DrawRectangle(Pens.Black, b.X * 16, b.Y * 16, b.Width * 16 - 1, b.Height * 16 - 1);
             g.DrawRectangle(Pens.White, b.X * 16 + 1, b.Y * 16 + 1, b.Width * 16 - 3, b.Height * 16 - 3);
@@ -307,6 +307,7 @@ namespace MinishMaker.UI
                 if (done || placeButton.Checked) return;
                 marksLast = false; // only drawings are left
             }
+            ShowOwn();
             EndStroke();
             var h = HistoryNow();
             var from = redo ? h.Redo : h.Undo;

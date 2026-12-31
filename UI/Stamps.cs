@@ -244,6 +244,7 @@ namespace MinishMaker.UI
         void HoldStamp(Stamp stamp)
         {
             if (currentRoom == null) { statusText.Text = "Open a room first: double-click one in the list."; return; }
+            ShowOwn();
             held = new Piece { W = stamp.W, H = stamp.H, Area = stamp.Area, Tiles = new[] { stamp.Tiles[0], stamp.Tiles[1] }, Ground = groundButton.Checked ? stamp.Ground() : -1 };
             pastePicture = null;
             pasting = true;
@@ -296,6 +297,7 @@ namespace MinishMaker.UI
             }
             if (!TryStamps(() => Stamp.Save(Stamp.Load().Concat(new[] { stamp })))) return;
             bool part = new[] { 1, 2 }.Any(l => HasLayer(l) && piece.Tiles[l - 1] == null);
+            if (ShowsOriginal) { statusText.Text = "Saved \"" + stamp.Name + "\" from the original" + (part ? ", with only the layer that shows" : "") + ". It is in the list of the Stamps tool."; return; }
             stampButton.Checked = true;
             FillStamps(stamp.Name);
             statusText.Text = "Saved \"" + stamp.Name + "\"" + (part ? ", with only the layer that shows" : "") + ". Click the map to place it, or open another room first. Right-click or Esc puts it down.";

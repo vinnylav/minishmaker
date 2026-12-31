@@ -17,6 +17,8 @@ There is no release to download yet. You need your own ROM. No game data is incl
 
 **Drawing map**
 - Brush sizes, paint bucket, select, copy, cut, paste, undo and redo
+- Neighboring rooms show around the one you draw, to line up the edges
+- Original map: flip to how the original game has the room, and select, copy or pick tiles from it
 - Stamps: save a piece of a room under a name and place it in any room that has the same tiles
 - Auto edges: draw a path, water or cliffs, and the edges and corners follow
 - Teach Auto edges your own edges from a patch that you drew by hand, hills included
@@ -33,6 +35,9 @@ There is no release to download yet. You need your own ROM. No game data is incl
 - Puzzle pieces: blocks, levers, torches, eye switches, clone tiles, minecarts and moving platforms, and rules that join their signals
 - Shops with prices, and characters who sell or trade
 - Your own quests, on the Quests page of the game's menu
+- Dungeons of your own: bosses, small and big keys, boss doors, maps and compasses
+- Kinstones to hide, count and fuse, and fusions that open something anywhere in the world
+- Wind crests and the ocarina, to fly around your own world map
 - Cutscenes, and music and light for each room
 
 **Playing it**

@@ -15,10 +15,11 @@ namespace MinishMaker.Core
     {
         public static readonly Dictionary<string, int> Kinds = new Dictionary<string, int>
         {
-            { "person", 1 }, { "sign", 2 }, { "switch", 3 }, { "button", 4 }, { "door", 5 }, { "key-door", 5 }, { "big-chest", 6 }, { "spot", 7 },
+            { "person", 1 }, { "sign", 2 }, { "switch", 3 }, { "button", 4 }, { "door", 5 }, { "key-door", 5 }, { "boss-door", 5 }, { "big-chest", 6 }, { "spot", 7 },
             { "fairy", 8 }, { "fairy-fountain", 8 }, { "great-fairy", 9 }, { "shrink", 10 }, { "for-sale", 40 },
+            { "kinstone", 50 }, { "crest", 53 }, // and 51 and 52, which people bring along
             { "teacher", 60 }, { "figurine", 61 }, { "gallery", 62 }, { "figurine-machine", 63 }, { "game", 64 }, { "game-piece", 65 },
-            { "block", 11 }, { "lever", 12 }, { "pull-lever", 13 }, { "torch", 14 }, { "eye", 15 }, { "clone", 16 }, { "minecart", 17 }, { "platform", 18 }, { "rule", 19 },
+            { "block", 11 }, { "lever", 12 }, { "pull-lever", 13 }, { "torch", 14 }, { "eye", 15 }, { "clone", 16 }, { "minecart", 17 }, { "platform", 18 }, { "rule", 19 }, { "boss", 20 },
         };
         /// <summary>These have a look, and cutscenes can name them.</summary>
         public static readonly string[] People = { "person", "teacher", "game" };
@@ -33,9 +34,25 @@ namespace MinishMaker.Core
             Pieces = new Dictionary<string, int> { { "target", 0 }, { "flag", 1 }, { "puffling", 2 }, { "enemy", 3 } }, // and 4 for an enemy that needs an area to roam in
             Fades = new Dictionary<string, int> { { "black", 0 }, { "white", 1 }, { "from-black", 2 }, { "from-white", 3 } },
             Rules = new Dictionary<string, int> { { "all", 0 }, { "any", 1 }, { "order", 2 }, { "not", 3 }, { "timer", 4 } },
+            BossSizes = new Dictionary<string, int> { { "normal", 0 }, { "large", 1 }, { "huge", 2 } },
+            BossHealth = new Dictionary<string, int> { { "weak", 6 }, { "normal", 12 }, { "strong", 24 }, { "mighty", 48 } }, // in fours
             Trips = new Dictionary<string, int> { { "back", 0 }, { "around", 1 }, { "once", 2 } },
             PlatformSpeeds = new Dictionary<string, int> { { "slow", 0 }, { "normal", 1 }, { "fast", 2 } },
             Colours = new Dictionary<string, int> { { "white", 0 }, { "red", 1 }, { "green", 2 }, { "blue", 3 }, { "yellow", 4 } };
+        // The bosses: an enemy, its form, and what it keeps of its own: 1 its size, 2 its health. The names must match StoryFields.cs, and tools/hack/story.py in the game source.
+        public static readonly Dictionary<string, int[]> Bosses = new Dictionary<string, int[]>
+        {
+            { "octorok", new[] { 0x00, 0, 0 } }, { "octorok-blue", new[] { 0x00, 1, 0 } }, { "chuchu-green", new[] { 0x01, 0, 0 } }, { "chuchu-red", new[] { 0x01, 1, 0 } }, { "chuchu-blue", new[] { 0x01, 2, 0 } },
+            { "leever", new[] { 0x02, 0, 0 } }, { "peahat", new[] { 0x03, 0, 0 } }, { "rollobite", new[] { 0x04, 0, 0 } }, { "darknut", new[] { 0x05, 0, 0 } }, { "darknut-red", new[] { 0x05, 1, 0 } }, { "darknut-gold", new[] { 0x05, 2, 0 } },
+            { "darknut-black", new[] { 0x05, 3, 0 } }, { "beetle", new[] { 0x07, 0, 0 } }, { "keese", new[] { 0x08, 0, 0 } }, { "moldorm", new[] { 0x0D, 0, 1 } }, { "moldworm", new[] { 0x0F, 0, 1 } }, { "big-chuchu-green", new[] { 0x13, 0, 3 } },
+            { "big-chuchu-blue", new[] { 0x13, 4, 3 } }, { "like-like", new[] { 0x14, 0, 0 } }, { "moblin-spear", new[] { 0x15, 0, 0 } }, { "madderpillar", new[] { 0x18, 0, 3 } }, { "spiked-beetle", new[] { 0x1E, 0, 0 } },
+            { "helmasaur", new[] { 0x20, 0, 0 } }, { "tektite", new[] { 0x26, 0, 0 } }, { "wizzrobe", new[] { 0x27, 0, 0 } }, { "wizzrobe-fire", new[] { 0x28, 0, 0 } }, { "wizzrobe-ice", new[] { 0x29, 0, 0 } }, { "rope", new[] { 0x2C, 0, 0 } },
+            { "keaton", new[] { 0x30, 0, 0 } }, { "mulldozer", new[] { 0x32, 0, 0 } }, { "gibdo", new[] { 0x3B, 0, 0 } }, { "scissors-beetle", new[] { 0x40, 0, 0 } }, { "stalfos", new[] { 0x42, 0, 0 } }, { "moblin-bow", new[] { 0x46, 0, 0 } },
+            { "ball-chain-soldier", new[] { 0x4C, 0, 0 } }, { "ghini", new[] { 0x4E, 0, 0 } }, { "slime", new[] { 0x56, 0, 0 } },
+        };
+        public const int Dungeons = 7; // the game remembers keys for this many of ours
+        static readonly Dictionary<string, int> Hidden = new Dictionary<string, int> { { "", 0 }, { "touch", 1 }, { "cover", 2 } };
+        const int Fuser = 51, Collector = 52, MostKinstones = 1000;
         const int Line = 36;     // letters that fit in a line of the message box
         const int Signals = 620; // how many numbers there are for signals; the ones after it are for the Map page
 
@@ -45,6 +62,7 @@ namespace MinishMaker.Core
         readonly Dictionary<int[], int[]> chests = new Dictionary<int[], int[]>(); // the row of a big chest, and the chest itself
         readonly Dictionary<string, int> people = new Dictionary<string, int>();
         readonly List<WorldLayout.Scene> scenes = new List<WorldLayout.Scene>();
+        readonly HashSet<int> kinstones = new HashSet<int>();
         readonly WorldBuild world;
 
         public WorldStory(WorldBuild world)
@@ -79,6 +97,15 @@ namespace MinishMaker.Core
                 signals[name] = n;
             }
             return 0xC000 | n;
+        }
+
+        /// <summary>A number for a kinstone that is found once, from its place, like a signal.</summary>
+        int Kinstone(string place)
+        {
+            if (kinstones.Count == MostKinstones) throw new InvalidOperationException("There are more than " + MostKinstones + " kinstones to find in the world.");
+            int n = (int)(Crc(Encoding.UTF8.GetBytes(place)) % 1023) + 1;
+            while (!kinstones.Add(n)) n = n % 1023 + 1;
+            return 0xE000 | n;
         }
 
         int Text(string text, bool question = false)
@@ -134,6 +161,7 @@ namespace MinishMaker.Core
                 {
                     var name = piece.Length > 1 && piece[0] == '{' ? piece.Substring(1, piece.Length - 2).ToLowerInvariant() : "";
                     if (name == "link") { o.U8(6); if (!page) o.U8(0); } // one byte on a page of the menu, see CopyPage in src/hackQuests.c
+                    else if (name == "found" && !page) o.U8(6, 1); // how many kinstones Link has found
                     else if (Colours.ContainsKey(name)) o.U8(2, Colours[name]);
                     else foreach (char c in piece) o.U8(c >= 32 && c < 127 || c >= 0xA1 && c <= 0xFF ? c : '?');
                 }
@@ -175,6 +203,9 @@ namespace MinishMaker.Core
             return 0;
         }
 
+        /// <summary>What goes with an item: which piece a kinstone is.</summary>
+        public static int Amount(string item) { return Look(WorldTables.Amounts, item, 0); }
+
         bool Inside(int key, int x, int y)
         {
             BuiltRoom m;
@@ -213,16 +244,16 @@ namespace MinishMaker.Core
             var latches = new List<int[]>();
             foreach (var t in rows)
             {
-                int key = WorldBuild.KeyOf(t.Room), x = t.X, y = t.Y, kind = Kinds[t.Name], look = 0, amount = 0, w = 1, h = 1, once = 0, scene = 0, a = 0, b = 0, done = 0; // a and b are for the kinds that need more
+                int key = WorldBuild.KeyOf(t.Room), x = t.X, y = t.Y, kind = Kinds[t.Name], look = 0, amount, w = 1, h = 1, once = 0, scene = 0, a = 0, b = 0, done = 0; // a and b are for the kinds that need more
                 var o = t.Set;
                 var place = t.Room + ":" + x + "," + y;
                 var where = world.At(key, x, y);
                 int text = Text(o["text"]), after = Text(o["after"]);
                 int sets = Signal(o["sets"]), when = Signal(o["when"]), unless = Signal(o["unless"]);
-                int[] gift = t.Name == "great-fairy" ? new[] { 0, 0 } : t.Name == "big-chest" ? new[] { Item(where, o["item"]), 0 } : BagOrItem(where, o["item"]);
-                amount = gift[1];
+                int[] gift = t.Name == "great-fairy" ? new[] { 0, 0 } : t.Name == "big-chest" || t.Name == "boss" ? GameItem(where, o["item"]) : BagOrItem(where, o["item"]);
                 int item = gift[0], px = x * 16 + 8, py = y * 16 + 8;
                 int[] chest = null;
+                amount = gift[1];
                 if (o["scene"] != "" && !numbers.TryGetValue(o["scene"].ToLowerInvariant(), out scene)) Note(where, "the cutscene " + o["scene"] + " is not there");
                 switch (t.Name)
                 {
@@ -247,7 +278,7 @@ namespace MinishMaker.Core
                         if (when == 0) { Note(where, "no signal opens this gate, so it stays shut"); when = Signal("never@" + place); }
                         break;
                 }
-                if (t.Name == "door" || t.Name == "key-door")
+                if (t.Name == "door" || t.Name == "key-door" || t.Name == "boss-door")
                 {
                     w = Clamp(Number(o["w"], 1), 1, 8);
                     h = Clamp(Number(o["h"], 1), 1, 8);
@@ -257,7 +288,9 @@ namespace MinishMaker.Core
                 switch (t.Name)
                 {
                     case "key-door":
+                    case "boss-door":
                         once = Signal("lock@" + place);
+                        a = t.Name == "boss-door" ? 1 : 0;
                         break;
                     case "big-chest":
                         var m = world.Rooms[key];
@@ -329,6 +362,19 @@ namespace MinishMaker.Core
                         h = 2;
                         py = (y + 3) * 16 + 16;
                         kind = Kinds["spot"];
+                        break;
+                    case "kinstone":
+                        look = Look(Hidden, o["hide"], 0);
+                        item = Look(WorldTables.Pieces, o["piece"], WorldTables.Pieces["green-1"]);
+                        once = Kinstone(place);
+                        break;
+                    case "crest":
+                        var named = Or(o["name"], Or(world.RegionOf(key), "Wind crest"));
+                        text = Text(named);
+                        after = Text(Or(o["text"], "{green}" + named + "{white} is awake.\nPlay the ocarina to fly back here."));
+                        once = Signal("crest@" + place);
+                        a = px; // PlaceCrests finds open ground
+                        b = py + 32;
                         break;
                 }
                 var deal = Trade(where, t.Name, o);
@@ -403,6 +449,18 @@ namespace MinishMaker.Core
                         amount = Look(PlatformSpeeds, o["speed"], 1);
                         facing = o["waits"] == "1" ? 1 : 0;
                         break;
+                    case "boss":
+                        int[] boss;
+                        if (!Bosses.TryGetValue(o["look"], out boss)) boss = Bosses["octorok"];
+                        look = boss[0];
+                        a = Signal(o["calm"]);
+                        b = boss[1] | ((boss[2] & 1) != 0 ? 0 : Look(BossSizes, o["size"], 1)) << 8;
+                        w = (boss[2] & 2) != 0 ? 0 : Look(BossHealth, o["health"], 12);
+                        facing = o["music"] != "0" ? 1 : 0;
+                        if (sets == 0) sets = Signal("beaten@" + place);
+                        once = item != 0 ? Signal("reward@" + place) : 0;
+                        done = sets;
+                        break;
                     case "rule":
                         when = Signal(o["in1"]);
                         unless = Signal(o["in2"]);
@@ -427,8 +485,49 @@ namespace MinishMaker.Core
             }
             foreach (var q in hosts.Where(q => !pieces.ContainsKey(q.Key))) Note(q.Value, "the game has no pieces, so Link wins at once");
             Things.AddRange(latches);
+            CompileExtras(rows);
             foreach (var k in looks.Where(k => k.Value.Count > WorldLayout.MaxLooks))
                 Note(world.NameOf(k.Key), k.Value.Count + " different characters share this room; past " + WorldLayout.MaxLooks + " some may not show");
+        }
+
+        /// <summary>What some people do besides talking has a row of its own after all others, and says whose it is.</summary>
+        void CompileExtras(List<WorldLayout.PlacedThing> rows)
+        {
+            int placed = rows.Count(t => t.Name == "kinstone");
+            for (int n = 0; n < rows.Count; n++)
+            {
+                var t = rows[n];
+                var o = t.Set;
+                if (t.Name != "person") continue;
+                int key = WorldBuild.KeyOf(t.Room), px = t.X * 16 + 8, py = t.Y * 16 + 8, piece, need = Number(o, "need", 0, 999, 0);
+                if (WorldTables.Pieces.TryGetValue(o["fuse"], out piece))
+                {
+                    int fused = Signal(Or(o["fused"], "fused@" + t.Room + ":" + t.X + "," + t.Y)), offer = Text(Or(o["offer"], Offer)), decline = Text(Or(o["decline"], Decline)), who = Text(Or(o["id"], "Friend"));
+                    Things.Add(new[] { key >> 8, key & 0xFF, Fuser, 0, px, py, 0, 0, fused, offer, decline, who, 0, piece, 0, 2, 1, 1, 0, n, Text(Or(o["fits"], Fits)) });
+                }
+                if (need > 0)
+                {
+                    if (need > placed) Note(world.At(key, t.X, t.Y), "wants " + need + " kinstones, but only " + placed + " are placed in the world");
+                    Things.Add(new[] { key >> 8, key & 0xFF, Collector, 0, px, py, 0, 0, 0, Text(o["enough"]), 0, 0, 0, 0, 0, 2, 1, 1, 0, n, need });
+                }
+            }
+            if (Things.Count > WorldFile.MaxThings) throw new InvalidOperationException("There are more than " + WorldFile.MaxThings + " characters, signs, switches and gates in the world.");
+        }
+
+        public const string Offer = "Do you have a Kinstone Piece\nthat fits mine?", Decline = "Come back if you find one that fits.", Fits = "They fit! I'm sure that something\ngood came of it.";
+
+        /// <summary>Link lands before a wind crest, or as near as there is open ground.</summary>
+        public void PlaceCrests(Func<int, int, int, System.Drawing.Point?> open)
+        {
+            foreach (var row in Things.Where(r => r[2] == Kinds["crest"]))
+            {
+                int key = row[0] << 8 | row[1], x = row[4] / 16, y = row[5] / 16;
+                var spot = open(key, x, y + 2) ?? open(key, x, y);
+                if (spot == null) Note(world.NameOf(key), "there is no open ground near the wind crest at column " + (x + 1) + ", row " + (y + 1) + ", so Link lands on it");
+                var land = spot ?? new System.Drawing.Point(x, y);
+                row[19] = land.X * 16 + 8;
+                row[20] = land.Y * 16 + 8;
+            }
         }
 
         /// <summary>A big chest remembers with its own flag, which it has once all chests are known.</summary>
@@ -559,8 +658,30 @@ namespace MinishMaker.Core
             return new[] { d, who, a, b, c };
         }
 
+        /// <summary>The number of each room's dungeon. It comes from the name, like that of a signal.</summary>
+        Dictionary<string, int> NumberDungeons()
+        {
+            var names = world.Layout.Setups.Where(s => s.Value["dungeon"].Trim() != "" && world.Rooms.ContainsKey(WorldBuild.KeyOf(s.Key)))
+                .ToDictionary(s => s.Key, s => s.Value["dungeon"].Trim().ToLowerInvariant());
+            var taken = new Dictionary<string, int>();
+            foreach (var n in names.Values.Distinct().OrderBy(n => string.Concat(Encoding.UTF8.GetBytes(n).Select(b => b.ToString("x2"))), StringComparer.Ordinal))
+            {
+                if (taken.Count == Dungeons)
+                {
+                    world.Notes.Add("The game can have " + Dungeons + " dungeons, so \"" + n + "\" shares its keys with the other rooms");
+                    continue;
+                }
+                int at = (int)(Crc(Encoding.UTF8.GetBytes(n)) % Dungeons);
+                while (taken.ContainsValue(at)) at = (at + 1) % Dungeons;
+                taken[n] = at;
+            }
+            return names.Where(n => taken.ContainsKey(n.Value)).ToDictionary(n => n.Key, n => 8 + taken[n.Value]);
+        }
+
         void CompileRooms()
         {
+            var dungeons = NumberDungeons();
+            int dungeon;
             foreach (var s in world.Layout.Setups.Where(s => s.Value.Any).OrderBy(s => WorldBuild.KeyOf(s.Key)))
             {
                 BuiltRoom m;
@@ -568,7 +689,7 @@ namespace MinishMaker.Core
                 if (!world.Rooms.TryGetValue(key, out m)) continue;
                 var o = s.Value;
                 Rooms.Add(new[] { m.Area, m.Room, Look(WorldTables.Music, o["music"], 0xFF), o["keep"] == "1" ? m.OwnChests ? 2 : 1 : 0,
-                    o["light"] == "" || o["light"] == "100" ? 0xFFFF : Number(o["light"], 100) * 256 / 100, Signal(o["beaten"]), 0, 0 });
+                    o["light"] == "" || o["light"] == "100" ? 0xFFFF : Number(o["light"], 100) * 256 / 100, Signal(o["beaten"]), dungeons.TryGetValue(s.Key, out dungeon) ? dungeon : 0, 0 });
             }
         }
 

@@ -444,9 +444,11 @@ namespace MinishMaker.UI
             topTileGridBox.Image = new Bitmap(1, 1);
             currentRoom = null;
             currentArea = -1;
+            ShowOwn();
             selectedTileData = -1;
             selectedLayer = 2;
             LoadMaps();
+            FindNeighbors(true);
             StampsForRoom();
             roomTab.Text = "Room";
             ShowWorld(false);
@@ -867,6 +869,7 @@ namespace MinishMaker.UI
 
         public void FillRoomWith(int tile)
         {
+            ShowOwn();
             EndStroke();
             BeginStroke();
             for (int i = 0; i < currentRoom.roomSize.X * currentRoom.roomSize.Y; i++)
@@ -911,13 +914,13 @@ namespace MinishMaker.UI
             switch (layer)
             {
                 case ViewLayer.Both:
-                    mapGridBox.Image = OverlayImage(mapLayers[1], mapLayers[0]);
+                    mapGridBox.Image = OverlayImage(SeenLayers[1], SeenLayers[0]);
                     viewLayer = ViewLayer.Both;
                     topTileTab.Enabled = true;
                     bottomTileTab.Enabled = true;
                     break;
                 case ViewLayer.Top:
-                    mapGridBox.Image = mapLayers[0];
+                    mapGridBox.Image = SeenLayers[0];
                     tileTabControl.SelectedIndex = 0;
                     viewLayer = ViewLayer.Top;
                     selectedTileData = topTileGridBox.SelectedIndex;
@@ -925,7 +928,7 @@ namespace MinishMaker.UI
                     bottomTileTab.Enabled = false;
                     break;
                 case ViewLayer.Bottom:
-                    mapGridBox.Image = mapLayers[1];
+                    mapGridBox.Image = SeenLayers[1];
                     tileTabControl.SelectedIndex = 1;
                     viewLayer = ViewLayer.Bottom;
                     selectedTileData = bottomTileGridBox.SelectedIndex;
@@ -934,6 +937,7 @@ namespace MinishMaker.UI
                     break;
             }
             SyncLayers();
+            if (neighbors.Count > 0) mapPanel.Invalidate();
         }
 
         private void discardRoomChangesToolStripMenuItem_Click(object sender, EventArgs e)
@@ -946,7 +950,7 @@ namespace MinishMaker.UI
         void TakeTile(int at)
         {
             var tsTileWidth = tileMaps[0].Width / 16;
-            selectedTileData = currentRoom.GetTileData(selectedLayer, at * 2);//*2 as each tile is 2 bytes
+            selectedTileData = SeenRoom.GetTileData(selectedLayer, at * 2);//*2 as each tile is 2 bytes
             mapGridBox.SelectedIndex = at;
             var newX = selectedTileData % tsTileWidth;
             var newY = (selectedTileData - newX) / tsTileWidth;
@@ -965,6 +969,12 @@ namespace MinishMaker.UI
         {
             if (currentRoom == null)
                 return;
+
+            if (ShowsOriginal)
+            {
+                if (!PressSketch(e)) PressOriginal(e.Button);
+                return;
+            }
 
             if (PressSketch(e) || PlaceClick(e) || SelectClick(e.Button))
                 return;
@@ -1000,8 +1010,8 @@ namespace MinishMaker.UI
             if (DragSketch(e))
                 return;
 
-            var xspot = mapGridBox.HoverIndex % currentRoom.roomSize.X;
-            var yspot = mapGridBox.HoverIndex / currentRoom.roomSize.X;
+            var xspot = mapGridBox.HoverIndex % SeenRoom.roomSize.X;
+            var yspot = mapGridBox.HoverIndex / SeenRoom.roomSize.X;
             statusXposText.Text = "X:" + xspot.Hex().PadLeft(2, '0');
             statusYposText.Text = "Y:" + yspot.Hex().PadLeft(2, '0');
 
@@ -1016,6 +1026,9 @@ namespace MinishMaker.UI
                         lastTilePos = currentPos;
                         return;
                     }
+
+                    if (ShowsOriginal)
+                        return;
 
                     if (selectedTileData == -1 && !climbButton.Checked) //no selected tile, nothing to paste
                         return;
@@ -1095,8 +1108,10 @@ namespace MinishMaker.UI
 
             //0= bg1 (treetops and such)
             //1= bg2 (flooring)
-            mapGridBox.Image = OverlayImage(mapLayers[1], mapLayers[0]);
+            LoadOriginal();
+            mapGridBox.Image = OverlayImage(SeenLayers[1], SeenLayers[0]);
             tileMaps = room.DrawTilesetImages(16, currentArea);
+            FindNeighbors(true);
             NewTileLists();
             StampsForRoom();
 
@@ -1188,9 +1203,11 @@ namespace MinishMaker.UI
                     return;
                 }
 
+                ShowOwn();
                 currentRoom.ResizeRoom(currentArea, dimensions.X, dimensions.Y);
                 mapLayers = currentRoom.DrawRoom(currentArea, true, true);
                 UpdateViewLayer(viewLayer);
+                FindNeighbors(false);
             }
         }
     }
