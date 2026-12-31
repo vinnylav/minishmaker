@@ -19,6 +19,7 @@ namespace MinishMaker.UI
         int[] autoFromTop;   // the top layer when the stroke began
         int autoStart;
         bool autoRemove;
+        bool pickedSky; // the picked tile is the open sky of an area of clouds: it takes clouds away
         bool bucketAuto; // the paint bucket has its own switch for automatic edges
         bool thin;       // draws a strip one tile wide, through the corners of the tiles, where the picked tile has a whole set
         ToolStripButton thinOption;
@@ -63,6 +64,7 @@ namespace MinishMaker.UI
         {
             auto = null;
             family = null;
+            pickedSky = false;
             if (!AutoOn || currentRoom == null || selectedLayer != 2 || selectedTileData < 0 || !HasLayer(2)) return false;
             var was = Cursor;
             Cursor = Cursors.WaitCursor; // the first time in an area, it reads all of its rooms
@@ -71,6 +73,9 @@ namespace MinishMaker.UI
                 auto = AutoTiles.For(currentArea, currentRoom);
                 family = auto.Of(selectedTileData);
                 auto.Pick(family, selectedTileData);
+                // In the sky, drawing with the sky itself cuts the clouds away.
+                pickedSky = family == null && !bucketButton.Checked && auto.IsSky(selectedTileData) && auto.High() != null;
+                if (pickedSky) family = auto.High();
                 if (family != null && family.Raised) family.Tall = wallHeight > 0 ? wallHeight : family.UsualTall;
             }
             finally { Cursor = was; }
@@ -97,7 +102,7 @@ namespace MinishMaker.UI
                 if (autoButton == null || !autoButton.Checked) return 1;
                 AutoTiles auto;
                 AutoTiles.Family family;
-                if (!PickedFamily(out auto, out family) || family == null || !family.Raised) return 1;
+                if (!PickedFamily(out auto, out family) || family == null || !family.Raised && !AutoTiles.IsMass(family)) return 1;
                 return BrushSizes.First(n => n >= Math.Min(family.Tall + 2, BrushSizes.Last()));
             }
         }
@@ -114,6 +119,11 @@ namespace MinishMaker.UI
                 : "Trees: a click plants one, and drawing grows a forest in rows. They only go where the ground is free. Shift takes trees away.";
             else if (currentRoom == null || selectedTileData < 0) statusText.Text = "Pick a path, water or cliff tile, then draw. Its edges follow.";
             else if (PickedFamily(out auto, out family)) statusText.Text = family == null ? "Plain ground: it clears paths and water away, and their edges follow."
+                : pickedSky ? "Open sky: draw to cut the clouds away, and their rims follow."
+                : AutoTiles.IsMass(family) ? (bucket ? "Wall: click to fill, and its top, sides and face follow. Turn \"Auto edges\" off above to fill with the tile as it is."
+                    : "Wall: draw, and its top, sides and face follow. Shift takes it away. A wall is at least " + SmallestAutoBrush + " by " + SmallestAutoBrush + " tiles.")
+                : family.Raised && auto.Floats ? (bucket ? "Clouds: click to fill, and their rims follow. Turn \"Auto edges\" off above to fill with the tile as it is."
+                    : "Clouds: draw, and their rims follow. Shift, or drawing with the open sky, cuts them away. A cloud is at least " + SmallestAutoBrush + " by " + SmallestAutoBrush + " tiles.")
                 : bucket ? family.Name + ": click to fill, and the edges follow. Turn \"Auto edges\" off above to fill with the tile as it is."
                 : family.Name + ": draw, and the edges follow. Shift takes it away." + (family.Raised ? " A hill is at least " + SmallestAutoBrush + " by " + SmallestAutoBrush + " tiles." : "")
                     + (AutoTiles.ByCorners(family) ? (thin ? " Thin is on: the strip is one tile wide and runs between the tiles." : " \"Thin\" above draws a strip one tile wide.") : "");
@@ -145,7 +155,7 @@ namespace MinishMaker.UI
             }
             if (climbButton.Checked || !PickedFamily(out auto, out autoFamily)) return false;
             autoTiles = auto;
-            autoRemove = (ModifierKeys & Keys.Shift) != 0 && !bucketButton.Checked;
+            autoRemove = ((ModifierKeys & Keys.Shift) != 0 || pickedSky) && !bucketButton.Checked;
             autoFrom = before[1];
             autoStart = tile.Y * currentRoom.roomSize.X + tile.X;
             autoPlaces.Clear();
