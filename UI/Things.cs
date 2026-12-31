@@ -52,13 +52,14 @@ namespace MinishMaker.UI
                 "block", "Block to push", "lever", "Lever to hit", "pull-lever", "Lever to pull", "torch", "Torch", "eye", "Eye switch", "clone", "Clone tile",
                 "minecart", "Minecart with rails", "platform", "Moving platform", "rule", "Rule that joins signals"))
             .Concat(Make(false, "a fairy or shrink spot", "fairy", "Fairy", "fairy-fountain", "Fairy fountain (four fairies)", "great-fairy", "Great Fairy", "shrink", "Stump that shrinks Link"))
+            .Concat(Make(false, "something for sale", "for-sale", "Something for sale"))
             .Concat(Make(false, "", "person", "Character"))
             .ToList();
 
         static readonly Dictionary<string, string> Marks = new Dictionary<string, string>
         {
             { "sign", "Si" }, { "switch", "Sw" }, { "button", "Bt" }, { "door", "Ga" }, { "key-door", "Ke" }, { "big-chest", "BC" }, { "spot", "..." },
-            { "fairy", "Fa" }, { "fairy-fountain", "FF" }, { "great-fairy", "GF" }, { "shrink", "Sh" },
+            { "fairy", "Fa" }, { "fairy-fountain", "FF" }, { "great-fairy", "GF" }, { "shrink", "Sh" }, { "for-sale", "$" },
             { "block", "Bl" }, { "lever", "Le" }, { "pull-lever", "Pl" }, { "torch", "To" }, { "eye", "Ey" }, { "clone", "Cl" }, { "minecart", "Mc" }, { "platform", "Pf" }, { "rule", "Ru" },
         };
 

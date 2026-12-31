@@ -11,12 +11,12 @@ namespace MinishMaker.Core
     /// Characters, signs, switches, gates, fairies, room settings and cutscenes as the rows that src/hackWorld.c in the game's source reads.
     /// It does the same as tools/hack/story.py there, so change both.
     /// </summary>
-    class WorldStory
+    partial class WorldStory
     {
         public static readonly Dictionary<string, int> Kinds = new Dictionary<string, int>
         {
             { "person", 1 }, { "sign", 2 }, { "switch", 3 }, { "button", 4 }, { "door", 5 }, { "key-door", 5 }, { "big-chest", 6 }, { "spot", 7 },
-            { "fairy", 8 }, { "fairy-fountain", 8 }, { "great-fairy", 9 }, { "shrink", 10 },
+            { "fairy", 8 }, { "fairy-fountain", 8 }, { "great-fairy", 9 }, { "shrink", 10 }, { "for-sale", 40 },
             { "block", 11 }, { "lever", 12 }, { "pull-lever", 13 }, { "torch", 14 }, { "eye", 15 }, { "clone", 16 }, { "minecart", 17 }, { "platform", 18 }, { "rule", 19 },
         };
         static readonly string[] StepNames = { "end", "wait", "say", "ask", "camera", "walk", "face", "show", "hide", "emote", "jump", "sound", "music", "fade", "shake",
@@ -46,6 +46,7 @@ namespace MinishMaker.Core
         {
             this.world = world;
             CompileThings();
+            CompileQuests();
             CompileScenes();
             CompileRooms();
             CompileOriginals();
@@ -77,10 +78,11 @@ namespace MinishMaker.Core
 
         int Text(string text, bool question = false)
         {
-            return text.Trim() == "" ? 0 : Raw(Encode(text, question));
+            if (text.Trim() == "") return 0;
+            return NumberOf(Encode(text, question));
         }
 
-        int Raw(byte[] data)
+        int NumberOf(byte[] data)
         {
             var key = Convert.ToBase64String(data);
             int n;
@@ -90,7 +92,7 @@ namespace MinishMaker.Core
         }
 
         /// <summary>The bytes of a message. Long lines are folded. {Link} is the file's name, and {red}, {white} and so on change the color.</summary>
-        static byte[] Encode(string text, bool question)
+        static byte[] Encode(string text, bool question, int wide = Line, bool page = false)
         {
             var plain = new StringBuilder();
             foreach (char c in text)
@@ -112,7 +114,7 @@ namespace MinishMaker.Core
                 foreach (var word in Regex.Split(part.Trim(), " +"))
                 {
                     int n = Regex.Replace(word, @"\{\w+\}", m => m.Value.ToLowerInvariant() == "{link}" ? "XXXXXX" : "").Length;
-                    if (line != "" && width + 1 + n > Line) { lines.Add(line); line = ""; width = 0; }
+                    if (line != "" && width + 1 + n > wide) { lines.Add(line); line = ""; width = 0; }
                     width = line != "" ? width + 1 + n : n;
                     line = line != "" ? line + " " + word : word;
                 }
@@ -126,7 +128,7 @@ namespace MinishMaker.Core
                 foreach (var piece in Regex.Split(lines[i], @"(\{\w+\})"))
                 {
                     var name = piece.Length > 1 && piece[0] == '{' ? piece.Substring(1, piece.Length - 2).ToLowerInvariant() : "";
-                    if (name == "link") o.U8(6, 0);
+                    if (name == "link") { o.U8(6); if (!page) o.U8(0); } // one byte on a page of the menu, see CopyPage in src/hackQuests.c
                     else if (Colours.ContainsKey(name)) o.U8(2, Colours[name]);
                     else foreach (char c in piece) o.U8(c >= 32 && c < 127 || c >= 0xA1 && c <= 0xFF ? c : '?');
                 }
@@ -156,7 +158,7 @@ namespace MinishMaker.Core
             }
             if (rails) // points on a straight line are not needed
                 points = points.Where((p, i) => i == 0 || i == points.Count - 1 || !(points[i - 1][0] == p[0] && p[0] == points[i + 1][0] || points[i - 1][1] == p[1] && p[1] == points[i + 1][1])).ToList();
-            return points.Count < 2 ? 0 : Raw(points.Take(60).SelectMany(p => p).Select(v => (byte)(v + 1)).Concat(new byte[1]).ToArray());
+            return points.Count < 2 ? 0 : NumberOf(points.Take(60).SelectMany(p => p).Select(v => (byte)(v + 1)).Concat(new byte[1]).ToArray());
         }
 
         int Item(string where, string name)
@@ -210,7 +212,8 @@ namespace MinishMaker.Core
                 var where = world.At(key, x, y);
                 int text = Text(o["text"]), after = Text(o["after"]);
                 int sets = Signal(o["sets"]), when = Signal(o["when"]), unless = Signal(o["unless"]);
-                int item = t.Name != "great-fairy" ? Item(where, o["item"]) : 0, px = x * 16 + 8, py = y * 16 + 8;
+                int[] gift = t.Name == "great-fairy" ? new[] { 0, 0 } : t.Name == "big-chest" ? new[] { Item(where, o["item"]), 0 } : BagOrItem(where, o["item"]);
+                int item = gift[0], px = x * 16 + 8, py = y * 16 + 8;
                 int[] chest = null;
                 if (o["scene"] != "" && !numbers.TryGetValue(o["scene"].ToLowerInvariant(), out scene)) Note(where, "the cutscene " + o["scene"] + " is not there");
                 switch (t.Name)
@@ -271,8 +274,17 @@ namespace MinishMaker.Core
                         kind = Kinds["spot"];
                         break;
                 }
+                if (t.Name != "fairy" && t.Name != "fairy-fountain") amount = gift[1];
+                var deal = Trade(where, t.Name, o);
+                if (t.Name == "for-sale")
+                {
+                    item = deal[1];
+                    amount = 0;
+                    if (deal[0] == 0) kind = 0;
+                }
+                int gone = deal[0] != 0 && o["stock"] == "once" ? Signal("sold@" + place) : 0;
                 int done = Signal(o["done"]);
-                if (done == 0) done = sets != 0 ? sets : once;
+                if (done == 0) done = sets != 0 ? sets : once != 0 ? once : gone;
                 int facing = Look(Directions, o["face"], 2), seconds = Clamp(Number(o["seconds"], 0), 0, 250), fresh = o["fresh"] == "1" ? 1 : 0;
                 switch (t.Name)
                 {
@@ -327,7 +339,7 @@ namespace MinishMaker.Core
                         px = x * 16 + w * 8;
                         py = y * 16 + h * 8;
                         a = Path(where, key, x, y, o["path"], false, w, h);
-                        if (a == 0) a = Raw(new byte[] { (byte)(x + 1), (byte)(y + 1), 0 });
+                        if (a == 0) a = NumberOf(new byte[] { (byte)(x + 1), (byte)(y + 1), 0 });
                         double wait;
                         if (!double.TryParse(Or(o["wait"], "1"), NumberStyles.Float, CultureInfo.InvariantCulture, out wait)) wait = 1;
                         b = Clamp((int)(Math.Max(0, Math.Min(10, wait)) * 60), 0, 600);
@@ -347,6 +359,7 @@ namespace MinishMaker.Core
                         if (sets == 0 || when + unless + a + b + done == 0) { Note(where, "the rule needs a signal to look at and one to set, so it is left out"); kind = 0; }
                         break;
                 }
+                if (deal[0] != 0) { a = deal[0]; b = gone; }
                 var row = new[] { key >> 8, key & 0xFF, kind, look, px, py, when, unless, sets, text, after, done, once, item, amount, facing, w, h, scene, a, b };
                 Things.Add(row);
                 if (chest != null) chests[row] = chest;
@@ -461,9 +474,10 @@ namespace MinishMaker.Core
                 case "fade": d = Look(Fades, p["to"], 0); a = Clamp(256 / Math.Max(time, 4), 1, 64); break;
                 case "shake": a = Clamp(time, 1, 600); d = Number(p["strength"], 1); break;
                 case "item":
-                    a = Item(where, p["item"]);
+                    var given = BagOrItem(where, p["item"], Number(p, "amount", 1, 99, 1));
+                    a = given[0];
                     if (a == 0) return null;
-                    b = 0;
+                    b = given[1];
                     break;
                 case "signal":
                     a = Signal(p["signal"]);

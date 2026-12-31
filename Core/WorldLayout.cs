@@ -105,6 +105,20 @@ namespace MinishMaker.Core
             public List<Step> Steps = new List<Step>();
         }
 
+        /// <summary>A quest for the Quests page. The settings are explained in tools/hack/trade.py of the game's source.</summary>
+        public class Quest
+        {
+            public string Name;
+            public Settings Set = new Settings();
+        }
+
+        /// <summary>The signals that a quest turns on by itself.</summary>
+        public static string Accepted(string quest) { return quest + " (accepted)"; }
+        public static string Done(string quest) { return quest + " (done)"; }
+
+        /// <summary>Whether a character sells or trades something.</summary>
+        public static bool Trades(Settings s) { return s["sells"] != "" || s["price"] != "" || s["wants"] != ""; }
+
         /// <summary>A stretch where two rooms touch. Side is seen from A: E means B is to the right, S means B is below.</summary>
         public class Joint
         {
@@ -125,6 +139,26 @@ namespace MinishMaker.Core
         /// <summary>Music, light and so on, by room.</summary>
         public SortedDictionary<string, Settings> Setups = new SortedDictionary<string, Settings>(StringComparer.Ordinal);
         public List<Scene> Scenes = new List<Scene>();
+        public List<Quest> Quests = new List<Quest>();
+
+        /// <summary>A character by "ROOM NAME", the way quests name them, or null.</summary>
+        public PlacedThing Person(string who)
+        {
+            var p = who.Split(new[] { ' ' }, 2);
+            return p.Length < 2 ? null : Things.FirstOrDefault(t => t.Name == "person" && t.Room == p[0] && Same(t.Set["id"]) == Same(p[1]));
+        }
+
+        public static string WhoIs(PlacedThing person) { return person.Room + " " + person.Set["id"]; }
+
+        /// <summary>Gives a signal another name wherever it is used.</summary>
+        public void RenameSignal(string from, string to)
+        {
+            Action<Settings, string[]> change = (s, keys) => { foreach (var k in keys) if (s[k] != "" && Same(s[k]) == Same(from)) s[k] = to; };
+            foreach (var t in Things) change(t.Set, new[] { "sets", "when", "unless", "done", "sold" });
+            foreach (var s in Setups.Values) change(s, new[] { "beaten" });
+            foreach (var s in Scenes.Select(s => s.Set).Concat(Scenes.SelectMany(s => s.Steps).Select(q => q.Set))) change(s, new[] { "when", "unless", "signal" });
+            foreach (var q in Quests) change(q.Set, new[] { "when", "unless", "need", "need2", "need3" });
+        }
 
         /// <summary>What was changed about the things that the original rooms have, by "room|list|number". A copy of one has "number+1" and so on.</summary>
         public SortedDictionary<string, Settings> Own = new SortedDictionary<string, Settings>(StringComparer.Ordinal);
@@ -287,6 +321,7 @@ namespace MinishMaker.Core
             foreach (var t in Things)
             {
                 tell(on, t.Set["sets"], t.Room);
+                if (t.Name == "for-sale" || t.Name == "person" && Trades(t.Set)) tell(on, t.Set["sold"], t.Room);
                 foreach (var key in t.Name == "rule" ? RuleInputs : new[] { "when", "unless", "done" }) tell(waits, t.Set[key], t.Room);
             }
             foreach (var s in Setups) tell(on, s.Value["beaten"], s.Key);
@@ -295,6 +330,13 @@ namespace MinishMaker.Core
                 foreach (var set in new[] { s.Set }.Concat(s.Steps.Select(q => q.Set)))
                     foreach (var key in new[] { "when", "unless" }) tell(waits, set[key], s.Room);
                 foreach (var q in s.Steps.Where(q => q.Set["off"] != "1")) tell(on, q.Set["signal"], s.Room);
+            }
+            foreach (var q in Quests)
+            {
+                var room = (q.Set["giver"] + " ").Split(' ')[0];
+                tell(q.Set["giver"] != "" ? on : waits, Accepted(q.Name), room);
+                tell(on, Done(q.Name), room);
+                foreach (var key in new[] { "when", "unless", "need", "need2", "need3" }) tell(waits, q.Set[key], room);
             }
         }
 
@@ -323,6 +365,17 @@ namespace MinishMaker.Core
             }
             foreach (var room in Things.Where(t => t.Name == "minecart").GroupBy(t => t.Room).Where(g => g.Count() > 4))
                 if (Find(room.Key) != null) add(name(Find(room.Key)) + " has more than 4 minecarts, so some are left out.", Find(room.Key));
+            foreach (var t in Things.Where(t => t.Name == "for-sale" && t.Set["sells"] == "" && Find(t.Room) != null))
+                add("Something for sale in " + name(Find(t.Room)) + " has nothing to sell. Click it and pick what it is.", Find(t.Room));
+            foreach (var q in Quests)
+            {
+                var at = "Quest \"" + q.Name + "\"";
+                foreach (var who in new[] { q.Set["giver"], q.Set["ender"] }.Where(w => w != "" && w != "self" && Person(w) == null).Distinct())
+                    add(at + " needs " + who.Substring(who.IndexOf(' ') + 1) + ", who isn't in the world.", Find(who.Split(' ')[0]));
+                bool alone = q.Set["ender"] == "" || q.Set["ender"] == q.Set["giver"];
+                if (new[] { "need", "need2", "need3", "wants", "price" }.All(k => q.Set[k] == "") && (alone || q.Set["ender"] == "self"))
+                    add(at + " has nothing to do: pick a signal or something to bring.", Person(q.Set["giver"]) == null ? null : Find(Person(q.Set["giver"]).Room));
+            }
             foreach (var room in Things.Where(t => t.Name == "person").GroupBy(t => t.Room))
                 if (Find(room.Key) != null && room.Select(t => t.Set["look"]).Distinct().Count() > MaxLooks)
                     add(name(Find(room.Key)) + " has more than " + MaxLooks + " different characters, so some may not show.", Find(room.Key));
@@ -416,6 +469,7 @@ namespace MinishMaker.Core
                 sb.Append("scene|" + Clean(s.Name) + "|" + s.Room + s.Set + "\n");
                 foreach (var step in s.Steps) sb.Append("step|" + step.What + step.Set + "\n");
             }
+            foreach (var q in Quests) sb.Append("quest|" + Clean(q.Name) + q.Set + "\n");
             foreach (var room in Climb.OrderBy(r => r.Key, StringComparer.Ordinal))
                 foreach (var t in room.Value.OrderBy(t => t.Y).ThenBy(t => t.X))
                 {
@@ -489,6 +543,9 @@ namespace MinishMaker.Core
                         break;
                     case "step":
                         if (w.Scenes.Count > 0) w.Scenes[w.Scenes.Count - 1].Steps.Add(new Step { What = p[1], Set = Settings.Read(p.Skip(2)) });
+                        break;
+                    case "quest":
+                        w.Quests.Add(new Quest { Name = p[1], Set = Settings.Read(p.Skip(2)) });
                         break;
                     case "climb":
                         HashSet<Point> tiles;
