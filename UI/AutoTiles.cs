@@ -27,6 +27,8 @@ namespace MinishMaker.UI
             internal bool[] Ring;       // tiles that are its edge, outside of it
             internal bool Soft;         // open ground on open ground: a path
             internal Learned Learned;
+            internal int[] Details = new int[0];     // what lies in the middle of a patch that was learned, each as often as it does there
+            internal List<AutoLesson> Lessons;
         }
 
         // ---- what an area has
@@ -40,7 +42,9 @@ namespace MinishMaker.UI
         readonly List<Sample> samples = new List<Sample>();
         readonly int[] sorts = new int[Count], acts = new int[Count];
         readonly int[][] looks;
+        readonly int area;
         readonly int plain; // the commonest open ground
+        readonly List<AutoLesson> lessons;
         readonly Dictionary<int, Family> families = new Dictionary<int, Family>(); // by tile; null where a tile has none
         readonly List<Family> made = new List<Family>();
 
@@ -64,6 +68,7 @@ namespace MinishMaker.UI
 
         AutoTiles(int area, Room first)
         {
+            this.area = area;
             for (int t = 0; t < Count; t++)
             {
                 byte[] type = null;
@@ -111,6 +116,30 @@ namespace MinishMaker.UI
             var uses = Uses(t => sorts[t] == Ground && acts[t] == 9);
             if (uses.Count == 0) uses = Uses(t => sorts[t] == Ground && acts[t] != 12);
             plain = uses.Count == 0 ? 0 : uses.OrderByDescending(u => u.Value).First().Key;
+            lessons = AutoLesson.All().Where(Suits).ToList();
+        }
+
+        /// <summary>True if a lesson is about tiles that this area has too.</summary>
+        bool Suits(AutoLesson l)
+        {
+            if (l.Area == area) return true;
+            var differ = l.Looks.Where(k => k.Key == l.Fill || looks[k.Key].Distinct().Count() > 1).ToList();
+            return differ.Count >= 4 && differ.Count(k => Sign(looks[k.Key]) == k.Value) >= differ.Count * .9 && Sign(looks[l.Fill]) == (l.Looks.ContainsKey(l.Fill) ? l.Looks[l.Fill] : "");
+        }
+
+        public bool IsCliff(int tile) { return tile >= 0 && tile < Count && sorts[tile] == Cliff; }
+
+        /// <summary>Notes what the tiles of a lesson look like.</summary>
+        public void Describe(AutoLesson l)
+        {
+            l.Looks = Enumerable.Range(0, l.Tiles.Length).Where(i => l.Kinds[i] == AutoLesson.Middle || l.Kinds[i] == AutoLesson.Edge).Select(i => l.Tiles[i]).Distinct().ToDictionary(t => t, t => Sign(looks[t]));
+        }
+
+        static string Sign(int[] look)
+        {
+            uint n = 2166136261;
+            foreach (char c in Shape(look)) n = unchecked((n ^ c) * 16777619);
+            return n.ToString("X8");
         }
 
         Dictionary<int, int> Uses(Func<int, bool> which)
@@ -171,6 +200,8 @@ namespace MinishMaker.UI
             if (tile < 0 || tile >= Count) return null;
             Family f;
             if (families.TryGetValue(tile, out f)) return f;
+            f = lessons.Any(l => l.Fill == tile) ? Make(tile) : null;
+            if (f != null) return families[tile] = f;
             f = made.FirstOrDefault(m => m.Member[tile]) ?? (sorts[tile] == Ground ? made.FirstOrDefault(m => m.Soft && m.Ring[tile]) : null);
             if (f == null) f = Make(tile);
             return families[tile] = f;
@@ -185,9 +216,17 @@ namespace MinishMaker.UI
 
         Family Make(int tile)
         {
-            var f = new Family { Ring = new bool[Count] };
+            var f = new Family { Ring = new bool[Count], Lessons = lessons.Where(l => l.Fill == tile).ToList() };
+            bool taught = f.Lessons.Count > 0;
             int act = acts[tile];
-            if (sorts[tile] == Cliff || sorts[tile] == Solid)
+            string marked;
+            if (taught && (sorts[tile] == Cliff || sorts[tile] == Solid || sorts[tile] != Ground && !Marked.TryGetValue(act, out marked)))
+            {
+                f.Soft = true;
+                f.Name = "Your pattern";
+                f.Member = new bool[Count];
+            }
+            else if (sorts[tile] == Cliff || sorts[tile] == Solid)
             {
                 if (sorts[tile] == Solid)
                 {
@@ -206,7 +245,8 @@ namespace MinishMaker.UI
                 f.Soft = true;
                 f.Name = "Path";
                 f.Member = PathLike(tile);
-                if (f.Member == null) return null;
+                if (f.Member == null && !taught) return null;
+                if (f.Member == null) f.Member = new bool[Count];
             }
             else
             {
@@ -215,7 +255,19 @@ namespace MinishMaker.UI
                 f.Name = name;
                 f.Member = Enumerable.Range(0, Count).Select(t => sorts[t] != Other || act != 16 ? acts[t] == act && sorts[t] != Solid && sorts[t] != Cliff && (sorts[t] == Wet) == (act == 16) : false).ToArray();
             }
-            if (!f.Raised)
+            if (taught)
+            {
+                f.Fill = tile;
+                foreach (var l in f.Lessons)
+                    for (int i = 0; i < l.Tiles.Length; i++) if (l.Kinds[i] == AutoLesson.Middle) f.Member[l.Tiles[i]] = true;
+                // Pieces of its edge can be nearly all path, such as the ones where it turns inwards, and so can others that look just like them.
+                var edges = new HashSet<string>(f.Lessons.SelectMany(l => l.Tiles.Where((t, i) => l.Kinds[i] == AutoLesson.Edge)).Where(t => t != tile).Select(t => Sign(looks[t])));
+                var middle = new HashSet<int>(f.Lessons.SelectMany(l => l.Tiles.Where((t, i) => l.Kinds[i] == AutoLesson.Middle)));
+                for (int t = 0; t < Count; t++) if (f.Member[t] && !middle.Contains(t) && edges.Contains(Sign(looks[t]))) f.Member[t] = false;
+                var first = f.Lessons[0];
+                f.Details = first.Tiles.Where((t, i) => first.Kinds[i] == AutoLesson.Middle).GroupBy(t => t).Where(g => g.Count() > 1 || g.Key == tile).SelectMany(g => g).ToArray();
+            }
+            if (!f.Raised && !taught)
             {
                 var uses = Uses(t => f.Member[t]);
                 if (uses.Values.Sum() < 12) return null; // too few to learn from
@@ -261,6 +313,20 @@ namespace MinishMaker.UI
         }
 
         // ---- learning
+
+        static int LessonPattern(AutoLesson l, int i)
+        {
+            return Pattern(l.Kinds.Select(k => k == AutoLesson.Middle).ToArray(), l.W, l.Tiles.Length / l.W, i % l.W, i / l.W, FlatView);
+        }
+
+        /// <summary>The middle of flat ground: the picked tile, with the tufts and stones of a lesson strewn in. A place always gets the same one.</summary>
+        static int MiddleTile(Family f, int i)
+        {
+            if (f.Details.Length == 0) return f.Fill;
+            uint n = unchecked((uint)i * 2654435761 + 12345);
+            n = unchecked((n ^ n >> 15) * 2246822519);
+            return f.Details[(n ^ n >> 13) % (uint)f.Details.Length];
+        }
 
         static readonly int[][] FlatView = { new[] { 0, -1, 4 }, new[] { 0, 1, 4 }, new[] { -1, 0, 4 }, new[] { 1, 0, 4 }, new[] { -1, -1, 2 }, new[] { 1, -1, 2 }, new[] { -1, 1, 2 }, new[] { 1, 1, 2 } };
         // What a cliff tile depends on: x, y and how much it matters, in quarters for the far ones.
@@ -417,6 +483,8 @@ namespace MinishMaker.UI
             readonly Dictionary<int, Choice> choices = new Dictionary<int, Choice>();
             readonly Dictionary<long, double[,]> fits = new Dictionary<long, double[,]>();
             public readonly bool Any;
+            readonly HashSet<int> taught = new HashSet<int>(); // patterns that a lesson shows
+            const int Weight = 200; // how much more one place of a lesson counts than one of an original room
 
             public Learned(AutoTiles area, Family f)
             {
@@ -492,9 +560,35 @@ namespace MinishMaker.UI
                     seen[back] = CrenelRocks.ToDictionary(t => t, t => 1000);
                     foreach (int t in CrenelRocks) f.Member[t] = true;
                 }
+                foreach (var l in f.Lessons) Take(l);
                 int middles = !f.Raised && !f.Soft && seen.ContainsKey(511) ? seen[511].Values.Sum() : 0;
+                if (f.Lessons.Count > 0) { Any = true; return; }
                 if (!f.Raised && !f.Soft && middles < 24) return; // too little of it to learn from
                 Any = seen.Any(p => OnEdge(p.Key, f.Raised) && p.Value.Keys.Any(t => t != area.plain)) || !f.Raised && !f.Soft;
+            }
+
+            /// <summary>Learns from a patch. What a newer lesson showed is not changed by an older one.</summary>
+            void Take(AutoLesson l)
+            {
+                Func<int, int> at = i => l.Kinds[i] == AutoLesson.Unknown ? -1 : l.Kinds[i] == AutoLesson.Outside ? area.plain : l.Tiles[i];
+                var mine = new HashSet<int>();
+                for (int i = 0; i < l.Tiles.Length; i++)
+                {
+                    int t = at(i);
+                    if (t < 0) continue;
+                    if (i % l.W + 1 < l.W) for (int n = 0; n < Weight; n++) Pair(t, at(i + 1), right, 0);
+                    if (i + l.W < l.Tiles.Length) for (int n = 0; n < Weight; n++) Pair(t, at(i + l.W), down, 2);
+                    int p = LessonPattern(l, i);
+                    uses[t] += Weight;
+                    if (l.Kinds[i] == AutoLesson.Edge) { if (!family.Member[t]) family.Ring[t] = true; }
+                    else if (l.Kinds[i] == AutoLesson.Middle) family.Ring[t] = false;
+                    good[t] = true;
+                    if (l.Kinds[i] == AutoLesson.Outside || p == 0 || taught.Contains(p) && !mine.Contains(p)) continue;
+                    if (mine.Add(p)) { taught.Add(p); }
+                    Dictionary<int, int> tiles;
+                    if (!seen.TryGetValue(p, out tiles)) seen[p] = tiles = new Dictionary<int, int>();
+                    Add(tiles, t, Weight);
+                }
             }
 
             /// <summary>True for a tile that can stand on the bank of this water, and not only there.</summary>
@@ -560,7 +654,7 @@ namespace MinishMaker.UI
                 var cost = best.Select(b => -Math.Log(b.Value / best[0].Value)).ToList();
                 if ((p & 1) == 0)
                 {
-                    double leave = (p & (2 | 4 | 8 | 16)) != 0 ? 8 : 1; // leaving the ground plain is fine at a corner, but not along a side
+                    double leave = (p & (2 | 4 | 8 | 16)) != 0 || taught.Contains(p) ? 8 : family.Lessons.Count > 0 ? 4 : 1; // leaving the ground plain is fine at a corner, but not along a side
                     int at = tiles.IndexOf(area.plain);
                     if (at >= 0) cost[at] = Math.Min(cost[at], leave); else { tiles.Add(area.plain); cost.Add(leave); }
                 }
@@ -628,17 +722,33 @@ namespace MinishMaker.UI
                     else if (known && f.Member[t]) result[i] = plain; // an edge once, and open ground now
                     continue;
                 }
-                if (Middle(p, false)) { if (!(known && f.Member[t] && IsMiddle(f, t))) result[i] = f.Fill; continue; }
-                if ((p & 1) != 0 && f.Soft) { if (!(known && f.Member[t])) result[i] = f.Fill; continue; }
+                if ((p & 1) != 0 && f.Soft) { if (!(known && f.Member[t])) result[i] = MiddleTile(f, i); continue; }
+                if (Middle(p, false)) { if (!(known && f.Member[t] && IsMiddle(f, t))) result[i] = MiddleTile(f, i); continue; }
                 if ((p & 1) != 0) { open[i] = f.Learned.For(p); result[i] = f.Fill; continue; }
                 bool ring = known && (f.Ring[t] || IsBank(f, tiles, old, w, h, i));
-                if (mine || ring || known && f.Member[t]) result[i] = plain;
+                if (mine || ring || known && f.Member[t]) result[i] = Around(f, tiles, w, h, i);
                 if (p == 0) continue;
                 // Trees, houses, cliffs and so on stay.
                 if (mine || ring || known && sorts[t] == Ground && !IsOtherPath(f, t)) open[i] = f.Learned.For(p);
             }
             if (open.Count > 0) Solve(f, result, w, h, open);
             return result;
+        }
+
+        /// <summary>The open ground that lies around a place, such as dirt, for where an edge goes away.</summary>
+        int Around(Family f, int[] tiles, int w, int h, int i)
+        {
+            var found = new Dictionary<int, int>();
+            for (int y = Math.Max(0, i / w - 2); y <= Math.Min(h - 1, i / w + 2); y++)
+                for (int x = Math.Max(0, i % w - 2); x <= Math.Min(w - 1, i % w + 2); x++)
+                {
+                    int t = tiles[y * w + x];
+                    if (t >= 0 && t < Count && sorts[t] == Ground && !f.Member[t] && !f.Ring[t] && !made.Any(m => !m.Raised && (m.Member[t] || m.Ring[t]))) Add(found, t, 1);
+                }
+            int plains;
+            found.TryGetValue(plain, out plains);
+            var most = found.OrderByDescending(n => n.Value).ThenBy(n => n.Key).FirstOrDefault();
+            return most.Value >= 3 && most.Value > plains ? most.Key : plain;
         }
 
         /// <summary>Where most of a room is high already, a new stroke that starts there is a hill on top of it.</summary>
