@@ -179,43 +179,18 @@ namespace MinishMaker.UI
                     if (cells[i] >= 0 && clearTiles[layer - 1][cells[i]]) g.DrawRectangle(pen, i % columns * 16 + 1, i / columns * 16 + 1, 13, 13);
         }
 
-        /// <summary>
-        /// Which tiles show pink. The ROM fills the colors that an area does not use with full pink and darker shades of it.
-        /// They only count in a row of colors that has the full pink or many shades of it, and the very dark ones never do.
-        /// </summary>
+        /// <summary>Which tiles show pink here: the ones whose colors this room does not load.</summary>
         bool[] Pink(Bitmap picture, int layer)
         {
-            const int Full = 0xF800F8, Enough = 8; // pixels
-            var result = new bool[ListTiles];
-            var colors = currentRoom.palettes;
-            var marks = new HashSet<int>[16];
-            for (int row = 0; row < 16; row++)
-            {
-                var all = colors.Skip(row * 16 + 1).Take(15).Select(c => c.ToArgb() & 0xFFFFFF).ToList();
-                var shades = all.Where(c => (c & 0xFF00) == 0 && c >> 16 == (c & 0xFF) && c >> 16 >= 0x58).ToList();
-                marks[row] = new HashSet<int>(all.Contains(Full) || shades.Count >= 5 ? shades : new List<int>());
-            }
             var data = picture.LockBits(new Rectangle(Point.Empty, picture.Size), ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
             try
             {
-                var pixels = new int[picture.Width * picture.Height];
-                for (int y = 0; y < picture.Height; y++) Marshal.Copy(new IntPtr(data.Scan0.ToInt64() + (long)y * data.Stride), pixels, y * picture.Width, picture.Width);
-                for (int t = 0; t < ListTiles; t++)
-                {
-                    byte[] type = null, look = currentRoom.GetMetaTileData(ref type, t, layer);
-                    if (look == null || look.Length < 8) continue;
-                    int count = 0;
-                    for (int i = 0; i < 256; i++)
-                    {
-                        int x = i % 16, y = i / 16, part = y / 8 * 2 + x / 8;
-                        int c = pixels[(t / TilesPerRow * 16 + y) * picture.Width + t % TilesPerRow * 16 + x];
-                        if ((c >> 24 & 255) != 0 && marks[look[part * 2 + 1] >> 4].Contains(c & 0xFFFFFF)) count++;
-                    }
-                    result[t] = count >= Enough;
-                }
+                int wide = picture.Width;
+                var pixels = new int[wide * picture.Height];
+                for (int y = 0; y < picture.Height; y++) Marshal.Copy(new IntPtr(data.Scan0.ToInt64() + (long)y * data.Stride), pixels, y * wide, wide);
+                return PinkTiles.Of(currentRoom, layer, ListTiles, (t, i) => pixels[(t / TilesPerRow * 16 + i / 16) * wide + t % TilesPerRow * 16 + i % 16]);
             }
             finally { picture.UnlockBits(data); }
-            return result;
         }
 
         const int UnusedType = 0x3B4;

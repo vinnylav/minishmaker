@@ -15,6 +15,7 @@ static class LookTest
 {
     const BindingFlags Any = BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static;
     static bool ok = true;
+    [System.Runtime.InteropServices.DllImport("kernel32.dll")] static extern bool TerminateProcess(IntPtr process, uint code);
     static string shots;
     static MainWindow main;
 
@@ -67,10 +68,19 @@ static class LookTest
         AppDomain.CurrentDomain.UnhandledException += (s, e) => { Console.WriteLine("while closing: " + e.ExceptionObject); Console.Out.Flush(); };
         try { Run(args); }
         catch (Exception e) { Say(e.ToString(), false); }
-        // Windows that are still open while the process ends made it end with code 1 now and then, so they go first.
-        try { if (main != null) main.Dispose(); }
-        catch (Exception e) { Say("closing: " + e, false); }
-        Console.WriteLine(ok ? "all passed" : "something failed");
+        // Closing is checked like the rest: a window that throws when it goes shows here, with its words.
+        try
+        {
+            foreach (var f in Application.OpenForms.Cast<Form>().ToList()) f.Dispose();
+            Pump();
+            Say("every window closes", true);
+        }
+        catch (Exception e) { Say("closing the windows: " + e, false); }
+        Console.WriteLine(ok ? "All good." : "Something failed.");
+        Console.Out.Flush();
+        // The checks decide how this ends. On GitHub the run sometimes ended with code 1 right after "All good.",
+        // while the program was taken down, so on Windows it ends itself with the code that the checks gave.
+        if (Environment.OSVersion.Platform == PlatformID.Win32NT) TerminateProcess(System.Diagnostics.Process.GetCurrentProcess().Handle, ok ? 0u : 1u);
         Environment.Exit(ok ? 0 : 1);
         return 0;
     }

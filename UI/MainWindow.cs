@@ -24,7 +24,7 @@ namespace MinishMaker.UI
         private ObjectPlacementEditorWindow objectPlacementEditor = null;
         private RenameDialog renameWindow = null;
         private WorldWindow worldWindow = null;
-        private ToolStripMenuItem worldMenuItem, fillRoomMenuItem;
+        private ToolStripMenuItem worldMenuItem, fillRoomMenuItem, cleanPinkMenuItem;
 
         private Bitmap[] mapLayers;
         private Bitmap[] tileMaps;
@@ -71,6 +71,11 @@ namespace MinishMaker.UI
             windowToolStripMenuItem.DropDownItems.Add(worldMenuItem);
             fillRoomMenuItem = new ToolStripMenuItem("Fill Room With Selected Ground Tile", null, (s, e) => FillRoom());
             editToolStripMenuItem.DropDownItems.Add(fillRoomMenuItem);
+            cleanPinkMenuItem = new ToolStripMenuItem("Clean Up Pink Tiles In This Room", null, (s, e) => CleanPink())
+            {
+                ToolTipText = "Replaces every tile that shows pink in this room, the ones whose colors it does not load, with the ground around it. Ctrl + Z takes it back."
+            };
+            editToolStripMenuItem.DropDownItems.Add(cleanPinkMenuItem);
             SetUpPlacing();
             SetUpZoom();
             SetUpPaint();
@@ -457,7 +462,7 @@ namespace MinishMaker.UI
             buildProjectToolStripMenuItem.Enabled = enabled;
 
             resizeRoomToolStripMenuItem.Enabled = enabled;
-            fillRoomMenuItem.Enabled = enabled;
+            fillRoomMenuItem.Enabled = cleanPinkMenuItem.Enabled = enabled;
             worldMenuItem.Enabled = enabled;
 
             viewToolStripMenuItem.Enabled = enabled;

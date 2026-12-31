@@ -38,12 +38,14 @@ namespace MinishMaker.UI
         struct Sample { public int[] Tiles; public int W, H; }
 
         static readonly int[][] Alike = { new[] { 0, 0xC }, new[] { 3, 0x13 }, new[] { 4, 5, 0x17, 0x18 }, new[] { 6, 0xA, 0x14, 0x16, 0x1A }, new[] { 0xB, 0x19 }, new[] { 2, 0xF, 0x15 } }; // areas that share their lists of tiles
-        static readonly Dictionary<int, AutoTiles> areas = new Dictionary<int, AutoTiles>();
+        static readonly Dictionary<long, AutoTiles> areas = new Dictionary<long, AutoTiles>(); // by area and by the pictures that the room loads
         static ROM of;
 
         readonly List<Sample> samples = new List<Sample>();
         readonly int[] sorts = new int[Count], acts = new int[Count];
         readonly int[][] looks;
+        readonly bool[] pink; // tiles whose colors this room does not load
+        readonly string[] signs = new string[Count];
         readonly int area;
         readonly int plain; // the commonest open ground
         readonly List<AutoLesson> lessons;
@@ -61,12 +63,28 @@ namespace MinishMaker.UI
         {
             if (of != ROM.Instance) { areas.Clear(); of = ROM.Instance; }
             AutoTiles auto;
-            if (!areas.TryGetValue(area, out auto)) areas[area] = auto = new AutoTiles(area, room);
+            long key = Key(area, room);
+            if (!areas.TryGetValue(key, out auto)) areas[key] = auto = new AutoTiles(area, room);
             return auto;
         }
 
+        /// <summary>Rooms of one area can load different pictures for the same tiles, so each kind of room is learned for by itself.</summary>
+        internal static long Key(int area, Room room) { return (long)area << 52 | room.TileKey & 0xFFFFFFFFFFFFF; }
+
+        /// <summary>True for a tile whose colors this room does not load. Auto edges never draws one.</summary>
+        public bool IsPink(int tile) { return tile >= 0 && tile < Count && pink[tile]; }
+
+        string SignOf(int tile) { return signs[tile] ?? (signs[tile] = Sign(looks[tile])); }
+
+        /// <summary>True if a tile of a lesson can be drawn here: it shows, and it looks like what the lesson was about.</summary>
+        bool Usable(AutoLesson l, int tile)
+        {
+            string sign;
+            return tile >= 0 && tile < Count && !pink[tile] && (!l.Looks.TryGetValue(tile, out sign) || SignOf(tile) == sign);
+        }
+
         /// <summary>Reads the tiles again after a change in the Metatile Editor.</summary>
-        public static void Forget() { areas.Clear(); AutoTrees.Forget(); }
+        public static void Forget() { areas.Clear(); AutoTrees.Forget(); PinkTiles.Forget(); }
 
         AutoTiles(int area, Room first)
         {
@@ -82,36 +100,40 @@ namespace MinishMaker.UI
                     : act == 0 && block >= 15 ? Solid : block == 0 && (act == 0 || act == 9 || act == 10 || act == 12) ? Ground : Other;
             }
             looks = Looks(first, area);
+            pink = PinkTiles.Of(first, 2, Count, (t, i) => looks[t][i]);
             string[] shapes = null;
+            long mine = Key(area, first);
+            var sames = new Dictionary<long, bool[]>();
+            sames[mine] = Enumerable.Repeat(true, Count).ToArray();
             var group = Alike.FirstOrDefault(g => g.Contains(area)) ?? new[] { area };
             crenel = group.Contains(6);
             foreach (int other in group.OrderBy(a => a == area ? 0 : 1))
             {
-                bool[] same = null;
                 foreach (var room in MapManager.Instance.MapAreas.Where(a => a.Index == other).SelectMany(a => a.Rooms))
                 {
                     int w;
                     int[] tiles;
+                    bool[] same;
+                    long theirs;
                     try
                     {
                         if (!room.Loaded) room.LoadRoom(other);
                         tiles = room.Bg2Exists && !room.GroundIsPicture ? room.OriginalGround(other, out w) : null;
                         if (tiles == null || tiles.Any(t => t >= Count)) continue;
                         room.OriginalGround(other, out w);
-                        if (other != area && same == null)
+                        theirs = Key(other, room);
+                        if (!sames.TryGetValue(theirs, out same))
                         {
-                            // The same number can show something else in the other area.
+                            // The same number can show something else in another area, and in a room of this area that loads other pictures.
+                            // A tile that shows pink here is never learned.
                             if (shapes == null) shapes = looks.Select(Shape).ToArray();
-                            var theirs = Looks(room, other);
-                            same = Enumerable.Range(0, Count).Select(t => Shape(theirs[t]) == shapes[t]).ToArray();
+                            var their = Looks(room, other);
+                            sames[theirs] = same = Enumerable.Range(0, Count).Select(t => Shape(their[t]) == shapes[t]).ToArray();
                         }
                     }
                     catch (Exception) { continue; } // some rooms of the original game are empty
-                    if (same != null)
-                    {
-                        if (tiles.Count(t => same[t]) < tiles.Length * .6) continue;
-                        tiles = tiles.Select(t => same[t] ? t : -1).ToArray();
-                    }
+                    if (theirs != mine && tiles.Count(t => same[t]) < tiles.Length * .6) continue;
+                    tiles = tiles.Select(t => same[t] && !pink[t] ? t : -1).ToArray();
                     samples.Add(new Sample { Tiles = tiles, W = w, H = tiles.Length / w });
                 }
             }
@@ -124,7 +146,9 @@ namespace MinishMaker.UI
         /// <summary>True if a lesson is about tiles that this area has too.</summary>
         bool Suits(AutoLesson l)
         {
-            if (l.Area == area) return true;
+            if (l.Fill < 0 || l.Fill >= Count || pink[l.Fill]) return false;
+            string fill;
+            if (l.Area == area) return !l.Looks.TryGetValue(l.Fill, out fill) || SignOf(l.Fill) == fill; // rooms of the area that load other pictures may not have it
             var differ = l.Looks.Where(k => k.Key == l.Fill || looks[k.Key].Distinct().Count() > 1).ToList();
             return differ.Count >= 4 && differ.Count(k => Sign(looks[k.Key]) == k.Value) >= differ.Count * .9 && Sign(looks[l.Fill]) == (l.Looks.ContainsKey(l.Fill) ? l.Looks[l.Fill] : "");
         }
@@ -212,7 +236,7 @@ namespace MinishMaker.UI
         /// <summary>What drawing with this tile makes, or null if the tile has no edges of its own.</summary>
         public Family Of(int tile)
         {
-            if (tile < 0 || tile >= Count) return null;
+            if (tile < 0 || tile >= Count || pink[tile]) return null;
             Family f;
             if (families.TryGetValue(tile, out f)) return f;
             f = lessons.Any(l => !l.IsHill && l.Fill == tile) ? Make(tile) : null;
@@ -276,13 +300,13 @@ namespace MinishMaker.UI
             {
                 f.Fill = tile;
                 foreach (var l in f.Lessons)
-                    for (int i = 0; i < l.Tiles.Length; i++) if (l.Kinds[i] == AutoLesson.Middle) f.Member[l.Tiles[i]] = true;
+                    for (int i = 0; i < l.Tiles.Length; i++) if (l.Kinds[i] == AutoLesson.Middle && Usable(l, l.Tiles[i])) f.Member[l.Tiles[i]] = true;
                 // Pieces of its edge can be nearly all path, such as the ones where it turns inwards, and so can others that look just like them.
                 var edges = new HashSet<string>(f.Lessons.SelectMany(l => l.Tiles.Where((t, i) => l.Kinds[i] == AutoLesson.Edge)).Where(t => t != tile).Select(t => Sign(looks[t])));
                 var middle = new HashSet<int>(f.Lessons.SelectMany(l => l.Tiles.Where((t, i) => l.Kinds[i] == AutoLesson.Middle)));
                 for (int t = 0; t < Count; t++) if (f.Member[t] && !middle.Contains(t) && edges.Contains(Sign(looks[t]))) f.Member[t] = false;
                 var first = f.Lessons[0];
-                f.Details = first.Tiles.Where((t, i) => first.Kinds[i] == AutoLesson.Middle).GroupBy(t => t).Where(g => g.Count() > 1 || g.Key == tile).SelectMany(g => g).ToArray();
+                f.Details = first.Tiles.Where((t, i) => first.Kinds[i] == AutoLesson.Middle && Usable(first, t)).GroupBy(t => t).Where(g => g.Count() > 1 || g.Key == tile).SelectMany(g => g).ToArray();
             }
             if (!f.Raised && !taught)
             {
@@ -580,8 +604,9 @@ namespace MinishMaker.UI
                 if (f.Raised && area.crenel)
                 {
                     int back = HighKey(0, new[] { 0, 1, 1, 1, 0, 0, 1, 1 }); // high ground everywhere but behind it
-                    seen[back] = CrenelRocks.ToDictionary(t => t, t => 1000);
-                    foreach (int t in CrenelRocks) f.Member[t] = true;
+                    var rocks = CrenelRocks.Where(t => !area.pink[t]).ToList();
+                    if (rocks.Count > 0) seen[back] = rocks.ToDictionary(t => t, t => 1000);
+                    foreach (int t in rocks) f.Member[t] = true;
                 }
                 foreach (var l in f.Lessons) if (l.IsHill) TakeHill(l); else Take(l);
                 int middles = !f.Raised && !f.Soft && seen.ContainsKey(511) ? seen[511].Values.Sum() : 0;
@@ -593,7 +618,7 @@ namespace MinishMaker.UI
             /// <summary>Learns from a patch. What a newer lesson showed is not changed by an older one.</summary>
             void Take(AutoLesson l)
             {
-                Func<int, int> at = i => l.Kinds[i] == AutoLesson.Unknown ? -1 : l.Kinds[i] == AutoLesson.Outside ? area.plain : l.Tiles[i];
+                Func<int, int> at = i => l.Kinds[i] == AutoLesson.Unknown ? -1 : l.Kinds[i] == AutoLesson.Outside ? area.plain : area.Usable(l, l.Tiles[i]) ? l.Tiles[i] : -1;
                 var mine = new HashSet<int>();
                 for (int i = 0; i < l.Tiles.Length; i++)
                 {
@@ -628,9 +653,10 @@ namespace MinishMaker.UI
                 var mine = new HashSet<int>();
                 for (int i = 0; i < ps.Length; i++)
                 {
+                    if (!area.Usable(l, l.Tiles[i])) continue; // it shows something else in this room
                     int t = Same(l.Tiles[i]), x = i % l.W, y = i / l.W;
-                    if (x + 1 < l.W) for (int n = 0; n < Weight; n++) Pair(t, Same(l.Tiles[i + 1]), right, 0);
-                    if (y + 1 < h) for (int n = 0; n < Weight; n++) Pair(t, Same(l.Tiles[i + l.W]), down, 2);
+                    if (x + 1 < l.W && area.Usable(l, l.Tiles[i + 1])) for (int n = 0; n < Weight; n++) Pair(t, Same(l.Tiles[i + 1]), right, 0);
+                    if (y + 1 < h && area.Usable(l, l.Tiles[i + l.W])) for (int n = 0; n < Weight; n++) Pair(t, Same(l.Tiles[i + l.W]), down, 2);
                     uses[t] += Weight;
                     int p = ps[i];
                     if (p == 0 || x == 0 || y == 0 || x == l.W - 1 || y == h - 1) continue; // the rim of the box does not show what is around it
@@ -797,6 +823,8 @@ namespace MinishMaker.UI
                 if (mine || ring || known && sorts[t] == Ground && !IsOtherPath(f, t)) open[i] = f.Learned.For(p);
             }
             if (open.Count > 0) Solve(f, result, w, h, open);
+            // Whatever was learned and however: a tile that shows pink in this room is never put down.
+            for (int i = 0; i < result.Length; i++) if (result[i] != tiles[i] && IsPink(result[i])) result[i] = tiles[i];
             return result;
         }
 
