@@ -16,7 +16,7 @@ namespace MinishMaker.Core
     static class WorldFile
     {
         public const int MaxThings = 2048;
-        const int Place = 0xE80000, Version = 6, MostRom = 0x2000000;
+        const int Place = 0xE80000, Version = 7, MostRom = 0x2000000;
         const uint Rom = 0x8000000;
 
         [Flags]
@@ -27,11 +27,12 @@ namespace MinishMaker.Core
         static byte[] ready; // the ready-made game, once it was made
         static uint readyFrom;
 
-        /// <summary>Makes the game. Play is a room to go straight to (see WorldBuild.KeyOf), or -1 for the whole game with its title and files.</summary>
-        public static Made Make(string folder, WorldLayout layout, byte[] rom, Func<int, string> name, int play = -1, Point? spot = null, bool everything = false)
+        /// <summary>Makes the game. Play is a room to go straight to (see WorldBuild.KeyOf), or -1 for the whole game with its title and files.
+        /// Phase is the one of that room to start in.</summary>
+        public static Made Make(string folder, WorldLayout layout, byte[] rom, Func<int, string> name, int play = -1, Point? spot = null, bool everything = false, int phase = 1)
         {
             var game = Ready(rom);
-            var world = new WorldBuild(folder, layout, rom, name, play, spot);
+            var world = new WorldBuild(folder, layout, rom, name, play, spot, phase);
             var way = Way.File;
             if (world.Cap != null) way |= Way.HasCap;
             if (world.Pool >= 0) way |= Way.HasPool;
@@ -43,7 +44,7 @@ namespace MinishMaker.Core
                 if (everything) way |= Way.WithEverything;
                 else if (world.Cap != null && (world.Cap[0] << 8 | world.Cap[1]) != play) way |= Way.WithCap;
             }
-            var block = Block(world, WorldPicture.Draw(world, rom), way, game);
+            var block = Block(world, WorldPicture.Draw(world, rom), way, game, play < 0 ? 0 : world.StartRoom.Views.Where(v => v.Phase == phase).Select(v => v.When).FirstOrDefault());
             if (Place + block.Length > MostRom) throw new InvalidOperationException("The world is too large for one game: it needs " + (Place + block.Length >> 20) + " MB of the " + (MostRom >> 20) + " MB there are.");
             int size = game.Length;
             while (size < Place + block.Length) size *= 2;
@@ -71,7 +72,7 @@ namespace MinishMaker.Core
             return ready;
         }
 
-        static byte[] Block(WorldBuild world, List<WorldPicture> pictures, Way way, byte[] game)
+        static byte[] Block(WorldBuild world, List<WorldPicture> pictures, Way way, byte[] game, int startSignal)
         {
             // What the ready-made game says about itself, see play_base.py.
             uint mapData = WorldBuild.U32(game, Place + 8), nothing = WorldBuild.U32(game, Place + 12), start = WorldBuild.U32(game, Place + 16), change = WorldBuild.U32(game, Place + 20);
@@ -97,10 +98,10 @@ namespace MinishMaker.Core
 
             var story = world.Story;
             uint rooms = Rooms(world, o, at, table, mapData, nothing, start, change);
-            uint climb = table(world.Rooms.Values.SelectMany(m => m.Climb.Select(c => new[] { m.Area, m.Room }.Concat(c).ToArray())), "bbbbbbb.");
-            uint joins = table(world.Joins, "bbbbb.hhhh..");
-            uint doors = table(world.Doors, "bbbbhhhhb...");
-            uint rings = table(world.Rings, "bbhhbbhh");
+            uint climb = table(world.Rooms.Values.SelectMany(m => m.Climb.Select(c => new[] { m.Area, m.Room }.Concat(c).ToArray())), "bbbbbbbb");
+            uint joins = table(world.Joins, "bbbbb.hhhhbb");
+            uint doors = table(world.Doors, "bbbbhhhhbbb.");
+            uint rings = table(world.Rings, "bbhhbbhhbb..");
             uint things = table(story.Things, "bbbbhhhhhhhhhbbbbbbhh");
             uint scenes = table(story.Scenes, "bbbbhhhh");
             uint steps = table(story.Steps, "bbhhhhhh..");
@@ -170,7 +171,8 @@ namespace MinishMaker.Core
             h.U32(rooms, climb, joins, doors, rings, things, scenes, steps, setups, originals, textList, pictureList, mapList, trades, quests, mixList);
             h.U16(story.Quests.Count, world.Layout.DayStart);
             h.U32(items, recipes);
-            h.U16(story.Items.Count, story.Recipes.Count);
+            h.U16(story.Items.Count, story.Recipes.Count, startSignal);
+            h.Align();
             var block = o.ToArray();
             var head = h.ToArray();
             if (head.Length > header) throw new InvalidOperationException("The head of the world is too long.");
@@ -178,18 +180,23 @@ namespace MinishMaker.Core
             return block;
         }
 
+        /// <summary>Keeps the place of something that is not there in a phase, so that the enemies of a room keep their numbers. See hackPhase.h.</summary>
+        static readonly byte[] NotInPhase = { 0x0F, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+
         static uint Rooms(WorldBuild world, Bytes o, Func<uint> at, Func<IEnumerable<int[]>, string, uint> table, uint mapData, uint nothing, uint start, uint change)
         {
             var rows = new List<uint[]>();
-            foreach (var m in world.Order.Select(k => world.Rooms[k]))
+            // The game takes the first row of a room whose signal is on, so the last phase comes first and the room's own drawing last.
+            foreach (var row in world.Order.SelectMany(k => world.Rooms[k].Views.Reverse().Select(v => new { Room = world.Rooms[k], View = v })))
             {
+                BuiltRoom m = row.Room, view = row.View;
                 uint map = 0;
                 if (m.Picture == null)
                 {
                     uint size = (uint)(m.W * m.H * 2), ground = at();
-                    o.U16(m.Bg2);
+                    o.U16(view.Bg2);
                     uint top = at();
-                    o.U16(m.Bg1);
+                    o.U16(view.Bg1);
                     map = at();
                     o.U32(ground - mapData | 0x80000000, 0x02025EB4, size, top - mapData, 0x0200B654, size);
                 }
@@ -198,6 +205,8 @@ namespace MinishMaker.Core
                 {
                     bool enemy;
                     var e = WorldBuild.Entity(m, t.Key, t.Value, !world.Layout.HasTime ? 0 : t.Key.Set["there"] == "day" ? 1 : t.Key.Set["there"] == "night" ? 2 : 0, out enemy);
+                    int only;
+                    if (int.TryParse(t.Key.Set["phase"], out only) && only != view.Phase && m.Views.Any(v => v.Phase == only)) e = NotInPhase;
                     lists[enemy ? 1 : 0].Add(e);
                 }
                 var ends = new uint[2];
@@ -209,7 +218,7 @@ namespace MinishMaker.Core
                     o.Raw(new byte[15]);
                 }
                 uint chests = table(m.Chests.Select(c => new[] { c[0], c[1], c[2] | c[3] << 8, c[4], 0 })
-                    .Concat(m.Walls.Select(w => new[] { 4, w[3], w[2], w[0] * 16 + 8, w[1] * 16 + 8 })), "bbhhh");
+                    .Concat(view.Walls.Select(w => new[] { 4, w[3], w[2], w[0] * 16 + 8, w[1] * 16 + 8 })), "bbhhh");
                 uint lists4 = at();
                 o.U32(ends[0], nothing, ends[1], chests, 0, 0, start, change);
                 uint exits = at();
@@ -220,11 +229,11 @@ namespace MinishMaker.Core
                     o.U16(e[11]);
                     o.U8(e[12], e[13]);
                 }
-                rows.Add(new[] { (uint)(m.Area | m.Room << 8), map, (uint)(m.W * 16 | m.H * 16 << 16), lists4, exits });
+                rows.Add(new[] { (uint)(m.Area | m.Room << 8 | view.When << 16), map, (uint)(m.W * 16 | m.H * 16 << 16), lists4, exits, (uint)(view.Phase | (view == m || view.Live ? 1 << 8 : 0)) });
             }
             uint list = at();
             foreach (var r in rows) o.U32(r);
-            o.U32(new uint[5]);
+            o.U32(new uint[6]);
             return list;
         }
     }

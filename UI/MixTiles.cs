@@ -87,11 +87,20 @@ namespace MinishMaker.UI
             }
         }
 
+        /// <summary>Every room of an area, once for each of its phases, with that phase in front.</summary>
+        static IEnumerable<Room> AllDrawings(int area)
+        {
+            foreach (var room in LoadedRooms(area))
+                for (int phase = 1; phase <= WorldLayout.MostPhases; phase++)
+                    if (phase == 1 || Project.Instance.IsChanged(area, room.Index, PhaseDataChange.TypeOf(phase, 1)) || Project.Instance.IsChanged(area, room.Index, PhaseDataChange.TypeOf(phase, 2)))
+                        using (room.InPhase(phase)) yield return room;
+        }
+
         /// <summary>The tiles in use in an area's rooms as they are now, by layer.</summary>
         static HashSet<int>[] DrawnIn(int area)
         {
             var found = new[] { new HashSet<int>(), new HashSet<int>() };
-            foreach (var room in LoadedRooms(area))
+            foreach (var room in AllDrawings(area))
                 for (int layer = 1; layer <= 2; layer++)
                     if (layer == 1 ? room.Bg1Exists : room.Bg2Exists)
                         for (int i = 0; i < room.roomSize.X * room.roomSize.Y; i++) found[layer - 1].Add(room.GetTileData(layer, i * 2));
@@ -104,7 +113,7 @@ namespace MinishMaker.UI
             var mix = MapManager.Instance.MixOf(area);
             int count = 0;
             if (mix == null) return 0;
-            foreach (var room in LoadedRooms(area))
+            foreach (var room in AllDrawings(area))
                 for (int layer = 1; layer <= 2; layer++)
                 {
                     if (!(layer == 1 ? room.Bg1Exists : room.Bg2Exists)) continue;
@@ -115,7 +124,7 @@ namespace MinishMaker.UI
                     if (!replace || here == 0) continue;
                     int ground = layer == 1 ? 0 : tiles.Where(t => !added(t)).GroupBy(t => t).OrderByDescending(g => g.Count()).Select(g => g.Key).DefaultIfEmpty(PlainGround(mix)).First();
                     for (int i = 0; i < tiles.Length; i++) if (added(tiles[i])) room.SetTileData(layer, i * 2, ground);
-                    Project.Instance.AddPendingChange(layer == 1 ? (Change)new Bg1DataChange(area, room.Index) : new Bg2DataChange(area, room.Index));
+                    Project.Instance.AddPendingChange(room.DrawingChange(layer));
                 }
             return count;
         }

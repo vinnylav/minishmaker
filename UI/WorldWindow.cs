@@ -230,7 +230,9 @@ namespace MinishMaker.UI
             }
             try
             {
-                var layers = Loaded(r.Area, r.Room).DrawRoom(r.Area, true, true);
+                Bitmap[] layers;
+                var room = Loaded(r.Area, r.Room);
+                using (room.InPhase(1)) layers = room.DrawRoom(r.Area, true, true);
                 small = new Bitmap(r.W * 8, r.H * 8);
                 using (var g = Graphics.FromImage(small))
                 {
@@ -643,6 +645,7 @@ namespace MinishMaker.UI
         void CheckAgain()
         {
             joints = null;
+            main.SyncPhase();
             if (undo.Count > 0 || redo.Count > 0) dirty = true;
             Text = "World" + (dirty ? " (not saved)" : "");
             var notes = world.Check(NameOf).Select(n => (object)new Note { Text = n.Key, Room = n.Value }).ToList();
@@ -1556,6 +1559,7 @@ namespace MinishMaker.UI
                 world.Things.RemoveAll(t => t.Room == gone.Id);
                 world.Climb.Remove(gone.Id);
                 world.Setups.Remove(gone.Id);
+                world.Phases.Remove(gone.Id);
                 foreach (var key in world.Own.Keys.Where(k => k.StartsWith(gone.Id + "|")).ToList()) world.Own.Remove(key);
                 world.Scenes.RemoveAll(s => s.Room == gone.Id);
             }

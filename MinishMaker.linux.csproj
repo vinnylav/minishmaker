@@ -102,6 +102,8 @@
     <Compile Include="Core\ChangeTypes\List1DataChange.cs" />
     <Compile Include="Core\ChangeTypes\PaletteChange.cs" />
     <Compile Include="Core\ChangeTypes\MixedTilesChange.cs" />
+    <Compile Include="Core\ChangeTypes\PhaseDataChange.cs" />
+    <Compile Include="UI\Phases.cs" />
     <Compile Include="Core\ChangeTypes\RoomMetadataChange.cs" />
     <Compile Include="Core\ChangeTypes\WarpDataChange.cs" />
     <Compile Include="Core\Project.cs" />

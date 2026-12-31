@@ -49,7 +49,7 @@ namespace MinishMaker.UI
             detailPanel.Controls.Add(back);
 
             var room = new TabPage("This room") { UseVisualStyleBackColor = true };
-            roomFields = NewFields((key, value) => EditDetails("room " + detailRoom + key, w => w.SetupOf(detailRoom)[key] = value));
+            roomFields = NewFields((key, value) => { if (!ChangePhase(key, value)) EditDetails("room " + detailRoom + key, w => w.SetupOf(detailRoom)[key] = value); });
             room.Controls.Add(roomFields);
 
             var scenes = new TabPage("Cutscenes") { UseVisualStyleBackColor = true };
@@ -189,7 +189,7 @@ namespace MinishMaker.UI
                 if (mark == null) thingFields.Fill(new[] { Field.Note("Click a tile to put something there. Click anything that is marked on the map to see and change its properties here.") }, new WorldLayout.Settings());
                 else thingFields.Fill((fields ?? mark.Fields).Concat(thing != null && thing.Name == "person" ? PersonExtras(thing) : new Field[0]).Concat(fields != null && ItemSpots.CanBe(thing.Name) ? SpotFields(thing.Set) : new Field[0]).Concat(ButtonsOf(mark, detailTile.Value)), fields != null ? thing.Set : mark.Values);
             }
-            else if (detailTabs.SelectedIndex == 1) roomFields.Fill(StoryFields.RoomOf(World.Dungeons()).Concat(new[] { Field.Button("Day and night in the whole world...", () => { worldWindow.AskTime(this); ShowDetails(); }) }), World.SetupOf(detailRoom));
+            else if (detailTabs.SelectedIndex == 1) roomFields.Fill(StoryFields.RoomOf(World.Dungeons()).Concat(new[] { Field.Button("Day and night in the whole world...", () => { worldWindow.AskTime(this); ShowDetails(); }) }).Concat(PhaseFields()), PhaseValues());
             else if (detailTabs.SelectedIndex == QuestPage) ShowQuest();
             else if (detailTabs.SelectedIndex == ItemPage) ShowItems();
             else ShowScene();

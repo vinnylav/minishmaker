@@ -103,6 +103,22 @@ namespace MinishMaker.UI
 
         // ---- what a room is like
 
+        /// <summary>What a room is like to walk in. What is open in any of its phases counts as open, because Link can come back once it changed.</summary>
+        PlayGround GroundOf(Room room, PlacedRoom r)
+        {
+            PlayGround all = null;
+            foreach (int phase in world.PhasesOf(r.Id))
+                using (room.InPhase(phase))
+                {
+                    var g = Collision.GroundOf(room, r.Area, ClimbIn(r.Area, r.Room));
+                    if (all == null) { all = g; continue; }
+                    for (int i = 0; i < g.Tiles.Length; i++)
+                        if (g.Tiles[i].Open && g.Tiles[i].Does == PlayGround.Does.Nothing && !(all.Tiles[i].Open && all.Tiles[i].Does == PlayGround.Does.Nothing)) all.Tiles[i] = g.Tiles[i];
+                    all.Walls.AddRange(g.Walls.Where(w => !all.Walls.Contains(w)));
+                }
+            return all;
+        }
+
         Playthrough.RoomFacts FactsOf(PlacedRoom r)
         {
             var room = Loaded(r.Area, r.Room);
@@ -112,8 +128,8 @@ namespace MinishMaker.UI
             Func<DataType, bool> changed = t => Project.Instance.IsChanged(r.Area, r.Room, t);
             var facts = new Playthrough.RoomFacts
             {
-                Ground = Collision.GroundOf(room, r.Area, ClimbIn(r.Area, r.Room)),
-                Drawn = changed(DataType.bg1Data) || changed(DataType.bg2Data),
+                Ground = GroundOf(room, r),
+                Drawn = world.Phases.ContainsKey(r.Id) || changed(DataType.bg1Data) || changed(DataType.bg2Data),
                 Enemies = world.Things.Any(t => t.Room == r.Id && Thing.Find(t.Name) != null && Thing.Find(t.Name).Enemy && !Thing.Find(t.Name).Lasting),
                 KeyRing = world.DungeonOf(r.Id) == "" ? KeyRingOf(r.Area) : 1000 + world.Dungeons().Select(WorldLayout.Same).ToList().IndexOf(world.DungeonOf(r.Id))
             };

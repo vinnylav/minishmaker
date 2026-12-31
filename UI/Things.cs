@@ -163,7 +163,7 @@ namespace MinishMaker.UI
                 ?? world.Things.LastOrDefault(q => q.Room == id && q.Name != "great-fairy" && AreaOf(q).Contains(t));
         }
 
-        public void PutThing(int area, int room, Point t, Thing thing, string there = "")
+        public void PutThing(int area, int room, Point t, Thing thing, string there = "", string phase = "")
         {
             var r = PlaceRoom(area, room);
             var old = world.Things.LastOrDefault(q => q.Room == r.Id && q.X == t.X && q.Y == t.Y);
@@ -176,6 +176,7 @@ namespace MinishMaker.UI
             if (thing.Id == "ghost") world.Things.RemoveAll(q => q.Name == "ghost"); // there is only one: a new spot moves him
             var put = new Core.WorldLayout.PlacedThing { Room = r.Id, Name = thing.Id, X = t.X, Y = t.Y };
             put.Set["there"] = there;
+            put.Set["phase"] = phase;
             if (old != null && Core.ItemSpots.CanBe(old.Name) && Core.ItemSpots.CanBe(thing.Id)) // it stays the same item spot, with something else in it
                 foreach (var k in new[] { Core.ItemSpots.Number, Core.ItemSpots.Never }) put.Set[k] = old.Set[k];
             world.Things.Add(put);

@@ -31,6 +31,14 @@ namespace MinishMaker.Core
         bg2MetaTileType,
         palette,
         mixedTiles,
+        // The other drawings of a room, see PhaseDataChange. Keep them in this order, at the end.
+        phase2bg1Data, phase2bg2Data,
+        phase3bg1Data, phase3bg2Data,
+        phase4bg1Data, phase4bg2Data,
+        phase5bg1Data, phase5bg2Data,
+        phase6bg1Data, phase6bg2Data,
+        phase7bg1Data, phase7bg2Data,
+        phase8bg1Data, phase8bg2Data,
     }
 
     /// <summary>
@@ -409,6 +417,8 @@ namespace MinishMaker.Core
                 case DataType.palette:
                     return new PaletteChange(area);
                 default:
+                    int phase, layer;
+                    if (PhaseDataChange.IsPhase(type, out phase, out layer)) return new PhaseDataChange(area, room, type);
                     Debug.WriteLine("unknown file found of type: " + type);
                     return null;
             }

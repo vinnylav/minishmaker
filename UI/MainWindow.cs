@@ -884,9 +884,9 @@ namespace MinishMaker.UI
                     currentRoom.SetTileData(1, i * 2, 0);
             }
             if (currentRoom.Bg2Exists)
-                Project.Instance.AddPendingChange(new Bg2DataChange(currentArea, currentRoom.Index));
+                Project.Instance.AddPendingChange(currentRoom.DrawingChange(2));
             if (currentRoom.Bg1Exists)
-                Project.Instance.AddPendingChange(new Bg1DataChange(currentArea, currentRoom.Index));
+                Project.Instance.AddPendingChange(currentRoom.DrawingChange(1));
             mapLayers = currentRoom.DrawRoom(currentArea, true, true);
             UpdateViewLayer(viewLayer);
             EndStroke();
@@ -1089,7 +1089,7 @@ namespace MinishMaker.UI
             FinishDetails();
             var isDifferentArea = currentArea != areaId;
             var room = FindRoom(areaId, roomId);
-            
+            if (room != currentRoom) room.ShowPhase(1);
 
             try
             {
@@ -1105,6 +1105,7 @@ namespace MinishMaker.UI
             currentArea = areaId;
             currentRoom = room;
             NameRoomTab();
+            FindPhases();
             ShowWorld(false);
 
             selectedTileData = -1;

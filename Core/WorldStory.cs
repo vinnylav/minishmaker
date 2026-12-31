@@ -725,6 +725,7 @@ namespace MinishMaker.Core
                     o["light"] == "" || o["light"] == "100" ? 0xFFFF : Number(o["light"], 100) * 256 / 100, Signal(o["beaten"]), dungeons.TryGetValue(s.Key, out dungeon) ? dungeon : 0,
                     o["sky"] == "yes" ? 1 : o["sky"] == "no" ? 2 : 0, Look(WorldTables.Music, o["nightmusic"], 0xFF) });
             }
+            foreach (var p in world.Rooms.Values.OrderBy(m => m.Key).SelectMany(m => m.Phases)) p.When = Signal(p.Signal);
         }
 
         // An entity of an original room: its list, its number and which copy of it, from "03-01|0|7+2".

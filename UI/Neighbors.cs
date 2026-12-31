@@ -128,7 +128,8 @@ namespace MinishMaker.UI
 
         static Bitmap[] PartOf(Room room, int area, Rectangle part)
         {
-            var whole = room.DrawRoom(area, true, true);
+            Bitmap[] whole;
+            using (room.InPhase(1)) whole = room.DrawRoom(area, true, true);
             var cut = new Bitmap[2];
             for (int l = 0; l < 2; l++)
             {
