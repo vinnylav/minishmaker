@@ -76,6 +76,7 @@ namespace MinishMaker.UI
                 ToolTipText = "Replaces every tile that shows pink in this room, the ones whose colors it does not load, with the ground around it. Ctrl + Z takes it back."
             };
             editToolStripMenuItem.DropDownItems.Add(cleanPinkMenuItem);
+            SetUpMix();
             SetUpPlacing();
             SetUpZoom();
             SetUpPaint();

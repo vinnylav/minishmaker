@@ -36,6 +36,7 @@ namespace MinishMaker.UI
             pickerFind = new ToolStripComboBox { DropDownStyle = ComboBoxStyle.DropDownList, AutoSize = false, Width = 130, ToolTipText = "Darkens every tile that is not of this sort" };
             pickerFind.Items.Add("All tiles");
             pickerFind.Items.AddRange(Collision.Sorts);
+            pickerFind.Items.Add(AddedTiles);
             pickerFind.SelectedIndex = 0;
             pickerFind.SelectedIndexChanged += (s, e) => FindTiles();
             pickerBar.Items.AddRange(new ToolStripItem[] { pickerButton, pickerViews, new ToolStripLabel("Find:"), pickerFind });
@@ -96,7 +97,8 @@ namespace MinishMaker.UI
                     if (((ToolStripMenuItem)pickerViews.DropDownItems[i]).Checked) show |= (Collision.Show)(1 << i);
                 list.Draw(g, show, 16, part);
             }
-            if (sort != null) list.Dim(g, sort, 16, part);
+            if (sort == AddedTiles) DimOwn(g, layer, part);
+            else if (sort != null) list.Dim(g, sort, 16, part);
         }
 
         /// <summary>Darkens the other tiles, says how many there are, and goes to the first one.</summary>
@@ -108,8 +110,9 @@ namespace MinishMaker.UI
             var list = TileList(layer);
             if (list == null) return;
             var sort = (string)pickerFind.SelectedItem;
-            var found = list.Find(sort);
+            var found = sort == AddedTiles ? AddedPlaces(layer) : list.Find(sort);
             string where = layer == 1 ? "top" : "bottom";
+            if (sort == AddedTiles && currentRoom.Mix == null) { statusText.Text = "This room has only its own tiles. Edit > \"Combine Mine And Gleerok Tiles\" adds the other room's to the Mine and to Gleerok."; return; }
             statusText.Text = found.Count == 0 ? "No " + where + " tile of this area is of the sort \"" + sort + "\"."
                 : found.Count + " " + where + (found.Count == 1 ? " tile of this area is" : " tiles of this area are") + " of the sort \"" + sort + "\".";
             if (found.Count == 0) return;

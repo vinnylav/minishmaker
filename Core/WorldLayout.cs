@@ -416,6 +416,10 @@ namespace MinishMaker.Core
                     && !Scenes.Any(s => s.Steps.Any(q => q.Set["item"] == "kinstone-" + t.Set["fuse"])))
                     add(who + " wants the kinstone \"" + t.Set["fuse"].Replace('-', ' ') + "\", and nobody has placed it. Leave this if it is in a chest.", Find(t.Room));
             }
+            foreach (var room in Things.Where(t => t.Name == "light").GroupBy(t => t.Room).Where(g => g.Count() > WorldStory.MostLights && Find(g.Key) != null))
+                add(name(Find(room.Key)) + " has more than " + WorldStory.MostLights + " lights, so some never shine.", Find(room.Key));
+            foreach (var room in Things.Where(t => t.Name == "light").Select(t => t.Room).Distinct().Where(r => Find(r) != null && Setups.ContainsKey(r) && Setups[r]["light"] != "" && Setups[r]["light"] != "100"))
+                add("Lights don't shine in " + name(Find(room)) + ", because it has a darkness of its own. Use torches there.", Find(room));
             foreach (var room in Things.Where(t => t.Name == "minecart").GroupBy(t => t.Room).Where(g => g.Count() > 4))
                 if (Find(room.Key) != null) add(name(Find(room.Key)) + " has more than 4 minecarts, so some are left out.", Find(room.Key));
             foreach (var t in Things.Where(t => t.Name == "for-sale" && t.Set["sells"] == "" && Find(t.Room) != null))

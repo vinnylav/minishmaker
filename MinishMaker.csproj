@@ -101,10 +101,13 @@
     <Compile Include="Core\ChangeTypes\List3DataChange.cs" />
     <Compile Include="Core\ChangeTypes\List1DataChange.cs" />
     <Compile Include="Core\ChangeTypes\PaletteChange.cs" />
+    <Compile Include="Core\ChangeTypes\MixedTilesChange.cs" />
     <Compile Include="Core\ChangeTypes\RoomMetadataChange.cs" />
     <Compile Include="Core\ChangeTypes\WarpDataChange.cs" />
     <Compile Include="Core\Project.cs" />
     <Compile Include="Core\Playthrough.cs" />
+    <Compile Include="Core\DayLight.cs" />
+    <Compile Include="UI\TimePreview.cs" />
     <Compile Include="Core\WorldLayout.cs" />
     <Compile Include="Core\WorldBuild.cs" />
     <Compile Include="Core\WorldStory.cs" />
@@ -150,6 +153,7 @@
     <Compile Include="UI\Menus.cs" />
     <Compile Include="UI\PinkTiles.cs" />
     <Compile Include="UI\PinkCleanup.cs" />
+    <Compile Include="UI\MixTiles.cs" />
     <Compile Include="UI\AutoLessons.cs" />
     <Compile Include="UI\Stamps.cs" />
     <Compile Include="UI\Play.cs" />
@@ -219,6 +223,7 @@
     <Compile Include="Utilities\DataHelper.cs" />
     <Compile Include="Core\MapManager.cs" />
     <Compile Include="Core\MetaTileSet.cs" />
+    <Compile Include="Core\MixedTiles.cs" />
     <Compile Include="Core\PaletteSet.cs" />
     <Compile Include="Core\ROM.cs" />
     <Compile Include="Core\Room.cs" />

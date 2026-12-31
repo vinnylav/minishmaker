@@ -247,6 +247,11 @@ namespace MinishMaker.UI
                 AutoTiles.Forget();
             }
 
+            if (room.Mix != null)
+            {
+                if (hasInfoChange || hasTypeChange) Project.Instance.AddPendingChange(new MixedTilesChange(currentArea));
+                hasInfoChange = hasTypeChange = false;
+            }
             if (hasInfoChange)
             {
                 if (currentLayer == 1)

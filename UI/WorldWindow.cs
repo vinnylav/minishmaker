@@ -1187,7 +1187,7 @@ namespace MinishMaker.UI
                     using (var fill = new SolidBrush(Color.FromArgb(alpha, color))) g.FillRectangle(fill, rect);
                     if (picture != null)
                     {
-                        g.DrawImage(picture, rect);
+                        if (live && main.PreviewTime >= 0) DrawInLight(g, picture, r, rect); else g.DrawImage(picture, rect);
                         if (region != null)
                             using (var tint = new SolidBrush(Color.FromArgb(48, color))) g.FillRectangle(tint, rect);
                     }
