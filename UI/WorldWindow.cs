@@ -1557,7 +1557,8 @@ namespace MinishMaker.UI
         internal bool Wheel(int delta)
         {
             var at = board.PointToClient(Cursor.Position);
-            if (!board.ClientRectangle.Contains(at) || (showPanel.Visible && showPanel.Bounds.Contains(PointToClient(Cursor.Position)))) return false;
+            if (showPanel.Wheel(delta)) return true;
+            if (!board.ClientRectangle.Contains(at)) return false;
             BoardWheel(board, new MouseEventArgs(MouseButtons.None, 0, at.X, at.Y, delta));
             return true;
         }

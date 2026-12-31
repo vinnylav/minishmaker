@@ -212,6 +212,16 @@ namespace MinishMaker.UI
             mapGridBox.Invalidate();
         }
 
+        /// <summary>The sketch covers the box under the mouse, so it is drawn again, with a dark line inside that shows on white paper too.</summary>
+        void MarksOverSketch(PaintEventArgs e)
+        {
+            mapGridBox.DrawMarks(e);
+            int at = mapGridBox.HoverIndex;
+            if (currentRoom == null || at < 0) return;
+            var p = mapGridBox.GetIndexPoint(at);
+            e.Graphics.DrawRectangle(Pens.Black, p.X + 1, p.Y + 1, 13, 13);
+        }
+
         void DrawSketch(Graphics g)
         {
             if (!sketchButton.Checked || currentRoom == null) return;

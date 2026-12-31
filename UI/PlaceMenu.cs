@@ -62,7 +62,7 @@ namespace MinishMaker.UI
             SetUpMoving();
             mapGridBox.Paint += (s, e) =>
             {
-                try { DrawSketch(e.Graphics); DrawPlaced(e.Graphics); }
+                try { DrawSketch(e.Graphics); if (sketchButton.Checked) MarksOverSketch(e); DrawPlaced(e.Graphics); }
                 catch (Exception ex) { CrashReport.Write(ex); }
             };
             KeyPreview = true;
