@@ -58,4 +58,6 @@ Selecting many rooms (World window): use Box select or Lasso select, or hold Shi
 - World and Room are two tabs of one window. View > "World board in its own window" gives you the separate window back.
 - The panel on the right has Tiles, Things, Room and Cutscenes. Things is a list of everything you can place: pick one and click the map. Esc stops. With nothing picked, a click opens the menu as before.
 - The room list has a search box, and the bucket has a button for "Replace everywhere" (Shift still does it too).
+- The Show panel stays open until you press Show again, also after a visit to the World board and after a restart. Drag its left edge, lower edge or corner to resize it.
+- The box under the mouse and the picked tile stay visible over your sketch.
 - Tile lists: "Show what tiles do", "Views", "Hide blanks", "Hide pink" and "Fit to width" are under "Options".

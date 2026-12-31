@@ -339,7 +339,7 @@ namespace MinishMaker.UI
             ownThingsItem = new ToolStripMenuItem("Things in your game") { CheckOnClick = true, Checked = true };
             ownThingsItem.CheckedChanged += (s, e) => mapGridBox.Invalidate();
 
-            showPanel = new ShowPanel("Show on the map") { Visible = false };
+            showPanel = new ShowPanel("Show on the map", "show") { Visible = false };
             showPanel.Tick(collisionButton.Text, collisionButton.ToolTipText, () => collisionButton.Checked, on => collisionButton.Checked = on, h => collisionButton.CheckedChanged += h);
             foreach (var item in collisionItems) Tick(item, 16);
             Tick(ownThingsItem);
@@ -374,8 +374,8 @@ namespace MinishMaker.UI
 
         void OpenShow(bool open)
         {
-            showPanel.Visible = open && !WorldShowing;
-            if (showPanel.Visible) { showPanel.Stack(); PlaceOverlays(); showPanel.BringToFront(); }
+            showPanel.Open(open, WorldShowing);
+            if (showPanel.Visible) PlaceOverlays();
             SyncShow();
         }
 
@@ -479,7 +479,6 @@ namespace MinishMaker.UI
         void ShowWorld(bool on)
         {
             worldOn = on && worldWindow != null && !ownWorldItem.Checked;
-            if (worldOn) OpenShow(false);
             if (worldHost.Visible != worldOn)
             {
                 worldHost.Visible = worldOn;
@@ -493,13 +492,14 @@ namespace MinishMaker.UI
             }
             worldTab.Checked = worldOn;
             roomTab.Checked = !worldOn;
-            SyncShow();
+            OpenShow(showPanel.Wanted); // it comes back when the board is left
         }
 
         void ShellEnabled(bool enabled)
         {
             if (worldTab == null) return;
             foreach (var b in new ToolStripItem[] { worldTab, packButton, undoButton, redoButton, showButton }) b.Enabled = enabled;
+            if (enabled) OpenShow(showPanel.Wanted);
         }
 
         void NameRoomTab()
@@ -507,84 +507,6 @@ namespace MinishMaker.UI
             string name;
             if (!Project.Instance.roomNames.TryGetValue(Tuple.Create(currentArea, currentRoom.Index), out name) || name.Trim(' ', '-') == "") name = WorldWindow.IdOf(currentArea, currentRoom.Index);
             roomTab.Text = "Room: " + (name.Length > 28 ? name.Substring(0, 27) + "..." : name);
-        }
-    }
-
-    /// <summary>A small panel over a map or board, with a tick for everything that can be shown.</summary>
-    class ShowPanel : Panel
-    {
-        const int Inside = 324;
-        readonly ToolTip tips = new ToolTip();
-
-        int wanted, most = int.MaxValue;
-
-        /// <summary>Sits in the top right corner of a part of the window, and scrolls if that is too low.</summary>
-        public void Fit(Rectangle place)
-        {
-            Location = new Point(Math.Max(place.Left, place.Right - Width - SystemInformation.VerticalScrollBarWidth - 8), place.Top + 8);
-            most = Math.Max(60, place.Height - 16);
-            Fit();
-        }
-
-        void Fit() { if (Height != Math.Min(wanted, most)) Height = Math.Min(wanted, most); }
-
-        public ShowPanel(string title)
-        {
-            BorderStyle = BorderStyle.FixedSingle;
-            AutoScroll = true;
-            Width = Inside + 24;
-            Add(new Label { Text = title, Font = Theme.Bold, Height = 26, TextAlign = ContentAlignment.MiddleLeft });
-        }
-
-        public CheckBox Tick(string text, string tip, Func<bool> get, Action<bool> set, Action<EventHandler> changed, int indent = 0)
-        {
-            var box = new CheckBox { Text = text, Checked = get(), Height = 24, Margin = new Padding(indent, 0, 0, 0) };
-            if (!string.IsNullOrEmpty(tip)) tips.SetToolTip(box, tip);
-            box.CheckedChanged += (s, e) => { if (get() != box.Checked) set(box.Checked); };
-            changed((s, e) => box.Checked = get());
-            Add(box);
-            return box;
-        }
-
-        public void Add(Control c)
-        {
-            c.Dock = DockStyle.None;
-            c.Anchor = AnchorStyles.Top | AnchorStyles.Left;
-            c.Font = c.Font.Bold ? Theme.Bold : Theme.Plain;
-            hidden.Remove(c);
-            Controls.Add(c);
-            Stack();
-        }
-
-        readonly HashSet<Control> hidden = new HashSet<Control>();
-
-        /// <summary>Leaves a control out until it is needed.</summary>
-        public void Need(Control c, bool needed)
-        {
-            if (needed) hidden.Remove(c); else hidden.Add(c);
-            c.Visible = needed;
-            Stack();
-        }
-
-        /// <summary>Puts the controls under each other.</summary>
-        public void Stack()
-        {
-            SuspendLayout();
-            AutoScrollPosition = Point.Empty;
-            int y = 6;
-            foreach (Control c in Controls)
-            {
-                var strip = c as ToolStrip;
-                if (hidden.Contains(c)) continue;
-                int left = 10 + c.Margin.Left * (c is CheckBox ? 1 : 0);
-                if (strip != null) { strip.AutoSize = false; strip.Size = new Size(Inside, strip.GetPreferredSize(new Size(Inside, 0)).Height); }
-                else c.Width = Inside - (left - 10);
-                c.Location = new Point(left, y);
-                y += c.Height + 1;
-            }
-            wanted = y + 10;
-            ResumeLayout(true);
-            Fit();
         }
     }
 }

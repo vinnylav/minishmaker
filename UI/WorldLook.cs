@@ -73,7 +73,7 @@ namespace MinishMaker.UI
             side.Controls.Add(roomLabel);
             side.Controls.Add(Heading("Room"));
 
-            showPanel = new ShowPanel("Show on the board") { Visible = false };
+            showPanel = new ShowPanel("Show on the board", "showboard") { Visible = false };
             foreach (var box in new[] { showPictures, showGrid, showCaves, showOriginal, showEntrances, showContents, showShrink, showWalls }) showPanel.Add(box);
             SetUpCollision(showPanel);
             showPanel.Add(showLines);
@@ -100,6 +100,8 @@ namespace MinishMaker.UI
             Controls.Add(roughBar = RoughBar());
             Controls.Add(topBar);
             Layout += (s, e) => showPanel.Fit(board.Bounds);
+            showPanel.Open(showPanel.Wanted);
+            showTool.Checked = showPanel.Wanted;
             SyncTools();
         }
 
@@ -113,8 +115,7 @@ namespace MinishMaker.UI
 
         internal void ToggleShow()
         {
-            showPanel.Visible = !showPanel.Visible;
-            if (showPanel.Visible) showPanel.BringToFront();
+            showPanel.Open(!showPanel.Visible);
             showTool.Checked = showPanel.Visible;
             main.SyncShow();
         }
