@@ -29,13 +29,17 @@ There is no release to download yet. You need your own ROM. No game data is incl
 - Signals that join things together, such as a switch that opens a gate
 - Cutscenes, and music and light for each room
 
+**Playing it**
+- Play: opens your world in your emulator, in the room you are drawing or from the start. No other tools needed.
+- It turns your own ROM into the game with a small patch (`Resources/play-base.bps`) and your world's data. No game data is included.
+
 **The app**
 - A new look, dark or light, with World and Room as two tabs of one window. The original menus, buttons and editors are all still there.
 - Update app: saves your work, installs the newest version and reopens the same room
 - Windows keep their size and place, and an update opens the ones you had open
 - Stays open after most errors and writes a crash report
 
-What you add in the World window, and most things you place, are saved in our own format (`World.txt`). They only appear in a game built with our hack's tools, which aren't in this repo. Drawn rooms and chests still build the normal way.
+What you add in the World window, and most things you place, are saved in our own format (`World.txt`). They appear in the game that Play makes. The original Build button still builds drawn rooms and chests the normal way, without them.
 
 [READ-ME-FIRST.txt](READ-ME-FIRST.txt) has the details.
 

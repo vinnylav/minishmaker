@@ -105,6 +105,11 @@
     <Compile Include="Core\ChangeTypes\WarpDataChange.cs" />
     <Compile Include="Core\Project.cs" />
     <Compile Include="Core\WorldLayout.cs" />
+    <Compile Include="Core\WorldBuild.cs" />
+    <Compile Include="Core\WorldStory.cs" />
+    <Compile Include="Core\WorldPicture.cs" />
+    <Compile Include="Core\WorldTables.cs" />
+    <Compile Include="Core\WorldFile.cs" />
     <Compile Include="Core\CrashReport.cs" />
     <Compile Include="Core\Updater.cs" />
     <Compile Include="Core\WindowPlaces.cs" />
@@ -135,6 +140,7 @@
     <Compile Include="UI\AutoHills.cs" />
     <Compile Include="UI\AutoLessons.cs" />
     <Compile Include="UI\Stamps.cs" />
+    <Compile Include="UI\Play.cs" />
     <Compile Include="UI\RoughIn.cs" />
     <Compile Include="UI\MoveThings.cs" />
     <Compile Include="UI\NumberKeys.cs" />
@@ -299,6 +305,7 @@
     </BootstrapperPackage>
   </ItemGroup>
   <ItemGroup>
+    <EmbeddedResource Include="Resources\play-base.bps" />
     <EmbeddedResource Include="Resources\StandardNames.txt">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </EmbeddedResource>

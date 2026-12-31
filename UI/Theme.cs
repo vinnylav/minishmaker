@@ -263,6 +263,12 @@ namespace MinishMaker.UI
             }
 
             protected override void OnRenderButtonBackground(ToolStripItemRenderEventArgs e) { Button(e); }
+            protected override void OnRenderSplitButtonBackground(ToolStripItemRenderEventArgs e)
+            {
+                Button(e);
+                var b = (ToolStripSplitButton)e.Item;
+                DrawArrow(new ToolStripArrowRenderEventArgs(e.Graphics, b, b.DropDownButtonBounds, Ink, ArrowDirection.Down));
+            }
             protected override void OnRenderDropDownButtonBackground(ToolStripItemRenderEventArgs e) { Button(e); }
             protected override void OnRenderOverflowButtonBackground(ToolStripItemRenderEventArgs e)
             {
@@ -340,6 +346,7 @@ namespace MinishMaker.UI
             { "undo", "7,4 3,8 7,12|3,8 12,8 15.5,9.5 17,13 15.5,16 12,17 8,17" },
             { "redo", "13,4 17,8 13,12|17,8 8,8 4.5,9.5 3,13 4.5,16 8,17 12,17" },
             { "show", "1.5,10 5,6 10,4.5 15,6 18.5,10 15,14 10,15.5 5,14 1.5,10|o10,10,2.6" },
+            { "play", "5,3 16,10 5,17 5,3" },
             { "pack", "3,6 10,2.5 17,6 17,14 10,17.5 3,14 3,6 10,9.5 17,6|10,9.5 10,17.5" },
         };
 

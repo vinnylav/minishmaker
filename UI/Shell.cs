@@ -98,7 +98,8 @@ namespace MinishMaker.UI
             showButton.Click += (s, e) => ToggleShow();
             Icons.On(undoButton, "undo");
             Icons.On(redoButton, "redo");
-            foreach (var b in new[] { packButton, showButton, redoButton, undoButton }) // from the right edge inward
+            SetUpPlay();
+            foreach (var b in new ToolStripItem[] { playButton, packButton, showButton, redoButton, undoButton }) // from the right edge inward
             {
                 b.Alignment = ToolStripItemAlignment.Right;
                 toolStrip.Items.Add(b);
@@ -536,7 +537,7 @@ namespace MinishMaker.UI
         void ShellEnabled(bool enabled)
         {
             if (worldTab == null) return;
-            foreach (var b in new ToolStripItem[] { worldTab, packButton, undoButton, redoButton, showButton }) b.Enabled = enabled;
+            foreach (var b in new ToolStripItem[] { worldTab, playButton, packButton, undoButton, redoButton, showButton }) b.Enabled = enabled;
             if (enabled) OpenShow(showPanel.Wanted);
         }
 
