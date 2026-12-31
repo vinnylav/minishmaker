@@ -40,6 +40,7 @@ namespace MinishMaker.UI
             SuspendLayout();
             Font = Theme.Plain;
             menuStrip.Padding = new Padding(4, 3, 0, 1);
+            SetUpOriginalMap();
             SetUpTopBar();
             SetUpRail();
             SetUpOptions();
@@ -99,7 +100,7 @@ namespace MinishMaker.UI
             Icons.On(undoButton, "undo");
             Icons.On(redoButton, "redo");
             SetUpPlay();
-            foreach (var b in new ToolStripItem[] { playButton, packButton, showButton, redoButton, undoButton }) // from the right edge inward
+            foreach (var b in new ToolStripItem[] { playButton, packButton, showButton, redoButton, undoButton, originalButton }) // from the right edge inward
             {
                 b.Alignment = ToolStripItemAlignment.Right;
                 toolStrip.Items.Add(b);
@@ -175,10 +176,11 @@ namespace MinishMaker.UI
                 wallButtons[i] = option(tall.ToString(), "The wall under a hill is drawn " + tall + (tall == 1 ? " tile" : " tiles") + " tall.", null);
                 wallButtons[i].Click += (s, e) => { wallHeight = tall; TellAuto(); };
             }
-            selectOptions.Add(option("Cut", "Ctrl + X", CutSelection));
+            selectOptions.Add(cutOption = option("Cut", "Ctrl + X", CutSelection));
             selectOptions.Add(option("Copy", "Ctrl + C", () => CopySelection()));
             selectOptions.Add(option("Paste", "Ctrl + V", StartPasting));
-            selectOptions.Add(option("Delete", "Del", DeleteSelection));
+            selectOptions.Add(deleteOption = option("Delete", "Del", DeleteSelection));
+            selectOptions.Add(putOption = option("Put in my map", "Puts the selected piece of the original into your own room, on the same place", PutOriginal));
             selectOptions.Add(option("Whole room", "Ctrl + A", SelectAll));
             selectOptions.Add(option("Learn from this", "Auto edges learns the edges, corners and middle of the selected patch.\nPut the box around a finished patch, with some ground around it.", LearnFromSelection));
             selectOptions.Add(saveStampButton = option("Save as stamp", "Keeps the selected piece under a name, to put into any room that has the same tiles.\nIt saves the layers that show.", AskSaveStamp));
@@ -248,6 +250,8 @@ namespace MinishMaker.UI
                 wallButtons[i].Checked = hill && family.Tall == i + 1;
             }
             foreach (var b in selectOptions) b.Visible = tool == selectButton;
+            putOption.Visible = tool == selectButton && ShowsOriginal;
+            cutOption.Enabled = deleteOption.Enabled = !ShowsOriginal;
             foreach (var b in autoOptions) b.Visible = tool == autoButton;
             foreach (var b in stampOptions) b.Visible = tool == stampButton;
             placeHint.Visible = tool == placeButton;
@@ -430,7 +434,7 @@ namespace MinishMaker.UI
         {
             if (gridItem == null || !gridItem.Checked || currentRoom == null) return;
             var c = g.VisibleClipBounds;
-            int w = currentRoom.roomSize.X * 16, h = currentRoom.roomSize.Y * 16;
+            int w = SeenRoom.roomSize.X * 16, h = SeenRoom.roomSize.Y * 16;
             using (var pen = new Pen(Color.FromArgb(70, 0, 0, 0)))
             {
                 for (int x = Math.Max(16, (int)c.Left / 16 * 16); x < Math.Min(w, c.Right); x += 16) g.DrawLine(pen, x, Math.Max(0, c.Top), x, Math.Min(h, c.Bottom));
@@ -443,6 +447,9 @@ namespace MinishMaker.UI
             var to = viewToolStripMenuItem.DropDownItems;
             to.Insert(to.IndexOf(collisionItems[0]), Twin(collisionButton));
             to.Insert(to.IndexOf(originalsItem), ownThingsItem);
+            var original = Twin(originalButton);
+            original.ShortcutKeyDisplayString = "F6";
+            to.Insert(to.IndexOf(originalsItem), original);
             to.Insert(to.IndexOf(originalsItem) + 1, gridItem);
             to.Add(new ToolStripSeparator());
             darkItem = new ToolStripMenuItem("Dark", null, (s, e) => PickLook(true));
@@ -537,7 +544,7 @@ namespace MinishMaker.UI
         void ShellEnabled(bool enabled)
         {
             if (worldTab == null) return;
-            foreach (var b in new ToolStripItem[] { worldTab, playButton, packButton, undoButton, redoButton, showButton }) b.Enabled = enabled;
+            foreach (var b in new ToolStripItem[] { worldTab, playButton, packButton, undoButton, redoButton, showButton, originalButton }) b.Enabled = enabled;
             if (enabled) OpenShow(showPanel.Wanted);
         }
 

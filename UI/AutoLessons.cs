@@ -148,8 +148,8 @@ namespace MinishMaker.UI
         {
             if (!NeedSelection()) return;
             if (!HasLayer(2)) { statusText.Text = "This room has no bottom layer to learn from."; return; }
-            int w = currentRoom.roomSize.X;
-            var tiles = Enumerable.Range(0, w * currentRoom.roomSize.Y).Select(i => currentRoom.GetTileData(2, i * 2)).ToArray();
+            int w = SeenRoom.roomSize.X;
+            var tiles = Enumerable.Range(0, w * SeenRoom.roomSize.Y).Select(i => SeenRoom.GetTileData(2, i * 2)).ToArray();
             var was = Cursor;
             Cursor = System.Windows.Forms.Cursors.WaitCursor;
             try
@@ -172,6 +172,7 @@ namespace MinishMaker.UI
                     return;
                 }
                 // Ready to try it out.
+                ShowOwn();
                 selectedLayer = 2;
                 selectedTileData = lesson.Fill;
                 autoButton.Checked = true;

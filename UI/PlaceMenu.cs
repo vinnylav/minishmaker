@@ -354,6 +354,7 @@ namespace MinishMaker.UI
         void DrawPlaced(Graphics g)
         {
             if (currentRoom == null) return;
+            if (ShowsOriginal) { DrawOriginalMarks(g); return; }
             DrawCollision(g);
             foreach (var o in Originals()) o.Draw(g, PlaceOf(o), 7, o.IsIn(World, HereId));
             foreach (var w in BombWalls.In(currentRoom)) BombWalls.Draw(g, new PointF(w.X * 16 + 8, w.Y * 16 - 8), 5);

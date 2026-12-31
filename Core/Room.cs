@@ -63,9 +63,19 @@ namespace MinishMaker.Core
             Loaded = false;
         }
 
+        private bool fromRom;
+
+        /// <summary>The room as the ROM has it, whatever is saved in the project. It is for looking only: never save it.</summary>
+        public static Room Original(int areaIndex, int roomIndex)
+        {
+            var room = new Room(roomIndex) { fromRom = true };
+            room.LoadRoom(areaIndex);
+            return room;
+        }
+
         public void LoadRoom(int areaIndex)
         {
-            metadata = new RoomMetaData(areaIndex, this.Index);
+            metadata = new RoomMetaData(areaIndex, this.Index, fromRom);
 
             //build tileset using tile addrs from room metadata
             tset = metadata.GetTileSet();

@@ -133,6 +133,7 @@ namespace MinishMaker.UI
         protected override bool ProcessCmdKey(ref Message msg, Keys keys)
         {
             if (keys == Keys.F5) { main.PlayOpenRoom(); return true; }
+            if (keys == Keys.F6) { main.FlipOriginal(); return true; }
             return Nudge(keys) || base.ProcessCmdKey(ref msg, keys); // arrow keys never reach KeyDown
         }
 

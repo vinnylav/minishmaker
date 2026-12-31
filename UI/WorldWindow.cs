@@ -220,7 +220,13 @@ namespace MinishMaker.UI
         Bitmap Picture(PlacedRoom r)
         {
             Bitmap small;
-            if (pictures.TryGetValue(r.Id, out small)) return small;
+            if (Seen.TryGetValue(r.Id, out small)) return small;
+            if (main.OriginalOn)
+            {
+                try { small = OriginalPicture(r); }
+                catch (Exception) { small = null; }
+                return originalPictures[r.Id] = small;
+            }
             try
             {
                 var layers = Loaded(r.Area, r.Room).DrawRoom(r.Area, true, true);
@@ -254,6 +260,7 @@ namespace MinishMaker.UI
             if (MainWindow.currentRoom != null)
                 pictures.Remove(MainWindow.currentArea.ToString("X2") + "-" + MainWindow.currentRoom.Index.ToString("X2"));
             warps.Clear();
+            ForgetOriginals(); // a room may have another size now
             WalkIsOld();
             shrinks.Clear();
             walls.Clear();
@@ -1173,7 +1180,7 @@ namespace MinishMaker.UI
                     var region = world.Regions.FirstOrDefault(q => q.Name == r.Region);
                     var color = region == null ? Color.FromArgb(112, 120, 128) : region.Color;
                     // Many new pictures take a while, so the board fills in a few at a time.
-                    bool wait = live && spent.ElapsedMilliseconds > 120 && !pictures.ContainsKey(r.Id);
+                    bool wait = live && spent.ElapsedMilliseconds > 120 && !Seen.ContainsKey(r.Id);
                     more |= wait && showPictures.Checked;
                     var picture = showPictures.Checked && !wait ? Picture(r) : null;
                     int alpha = drag == Drag.Room && group.Contains(r.Id) ? 150 : 255;
@@ -1188,7 +1195,7 @@ namespace MinishMaker.UI
                     more |= later;
                     var collision = later ? null : Tint(r);
                     if (collision != null) g.DrawImage(collision, rect);
-                    var unreached = later ? null : Shade(r);
+                    var unreached = later || main.OriginalOn ? null : Shade(r);
                     if (unreached != null) g.DrawImage(unreached, rect);
                     bool bold = live && group.Contains(r.Id);
                     if (bold && group.Count > 1)
@@ -1215,7 +1222,7 @@ namespace MinishMaker.UI
                 }
                 DrawDoors(g, at, label, live);
                 DrawOriginals(g, at, z, live);
-                DrawThings(g, at, z);
+                if (!main.OriginalOn) DrawThings(g, at, z);
                 DrawShrinkSpots(g, at, z);
                 foreach (var w in ShownWalls())
                 {
@@ -1594,6 +1601,7 @@ namespace MinishMaker.UI
             {
                 foreach (var p in pictures.Values.Where(p => p != null)) p.Dispose();
                 pictures.Clear();
+                ForgetOriginals();
                 ForgetTints();
                 ForgetShades();
                 if (sketch != null) sketch.Dispose();
