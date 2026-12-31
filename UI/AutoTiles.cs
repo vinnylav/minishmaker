@@ -12,7 +12,7 @@ namespace MinishMaker.UI
     /// Picks edges and corners for paths, water, cliffs and so on. It learns from the original rooms of an area which tiles stand
     /// on the edge of such ground and which tiles stand side by side, and then finds the tiles that fit a shape best.
     /// </summary>
-    public class AutoTiles
+    public partial class AutoTiles
     {
         const int Count = 0x800;
         const int Ground = 0, Wet = 1, Cliff = 3, Solid = 4, Other = 9; // sorts of tiles
@@ -29,6 +29,8 @@ namespace MinishMaker.UI
             internal Learned Learned;
             internal int[] Details = new int[0];     // what lies in the middle of a patch that was learned, each as often as it does there
             internal List<AutoLesson> Lessons;
+            /// <summary>For high ground: how many rows its wall has, and how many it usually has in this area.</summary>
+            public int Tall = 2, UsualTall = 2;
         }
 
         // ---- what an area has
@@ -132,7 +134,9 @@ namespace MinishMaker.UI
         /// <summary>Notes what the tiles of a lesson look like.</summary>
         public void Describe(AutoLesson l)
         {
-            l.Looks = Enumerable.Range(0, l.Tiles.Length).Where(i => l.Kinds[i] == AutoLesson.Middle || l.Kinds[i] == AutoLesson.Edge).Select(i => l.Tiles[i]).Distinct().ToDictionary(t => t, t => Sign(looks[t]));
+            int[] shape = l.IsHill ? HighPatterns(l.Tiles, l.W) : null;
+            l.Looks = Enumerable.Range(0, l.Tiles.Length).Where(i => l.IsHill ? shape[i] != 0 && sorts[l.Tiles[i]] != Ground || l.Tiles[i] == l.Fill : l.Kinds[i] == AutoLesson.Middle || l.Kinds[i] == AutoLesson.Edge)
+                .Select(i => l.Tiles[i]).Distinct().ToDictionary(t => t, t => Sign(looks[t]));
         }
 
         static string Sign(int[] look)
@@ -200,7 +204,7 @@ namespace MinishMaker.UI
             if (tile < 0 || tile >= Count) return null;
             Family f;
             if (families.TryGetValue(tile, out f)) return f;
-            f = lessons.Any(l => l.Fill == tile) ? Make(tile) : null;
+            f = lessons.Any(l => !l.IsHill && l.Fill == tile) ? Make(tile) : null;
             if (f != null) return families[tile] = f;
             f = made.FirstOrDefault(m => m.Member[tile]) ?? (sorts[tile] == Ground ? made.FirstOrDefault(m => m.Soft && m.Ring[tile]) : null);
             if (f == null) f = Make(tile);
@@ -216,7 +220,7 @@ namespace MinishMaker.UI
 
         Family Make(int tile)
         {
-            var f = new Family { Ring = new bool[Count], Lessons = lessons.Where(l => l.Fill == tile).ToList() };
+            var f = new Family { Ring = new bool[Count], Lessons = lessons.Where(l => !l.IsHill && l.Fill == tile).ToList() };
             bool taught = f.Lessons.Count > 0;
             int act = acts[tile];
             string marked;
@@ -236,6 +240,8 @@ namespace MinishMaker.UI
                 }
                 f.Name = "High ground";
                 f.Raised = true;
+                f.Lessons = lessons.Where(l => l.IsHill).ToList();
+                taught = false;
                 f.Fill = plain;
                 f.Member = sorts.Select(s => s == Cliff).ToArray();
             }
@@ -491,20 +497,21 @@ namespace MinishMaker.UI
                 this.area = area;
                 family = f;
                 var view = View(f);
-                var masks = area.samples.Select(s => f.Raised ? area.HighMask(s.Tiles, s.W, s.H, null) : area.MaskOf(f, s.Tiles, s.W)).ToList();
+                var masks = area.samples.Select(s => f.Raised ? null : area.MaskOf(f, s.Tiles, s.W)).ToList();
+                var talls = new Dictionary<int, int>();
                 var near = new int[Count];
                 var patterns = new List<int[]>();
                 for (int k = 0; k < masks.Count; k++)
                 {
                     var s = area.samples[k];
-                    var ps = new int[s.Tiles.Length];
+                    var ps = f.Raised ? area.HighPatterns(s.Tiles, s.W, talls) : new int[s.Tiles.Length];
                     for (int i = 0; i < ps.Length; i++)
                     {
-                        ps[i] = Pattern(masks[k], s.W, s.H, i % s.W, i / s.W, view);
+                        if (!f.Raised) ps[i] = Pattern(masks[k], s.W, s.H, i % s.W, i / s.W, view);
                         int t = s.Tiles[i];
                         if (t < 0) continue;
                         uses[t]++;
-                        if (OnEdge(ps[i], f.Raised)) near[t]++;
+                        if (f.Raised ? ps[i] != 0 : OnEdge(ps[i], false)) near[t]++;
                     }
                     patterns.Add(ps);
                 }
@@ -538,6 +545,10 @@ namespace MinishMaker.UI
                     // From now on the solid corners count as cliffs too.
                     for (int t = 0; t < Count; t++) if (f.Ring[t] && area.sorts[t] == Solid) f.Member[t] = true;
                     f.Ring = new bool[Count];
+                    // Open ground of any look counts as plain ground, which stands for "no cliff tile here".
+                    for (int t = 0; t < Count; t++) if (t != area.plain && area.sorts[t] == Ground) { uses[area.plain] += uses[t]; uses[t] = 0; }
+                    int most = talls.Count == 0 ? 0 : talls.Values.Max();
+                    f.Tall = f.UsualTall = talls.Count == 0 ? 2 : talls.Where(n => n.Value == most).Min(n => n.Key);
                 }
                 for (int k = 0; k < masks.Count; k++)
                 {
@@ -546,8 +557,9 @@ namespace MinishMaker.UI
                     {
                         int t = s.Tiles[i];
                         if (t < 0) continue;
-                        if (i % s.W + 1 < s.W) Pair(t, s.Tiles[i + 1], right, 0);
-                        if (i + s.W < s.Tiles.Length) Pair(t, s.Tiles[i + s.W], down, 2);
+                        if (i % s.W + 1 < s.W) Pair(Same(t), Same(s.Tiles[i + 1]), right, 0);
+                        if (i + s.W < s.Tiles.Length) Pair(Same(t), Same(s.Tiles[i + s.W]), down, 2);
+                        t = Same(t);
                         if (!good[t] || !Allowed(patterns[k][i], t)) continue;
                         Dictionary<int, int> tiles;
                         if (!seen.TryGetValue(patterns[k][i], out tiles)) seen[patterns[k][i]] = tiles = new Dictionary<int, int>();
@@ -556,15 +568,15 @@ namespace MinishMaker.UI
                 }
                 if (f.Raised && area.crenel)
                 {
-                    const int back = (1 << 16) - 1 & ~(2 | 2 << 5 | 2 << 6 | 2 << 11); // high ground everywhere but behind it
+                    int back = HighKey(0, new[] { 0, 1, 1, 1, 0, 0, 1, 1 }); // high ground everywhere but behind it
                     seen[back] = CrenelRocks.ToDictionary(t => t, t => 1000);
                     foreach (int t in CrenelRocks) f.Member[t] = true;
                 }
-                foreach (var l in f.Lessons) Take(l);
+                foreach (var l in f.Lessons) if (l.IsHill) TakeHill(l); else Take(l);
                 int middles = !f.Raised && !f.Soft && seen.ContainsKey(511) ? seen[511].Values.Sum() : 0;
                 if (f.Lessons.Count > 0) { Any = true; return; }
                 if (!f.Raised && !f.Soft && middles < 24) return; // too little of it to learn from
-                Any = seen.Any(p => OnEdge(p.Key, f.Raised) && p.Value.Keys.Any(t => t != area.plain)) || !f.Raised && !f.Soft;
+                Any = seen.Any(p => (f.Raised ? HighEdge(p.Key) : OnEdge(p.Key, false)) && p.Value.Keys.Any(t => t != area.plain)) || !f.Raised && !f.Soft;
             }
 
             /// <summary>Learns from a patch. What a newer lesson showed is not changed by an older one.</summary>
@@ -591,8 +603,46 @@ namespace MinishMaker.UI
                 }
             }
 
+            bool tallTaught;
+
+            /// <summary>
+            /// Learns from a hill that was finished by hand: its cliffs are read as levels, like a room of the game.
+            /// A shape that the hill shows is from then on drawn as the hill has it, and so is the height of its wall.
+            /// </summary>
+            void TakeHill(AutoLesson l)
+            {
+                var talls = new Dictionary<int, int>();
+                var ps = area.HighPatterns(l.Tiles, l.W, talls);
+                int h = l.Tiles.Length / l.W;
+                var mine = new HashSet<int>();
+                for (int i = 0; i < ps.Length; i++)
+                {
+                    int t = Same(l.Tiles[i]), x = i % l.W, y = i / l.W;
+                    if (x + 1 < l.W) for (int n = 0; n < Weight; n++) Pair(t, Same(l.Tiles[i + 1]), right, 0);
+                    if (y + 1 < h) for (int n = 0; n < Weight; n++) Pair(t, Same(l.Tiles[i + l.W]), down, 2);
+                    uses[t] += Weight;
+                    int p = ps[i];
+                    if (p == 0 || x == 0 || y == 0 || x == l.W - 1 || y == h - 1) continue; // the rim of the box does not show what is around it
+                    if (taught.Contains(p) && !mine.Contains(p)) continue;
+                    if (mine.Add(p)) { taught.Add(p); seen.Remove(p); }
+                    if (t != area.plain) { good[t] = true; family.Member[t] = true; }
+                    Dictionary<int, int> tiles;
+                    if (!seen.TryGetValue(p, out tiles)) seen[p] = tiles = new Dictionary<int, int>();
+                    Add(tiles, t, Weight);
+                }
+                if (!tallTaught && talls.Count > 0)
+                {
+                    int most = talls.Values.Max();
+                    family.Tall = family.UsualTall = talls.Where(n => n.Value == most).Min(n => n.Key);
+                    tallTaught = true;
+                }
+            }
+
             /// <summary>True for a tile that can stand on the bank of this water, and not only there.</summary>
             public bool Good(int t) { return good[t]; }
+
+            /// <summary>For high ground, every open ground is the same.</summary>
+            int Same(int t) { return family.Raised && t >= 0 && area.sorts[t] == Ground ? area.plain : t; }
 
             void Pair(int a, int b, Dictionary<int, int> into, int way)
             {
@@ -605,7 +655,7 @@ namespace MinishMaker.UI
             bool Allowed(int p, int t)
             {
                 int sort = area.sorts[t];
-                if (family.Raised) return (p & 1) != 0 && (sort == Cliff || sort == Solid);
+                if (family.Raised) return (p & 1) != 0 && (sort == Cliff || sort == Solid || t == area.plain);
                 if ((p & 1) != 0) return family.Member[t];
                 return sort == Ground || !family.Soft && (sort == Cliff || sort == Solid);
             }
@@ -639,8 +689,8 @@ namespace MinishMaker.UI
                 foreach (var other in seen)
                 {
                     if (((other.Key ^ p) & 1) != 0) continue;
-                    double apart = 0;
-                    for (int i = 0; i < view.Length; i++) if (((other.Key ^ p) >> i + 1 & 1) != 0) apart += view[i][2] / (family.Raised ? 4.0 : 1);
+                    double apart = family.Raised ? HighApart(other.Key, p) : 0;
+                    if (!family.Raised) for (int i = 0; i < view.Length; i++) if (((other.Key ^ p) >> i + 1 & 1) != 0) apart += view[i][2];
                     double weight = Math.Exp(-1.2 * apart);
                     foreach (var t in other.Value)
                     {
@@ -673,7 +723,9 @@ namespace MinishMaker.UI
                     {
                         int n, s = a.Tiles[i], t = b.Tiles[j];
                         (way == 0 ? right : down).TryGetValue(s * Count + t, out n);
-                        fit[i, j] = Math.Min(6, -Math.Log((n + .01) / (Math.Min(uses[s], uses[t]) + 1)));
+                        // For high ground, plain ground means "no cliff tile here": it only asks that a wall does not stop for nothing.
+                        if (family.Raised && (s == area.plain || t == area.plain)) fit[i, j] = s == t ? 0 : 2.5;
+                        else fit[i, j] = Math.Min(6, -Math.Log((n + .01) / (Math.Min(uses[s], uses[t]) + 1)));
                     }
                 return fits[key] = fit;
             }
@@ -688,6 +740,7 @@ namespace MinishMaker.UI
                     (way < 2 ? right : down).TryGetValue(way % 2 == 0 ? tile * Count + other : other * Count + tile, out n);
                     return Math.Min(6, -Math.Log((n + .01) / (Math.Min(uses[tile], uses[other]) + 1)));
                 }
+                if (family.Raised) return 0; // what stands around a hill says little about its cliffs
                 return 1.5 * Math.Min(4, -Math.Log((beside[way][tile * 10 + area.sorts[other]] + .05) / (uses[tile] + 1)));
             }
         }
@@ -705,20 +758,21 @@ namespace MinishMaker.UI
             foreach (int i in places) mask[i] = !remove;
             var result = (int[])tiles.Clone();
             var near = new HashSet<int>();
+            Terrain before = f.Raised ? MaskTerrain(old, w, h, f.Tall) : null, after = f.Raised ? MaskTerrain(mask, w, h, f.Tall) : null;
             foreach (int i in places)
-                for (int y = Math.Max(0, i / w - 3); y <= Math.Min(h - 1, i / w + 2); y++)
+                for (int y = Math.Max(0, i / w - (f.Raised ? f.Tall + 2 : 3)); y <= Math.Min(h - 1, i / w + 2); y++)
                     for (int x = Math.Max(0, i % w - 2); x <= Math.Min(w - 1, i % w + 2); x++) near.Add(y * w + x);
             var touched = places as HashSet<int> ?? new HashSet<int>(places);
             var open = new Dictionary<int, Choice>();
             foreach (int i in near)
             {
-                int p = Pattern(mask, w, h, i % w, i / w, view), t = tiles[i];
+                int p = f.Raised ? (mask[i] ? HighPattern(after, i % w, i / w) : 0) : Pattern(mask, w, h, i % w, i / w, view), t = tiles[i];
                 bool mine = touched.Contains(i);
-                if (!mine && p == Pattern(old, w, h, i % w, i / w, view)) continue;
+                if (!mine && p == (f.Raised ? (old[i] ? HighPattern(before, i % w, i / w) : 0) : Pattern(old, w, h, i % w, i / w, view))) continue;
                 bool known = t >= 0 && t < Count;
                 if (f.Raised)
                 {
-                    if (OnEdge(p, true)) open[i] = f.Learned.For(p);
+                    if (HighEdge(p)) { open[i] = f.Learned.For(p); if (known && f.Member[t]) result[i] = plain; }
                     else if (known && f.Member[t]) result[i] = plain; // an edge once, and open ground now
                     continue;
                 }
@@ -866,7 +920,7 @@ namespace MinishMaker.UI
                 }
                 if (pick[k].Tiles.Length == 0) continue;
                 // Plain ground stays the ground that it was.
-                if (pick[k].Tiles[best] != plain || tiles[at[k]] < 0 || tiles[at[k]] >= Count || sorts[tiles[at[k]]] != Ground || f.Raised) tiles[at[k]] = pick[k].Tiles[best];
+                if (pick[k].Tiles[best] != plain || tiles[at[k]] < 0 || tiles[at[k]] >= Count || sorts[tiles[at[k]]] != Ground && !f.Raised) tiles[at[k]] = pick[k].Tiles[best];
             }
         }
     }

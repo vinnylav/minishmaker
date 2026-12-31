@@ -20,6 +20,9 @@ namespace MinishMaker.UI
         public int Area, Fill, W;
         public int[] Tiles;
         public char[] Kinds;
+        public const char Hill = 'h';
+        /// <summary>True for a lesson about high ground: its tiles are read as cliffs and levels.</summary>
+        public bool IsHill { get { return Kinds.Length > 0 && Kinds[0] == Hill; } }
         /// <summary>What each tile looks like without its colors, so that the lesson only counts in areas that have the same tiles.</summary>
         public Dictionary<int, string> Looks = new Dictionary<int, string>();
 
@@ -93,7 +96,22 @@ namespace MinishMaker.UI
             if (inside.Count == 0) { problem = "There is only one kind of ground in this box. Put the box around a finished patch, with some ground around it."; return null; }
             // The tile that is picked, if the patch is made of it, and otherwise the commonest one.
             int fill = picked != around[0] && inside.Contains(picked) && tiles.Count(t => t == picked) * 3 >= tiles.Count(t => t == inside[0]) ? picked : inside[0];
-            if (fill == auto.Plain || auto.IsCliff(fill)) { problem = "This looks like a hill or plain ground. Hills can't be learned yet, only flat ground such as paths and water."; return null; }
+            // A hill: its cliffs tell the levels, so the whole box is the lesson.
+            int cliffs = tiles.Count(auto.IsCliff);
+            if (cliffs >= 4 && (auto.IsCliff(picked) || auto.IsCliff(fill) || cliffs >= tiles.Count(t => t == fill)))
+            {
+                var high = auto.High();
+                var shape = high == null ? null : auto.HighPatterns(tiles, w);
+                Func<int, bool> within = i => i % w > 0 && i % w < w - 1 && i >= w && i < w * (box.Height - 1);
+                if (shape == null || Enumerable.Range(0, tiles.Length).Count(i => within(i) && shape[i] != 0 && tiles[i] != auto.Plain) < 6)
+                {
+                    problem = "No finished hill was found in this box. Put the box around a whole hill, with some ground around it.";
+                    return null;
+                }
+                int cliff = tiles.Where(auto.IsCliff).GroupBy(t => t).OrderByDescending(g => g.Count()).ThenBy(g => g.Key).First().Key;
+                return new AutoLesson { Fill = auto.IsCliff(picked) && tiles.Contains(picked) ? picked : cliff, W = w, Tiles = tiles, Kinds = tiles.Select(t => Hill).ToArray() };
+            }
+            if (fill == auto.Plain) { problem = "This looks like plain ground. Put the box around a finished patch, with some ground around it."; return null; }
 
             Func<int, IEnumerable<int>> all = i => Near(i, w, box.Height, true);
             var outside = new HashSet<int>(around.Where(t => t != fill).Where(t =>
@@ -150,14 +168,17 @@ namespace MinishMaker.UI
                 {
                     own.Remove(lesson);
                     AutoLesson.Save(own);
-                    statusText.Text = "This patch can't be learned. Hills and cliffs don't work here yet, only flat ground such as paths and water.";
+                    statusText.Text = "This patch can't be learned: Auto edges knows no ground like it in this area.";
                     return;
                 }
                 // Ready to try it out.
                 selectedLayer = 2;
                 selectedTileData = lesson.Fill;
                 autoButton.Checked = true;
-                statusText.Text = "Learned. Draw with this tile now, and its edges look like that patch. \"Forget the last lesson\" takes it back.";
+                wallHeight = 0; // a hill is drawn with the wall that the lesson shows
+                TellAuto();
+                statusText.Text = lesson.IsHill ? "Learned. Draw a hill with this tile now, and its cliffs and wall look like that one. \"Forget the last lesson\" takes it back."
+                    : "Learned. Draw with this tile now, and its edges look like that patch. \"Forget the last lesson\" takes it back.";
             }
             finally { Cursor = was; }
         }
