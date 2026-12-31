@@ -53,11 +53,12 @@ namespace MinishMaker.UI
                         Field.Pick("look", "Look", People.All.Select(p => new KeyValuePair<string, string>(p.Id, p.Name)).ToArray(), People.All[0].Id),
                         Field.Pick("face", "Facing", Faces, "down"),
                         Field.Text("text", "Says", AboutWords),
-                        Field.Pick("item", "Gives Link, once", Items),
+                        Field.Pick("item", "Gives Link, once", QuestFields.Goods),
                         Field.Text("after", "Says from then on", "What they say after the gift, or once the signal below is on."),
                         Turns("Talking turns on this signal"),
                         Field.Signal("done", "Or says that once this signal is on", AboutSignals),
                     }.Concat(scene).Concat(new[] { When, Unless }).ToList();
+                case "for-sale": return QuestFields.Trade(true).Concat(new[] { When, Unless }).ToList();
                 case "sign":
                     return new[] { Field.Text("text", "Reads", AboutWords), Field.Tick("hidden", "No picture (I drew the sign myself)"), Turns("Reading it turns on this signal") }
                         .Concat(scene).Concat(new[] { When, Unless }).ToList();
@@ -136,7 +137,7 @@ namespace MinishMaker.UI
                 case "shake": fields.Add(Field.Pick("time", "How long", Times, "1")); fields.Add(Field.Number("strength", "How strong", 1, 5)); break;
                 case "sound": fields.Add(Field.Pick("sound", "Sound", Sounds, "secret")); break;
                 case "music": fields.Add(Field.Pick("music", "Music", Music)); break;
-                case "item": fields.Add(Field.Pick("item", "Item", Items)); break;
+                case "item": fields.Add(Field.Pick("item", "Item", QuestFields.Goods)); fields.Add(Field.Number("amount", "How many (food and materials)", 1, 99)); break;
                 case "signal": fields.Add(Field.Signal("signal", "Signal", AboutSignals)); fields.Add(Field.Tick("off", "Turn it off instead of on")); break;
                 case "warp": place.Label = "Where to (open any room and click a tile)"; fields.Add(place); fields.Add(Field.Pick("face", "Facing", Faces, "down")); break;
             }
