@@ -64,8 +64,13 @@ static class LookTest
     [STAThread]
     static int Main(string[] args)
     {
+        AppDomain.CurrentDomain.UnhandledException += (s, e) => { Console.WriteLine("while closing: " + e.ExceptionObject); Console.Out.Flush(); };
         try { Run(args); }
         catch (Exception e) { Say(e.ToString(), false); }
+        // Windows that are still open while the process ends made it end with code 1 now and then, so they go first.
+        try { if (main != null) main.Dispose(); }
+        catch (Exception e) { Say("closing: " + e, false); }
+        Console.WriteLine(ok ? "all passed" : "something failed");
         Environment.Exit(ok ? 0 : 1);
         return 0;
     }

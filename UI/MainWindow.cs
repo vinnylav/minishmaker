@@ -960,6 +960,12 @@ namespace MinishMaker.UI
             if (currentRoom == null)
                 return;
 
+            if (RoughOn && !moveSketchButton.Checked)
+            {
+                TryPlace(() => PressRough(mapGridBox, e));
+                return;
+            }
+
             if (ShowsOriginal)
             {
                 if (!PressSketch(e)) PressOriginal(e.Button);
@@ -1005,7 +1011,7 @@ namespace MinishMaker.UI
             statusXposText.Text = "X:" + xspot.Hex().PadLeft(2, '0');
             statusYposText.Text = "Y:" + yspot.Hex().PadLeft(2, '0');
 
-            if (e.Button == MouseButtons.Left && !placeClick && mapGridBox.HoverIndex >= 0)
+            if (e.Button == MouseButtons.Left && !RoughOn && !placeClick && mapGridBox.HoverIndex >= 0)
             {
                 var currentPos = mapGridBox.GetIndexPoint(mapGridBox.HoverIndex);
 

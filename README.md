@@ -18,6 +18,7 @@ There is no release to download yet. You need your own ROM. No game data is incl
 **Drawing map**
 - Brush sizes, paint bucket, select, copy, cut, paste, undo and redo
 - Neighboring rooms show around the one you draw, to line up the edges
+- Rough in works on the drawing map too, across the edge into the neighboring rooms
 - Original map: flip to how the original game has the room, and select, copy or pick tiles from it
 - Stamps: save a piece of a room under a name and place it in any room that has the same tiles
 - Auto edges: draw a path, water or cliffs, and the edges and corners follow
