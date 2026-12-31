@@ -96,6 +96,40 @@ static class LookTest
         Say("the program from the last Play is closed", gone && Get(main, "playing") == null);
     }
 
+    /// <summary>The menus at the right edge of the window open into it, and their submenus too.</summary>
+    static void Menus()
+    {
+        var keep = typeof(MainWindow).Assembly.GetType("MinishMaker.UI.Menus");
+        Func<Rectangle, int, bool, object> way = (button, width, onBar) => keep.GetMethod("Way", Any).Invoke(null, new object[] { button, width, new Rectangle(0, 0, 1000, 700), onBar });
+        Say("a menu at the right edge opens to the left", way(new Rectangle(930, 40, 60, 24), 180, true).Equals(ToolStripDropDownDirection.BelowLeft));
+        Say("a menu with room opens to the right", way(new Rectangle(300, 40, 60, 24), 180, true).Equals(ToolStripDropDownDirection.BelowRight));
+        Say("a submenu at the right edge opens to the left", way(new Rectangle(810, 70, 180, 22), 150, false).Equals(ToolStripDropDownDirection.Left));
+        Say("a submenu with room opens to the right", way(new Rectangle(300, 70, 180, 22), 150, false).Equals(ToolStripDropDownDirection.Right));
+        Say("a menu with no room on the left stays as it is", way(new Rectangle(10, 40, 60, 24), 2000, true).Equals(ToolStripDropDownDirection.BelowRight));
+        Func<Rectangle, Rectangle, bool, object> left = (menu, button, onBar) => keep.GetMethod("Left", Any).Invoke(null, new object[] { menu, button, new Rectangle(0, 0, 1000, 700), onBar });
+        Say("an open menu past the edge is moved in", left(new Rectangle(930, 64, 180, 120), new Rectangle(930, 40, 60, 24), true).Equals(810) && left(new Rectangle(990, 70, 150, 90), new Rectangle(810, 70, 180, 22), false).Equals(660));
+        Say("an open menu inside the window is left alone", left(new Rectangle(300, 64, 180, 120), new Rectangle(300, 40, 60, 24), true).Equals(300));
+
+        var bar = (ToolStrip)Get(main, "pickerBar");
+        var options = bar.Items.OfType<ToolStripDropDownButton>().FirstOrDefault(i => i.Text == "Options");
+        if (options == null || !bar.Visible) { Say("the Options menu of the tiles is there", false); return; }
+        var window = main.RectangleToScreen(main.ClientRectangle);
+        options.ShowDropDown();
+        Pump();
+        var open = options.DropDown.Bounds;
+        Say("Options is at the right edge of the window: " + bar.RectangleToScreen(options.Bounds) + " in " + window, bar.RectangleToScreen(options.Bounds).Left + open.Width > window.Right);
+        Say("the Options menu stays in the window: " + open, options.DropDown.Visible && open.Left >= window.Left && open.Right <= window.Right);
+        var views = options.DropDownItems.OfType<ToolStripMenuItem>().First(i => i.Text == "Views");
+        views.ShowDropDown();
+        Pump();
+        var sub = views.DropDown.Bounds;
+        Say("so does its Views menu: " + sub, views.DropDown.Visible && sub.Left >= window.Left && sub.Right <= window.Right);
+        Shot("7d-options");
+        views.HideDropDown();
+        options.HideDropDown();
+        Pump();
+    }
+
     static void Run(string[] args)
     {
         shots = Path.GetFullPath(args[0]);
@@ -170,6 +204,7 @@ static class LookTest
         ((ToolStripButton)Get(main, "selectButton")).PerformClick();
         Shot("7c-select");
         ((ToolStripButton)Get(main, "drawTool")).PerformClick();
+        Menus();
         Call(main, "PickLook", false);
         Shot("8-light");
         Call(main, "PickLook", true);

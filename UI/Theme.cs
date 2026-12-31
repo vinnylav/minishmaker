@@ -119,7 +119,7 @@ namespace MinishMaker.UI
             if (!(c is PictureBox)) One(c);
             if (Windows && c.IsHandleCreated) Native(c);
             foreach (Control k in c.Controls) Paint(k);
-            if (c.ContextMenuStrip != null) c.ContextMenuStrip.ForeColor = Ink;
+            if (c.ContextMenuStrip != null) { c.ContextMenuStrip.ForeColor = Ink; Menus.KeepInside(c.ContextMenuStrip); }
         }
 
         static void One(Control c)
@@ -128,6 +128,7 @@ namespace MinishMaker.UI
             if (strip != null)
             {
                 strip.RenderMode = ToolStripRenderMode.ManagerRenderMode;
+                Menus.KeepInside(strip);
                 strip.BackColor = Panel;
                 strip.ForeColor = Ink;
                 if (!strip.Font.Equals(Plain)) strip.Font = Plain;
