@@ -22,6 +22,7 @@ namespace MinishMaker.UI
 
             public bool Skips(int layer, int i)
             {
+                if (Tiles[layer - 1][i] == Stamp.Nothing) return true;
                 if (Ground < 0 || Tiles[1] == null || Tiles[1][i] != Ground) return false;
                 return layer == 2 || Tiles[0][i] == 0;
             }

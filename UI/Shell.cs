@@ -197,6 +197,8 @@ namespace MinishMaker.UI
                 if (pasting && PickedStamp != null) HoldStamp(PickedStamp);
             };
             stampOptions.Add(option("New stamp", "Turns on Select: drag a box around something, then press \"Save as stamp\"", () => { selectButton.Checked = true; statusText.Text = "Drag a box around something, then press \"Save as stamp\"."; }));
+            stampOptions.Add(option("Blank stamp", "Opens the stamp editor with an empty stamp, for the tiles of the open room", () => TryPlace(AskBlankStamp)));
+            stampOptions.Add(option("Edit", "Opens the picked stamp in the stamp editor. One from the game opens as a copy.", () => TryPlace(EditStamp)));
             stampOptions.Add(option("Rename", "Gives the picked stamp another name", AskRenameStamp));
             stampOptions.Add(option("Delete", "Deletes the picked stamp from the list", AskDeleteStamp));
             autoOptions.Add(option("Teach it", "Shows Auto edges how you want it: select a patch that you finished by hand", StartTeaching));
