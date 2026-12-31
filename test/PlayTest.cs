@@ -1,0 +1,176 @@
+// Walks through small made-up worlds, to see that "Walk through the world" finds what is wrong with them, and nothing else. No ROM is needed.
+// Run from the folder of the build:  PlayTest.exe
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Linq;
+using MinishMaker.Core;
+
+static class PlayTest
+{
+    static bool ok = true;
+    static WorldLayout world;
+    static Dictionary<string, Playthrough.RoomFacts> facts;
+
+    static void Say(string what, bool good) { ok &= good; Console.WriteLine((good ? "ok   " : "FAIL ") + what); }
+
+    /// <summary>
+    /// A room, drawn: # wall, . ground, ~ water, o hole, C climbable, v ^ < > ledges, G dirt that the mole mitts clear, X a wall that a bomb opens from below,
+    /// S the start, W a start in water, and any other letter is a thing from the list, such as "a=bombs" or "b=button|sets=x".
+    /// </summary>
+    static void Room(string id, int x, int y, string map, params string[] things)
+    {
+        var rows = map.Split('/');
+        var g = new PlayGround(rows[0].Length, rows.Length);
+        world.Rooms.Add(new WorldLayout.PlacedRoom { Area = Convert.ToInt32(id.Substring(0, 2), 16), Room = Convert.ToInt32(id.Substring(3), 16), X = x, Y = y, W = g.W, H = g.H });
+        facts[id] = new Playthrough.RoomFacts { Ground = g, Drawn = true };
+        for (int r = 0; r < g.H; r++)
+            for (int c = 0; c < g.W; c++)
+            {
+                var t = new PlayGround.Tile();
+                char k = rows[r][c];
+                int way = "^>v<".IndexOf(k);
+                if (k == '#' || k == 'X' || k == 'G') { t.Solid = t.Tight = PlayGround.Wall; t.ClearedBy = k == 'X' ? Can.Bombs : k == 'G' ? Can.MoleMitts : 0; }
+                else if (k == '~' || k == 'W') t.Does = PlayGround.Does.Water;
+                else if (k == 'o') t.Does = PlayGround.Does.Hole;
+                else if (k == 'C') t.Does = PlayGround.Does.Climb;
+                else if (way >= 0) { t.Does = PlayGround.Does.Ledge; t.Solid = t.Tight = PlayGround.Wall; t.X = way == 1 ? 1 : way == 3 ? -1 : 0; t.Y = way == 0 ? -1 : way == 2 ? 1 : 0; }
+                else t.Open = true;
+                g.Tiles[r * g.W + c] = t;
+                if (k == 'X') g.Walls.Add(new KeyValuePair<Point, Point>(new Point(c, r), new Point(0, 1)));
+                if (k == 'S' || k == 'W') { world.StartId = id; world.StartX = c; world.StartY = r; }
+                foreach (var thing in things.Where(q => q[0] == k))
+                {
+                    var parts = thing.Substring(2).Split('|');
+                    if (parts[0] == "hat") { world.CapId = id; world.CapX = c; world.CapY = r; }
+                    else if (parts[0].StartsWith("chest:")) facts[id].Items.Add(new Playthrough.Item { X = c, Y = r, Chest = true, Id = parts[0].Substring(6), Name = "a chest" });
+                    else world.Things.Add(new WorldLayout.PlacedThing { Room = id, X = c, Y = r, Name = parts[0], Set = WorldLayout.Settings.Read(parts.Skip(1)) });
+                }
+            }
+    }
+
+    static void New() { world = new WorldLayout(); facts = new Dictionary<string, Playthrough.RoomFacts>(); }
+    static void Door(string from, int x, int y, string to, int x2, int y2, bool two = true) { world.Doors.Add(new WorldLayout.Door { From = from, FromX = x, FromY = y, To = to, ToX = x2, ToY = y2, TwoWay = two }); }
+
+    /// <summary>Walks, and compares the problems with what is expected: a few words of each, in any order.</summary>
+    static Playthrough Walk(string what, params string[] expected)
+    {
+        var p = new Playthrough(world, r => facts[r.Id], r => "room " + r.Id, n => n);
+        var problems = p.Notes.Where(n => n.Problem).Select(n => n.Text).ToList();
+        bool good = problems.Count == expected.Length && expected.All(e => problems.Any(q => e.Split('*').All(q.Contains)));
+        Say(what + (good ? "" : "\n     expected: " + string.Join(" / ", expected) + "\n     but got:  " + string.Join(" / ", problems)), good);
+        return p;
+    }
+
+    static int Main()
+    {
+        New(); Room("01-00", 0, 0, "#####/#S.a#/#####", "a=heart-piece");
+        Walk("a plain room");
+
+        New(); Room("01-00", 0, 0, "#####/#S#a#/#####", "a=heart-piece");
+        Walk("a wall in the way", "heart-piece*nothing leads there");
+
+        New(); Room("01-00", 0, 0, "#####/#...#/#####");
+        Walk("no start", "There is no start yet");
+
+        // edges
+        New(); Room("01-00", 0, 0, "#####/#S.../#####"); Room("01-01", 5, 0, "#####/..a##/#####", "a=bow"); Room("01-02", 10, 0, "###/#.#/###");
+        var p = Walk("rooms side by side", "can't get into room 01-02");
+        Say("rooms counted", p.RoomsReached == 2 && p.RoomCount == 3);
+        world.Closed.Add(WorldLayout.PairKey(world.Rooms[0], world.Rooms[1]));
+        Walk("a closed edge", "can't get into room 01-01*Inside: the bow", "can't get into room 01-02");
+
+        // climbing and the hat
+        New(); Room("01-00", 0, 0, "#####/#a..#/##C##/##C##/#S.h#/#####", "a=heart-piece", "h=hat");
+        Walk("the hat, then a climb");
+        New(); Room("01-00", 0, 0, "#####/#h..#/##C##/##C##/#S..#/#####", "h=hat");
+        Walk("the hat at the end of its own climb", "the hat*out of reach too");
+        New(); Room("01-00", 0, 0, "###/#a#/" + string.Join("/", Enumerable.Repeat("#C#", 40)) + "/#S#/###", "a=stick");
+        Walk("a climb that is longer than his stamina", "a stick*too far for his stamina");
+
+        // things in the way
+        New(); Room("01-00", 0, 0, "#######/#S.b#a#/#...G.#/#######", "a=bow", "b=mole-mitts");
+        Walk("dirt, with the mitts in reach");
+        New(); Room("01-00", 0, 0, "#######/#S..#a#/#...G.#/#######", "a=mole-mitts");
+        Walk("dirt, with the mitts behind it", "he needs the mole mitts, and that is out of reach too");
+        New(); Room("01-00", 0, 0, "#######/#S..#a#/#...G.#/#######", "a=bow");
+        Walk("dirt, without any mitts", "the bow*he needs the mole mitts, and that isn't anywhere");
+
+        // a wall to bomb, with an entrance in it
+        New(); Room("01-00", 0, 0, "#####/#.X.#/#...#/#S.b#/#####", "b=chest:bombs"); Room("02-00", 50, 0, "#####/#.a.#/#...#/#####", "a=bow");
+        Door("01-00", 2, 1, "02-00", 2, 2);
+        Walk("a wall to bomb, and a chest with bombs that opens from below only", "bombs*nothing leads there", "02-00*he needs bombs");
+        New(); Room("01-00", 0, 0, "#####/##X##/#.b.#/#S..#/#####", "b=chest:bombs"); Room("02-00", 50, 0, "#####/#.a.#/#...#/#####", "a=bow");
+        Door("01-00", 2, 1, "02-00", 2, 2);
+        Walk("a wall to bomb behind the chest with the bombs", "can't get into room 02-00: nothing leads there");
+        New(); Room("01-00", 0, 0, "#######/##X##b#/#.....#/#S....#/#######", "b=chest:bombs"); Room("02-00", 50, 0, "#####/#.a.#/#...#/#####", "a=bow");
+        Door("01-00", 2, 1, "02-00", 2, 2);
+        Walk("a wall to bomb");
+
+        // signals
+        New(); Room("01-00", 0, 0, "#######/#Sb.da#/#######", "a=bow", "b=button|sets=x", "d=door|when=x");
+        Walk("a button that opens a gate");
+        New(); Room("01-00", 0, 0, "#######/#S..dab#/#######".Replace("dab#", "db#"), "b=button|sets=x", "d=door|when=x");
+        Walk("a button behind its own gate", "the button*signal");
+        New(); Room("01-00", 0, 0, "########/#h.Sb.d#/########", "h=hat", "b=switch|sets=x", "d=door|when=x"); Room("02-00", 50, 0, "###/#g#/###", "g=ghost");
+        Walk("a switch without a sword", "the switch*he needs", "can't get into room 02-00");
+        New(); Room("01-00", 0, 0, "#######/#Sp.da#/#######", "a=bow", "p=person|id=Ann|sets=x|item=sword", "d=door|when=x");
+        Walk("someone who opens a gate and stands in the way", "the bow*nothing leads there");
+        New(); Room("01-00", 0, 0, "#######/#S..da#/#..p..#/#######", "a=bow", "p=person|id=Ann|scene=go", "d=door|when=x");
+        Walk("a gate waits for a cutscene that doesn't turn it on", "the bow*it waits for a signal");
+
+        // small keys
+        New(); Room("01-00", 0, 0, "#########/#Sk.....#/##d###e##/##a###b##/#########", "k=small-key", "d=key-door", "e=key-door", "a=bow", "b=small-key");
+        Walk("two locks, one key, and the second key behind one of them", "use up a small key on this gate");
+        New(); Room("01-00", 0, 0, "#########/#Sk.....#/##d###e##/##a###b##/#########", "k=small-key", "d=key-door", "e=key-door", "a=bow", "b=bombs");
+        Walk("a key too few", "small key, and there is none left");
+
+        // one way
+        New(); Room("01-00", 0, 0, "#####/#S.a#/#.v.#/###.#/#...#/#####".Replace("###.#", "#####"), "a=bow");
+        Walk("a ledge into a pit", "get stuck in room 01-00, at column 3, row 5");
+        New(); Room("01-00", 0, 0, "#####/#S.a#/#.v.#/###.#/#...#/#####", "a=bow");
+        Walk("a ledge with a way back up");
+        New(); Room("01-00", 0, 0, "#####/#S.a#/#####", "a=bow"); Room("02-00", 50, 0, "###/#.#/###"); Door("01-00", 2, 1, "02-00", 1, 1, false);
+        Walk("an entrance of one way into a closed room", "get stuck in room 02-00");
+        world.Things.Clear(); Room("03-00", 90, 0, "#####/#...#/#...#/#####"); Door("02-00", 1, 1, "01-00", 1, 1, false);
+        Walk("a round trip of one-way entrances", "can't get into room 03-00");
+
+        // water
+        New(); Room("01-00", 0, 0, "#######/###~###/#.#W#.#/#..#..#/#a....#/#######", "a=bow");
+        Walk("a start in water, and a hop out of it");
+        New(); Room("01-00", 0, 0, "########/#S.~~.a#/########", "a=bow");
+        Walk("a river, without flippers", "the bow*he needs the glider or the flippers, and your world has none of them");
+        world.Things.Add(new WorldLayout.PlacedThing { Room = "01-00", Name = "flippers", X = 2, Y = 1 });
+        Walk("a river, with flippers");
+        New(); Room("01-00", 0, 0, "##########/#Sgoooo.a#/##########", "a=bow", "g=glider");
+        Walk("a glide over holes");
+        New(); Room("01-00", 0, 0, "####################/#Sgoooooooooooooo.a#/####################", "a=bow", "g=glider");
+        Walk("holes too wide for a glide", "the bow*too far for his stamina");
+
+        // tiny Link
+        New(); Room("01-00", 0, 0, "#######/#S...s#/#.....#/#######", "s=shrink"); Room("20-00", 50, 0, "#####/#.a.#/#...#/#####", "a=bow"); Door("01-00", 1, 2, "20-00", 2, 2);
+        Walk("a tiny house, and a stump");
+        world.Things.RemoveAll(t => t.Name == "shrink");
+        Walk("a tiny house without a stump", "can't get into room 20-00");
+
+        // cutscenes, enemies, and rooms that were not touched
+        New(); Room("01-00", 0, 0, "#####/#S.p#/#####", "p=spot|scene=trip"); Room("02-00", 50, 0, "#####/#.a.#/#####", "a=bow"); Door("02-00", 1, 1, "01-00", 1, 1);
+        world.Doors.Clear(); Door("02-00", 1, 1, "01-00", 1, 1, false);
+        var scene = new WorldLayout.Scene { Name = "trip", Room = "01-00" };
+        scene.Steps.Add(new WorldLayout.Step { What = "warp", Set = WorldLayout.Settings.Read(new[] { "room=02-00", "x=3", "y=1" }) });
+        world.Scenes.Add(scene);
+        Walk("a cutscene that takes Link along once, past something he can miss", "get stuck in room 01-00*never gets the bow");
+        scene.Set["again"] = "1";
+        Walk("a cutscene that takes Link along each time");
+        world.Doors.Clear();
+        Walk("a cutscene that takes him where he can't leave", "get stuck in room 02-00");
+        New(); Room("01-00", 0, 0, "#######/#h.Sda#/#######", "h=hat", "a=bow", "d=door|when=won"); facts["01-00"].Enemies = true; world.SetupOf("01-00")["beaten"] = "won";
+        Walk("a gate that opens when the enemies are beaten");
+        New(); Room("01-00", 0, 0, "###/#S#/###"); for (int i = 1; i < 4; i++) { Room("01-0" + i, i * 9, 0, "###/#.#/###"); facts["01-0" + i].Drawn = false; }
+        p = Walk("rooms that were not touched are one note, and no problem");
+        Say("and that note is there", p.Notes.Any(n => n.Text.Contains("3 rooms you haven't changed")));
+
+        Console.WriteLine(ok ? "All good." : "Something is wrong.");
+        return ok ? 0 : 1;
+    }
+}

@@ -41,6 +41,16 @@ jobs:
           if ($LASTEXITCODE) { exit 1 }
           & run\UpdateTest.exe dist | Out-Host
           exit $LASTEXITCODE
+      - name: Walk through made-up worlds
+        shell: pwsh
+        timeout-minutes: 3
+        run: |
+          Copy-Item -Recurse bin/Release play
+          $csc = Join-Path (Split-Path (Get-Command msbuild).Source) "Roslyn\csc.exe"
+          & $csc /nologo /out:play\PlayTest.exe /r:play\MinishMaker.exe /r:System.Drawing.dll test\PlayTest.cs
+          if ($LASTEXITCODE) { exit 1 }
+          & play\PlayTest.exe | Out-Host
+          exit $LASTEXITCODE
       - name: Open every window
         shell: pwsh
         timeout-minutes: 3

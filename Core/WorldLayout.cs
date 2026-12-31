@@ -209,6 +209,8 @@ namespace MinishMaker.Core
             return found;
         }
 
+        public const string NotReached = " can't be reached from the start.";
+
         /// <summary>What is worth fixing, as a message and the room it is about (or null).</summary>
         public List<KeyValuePair<string, PlacedRoom>> Check(Func<PlacedRoom, string> name)
         {
@@ -269,7 +271,7 @@ namespace MinishMaker.Core
             if (CapRoom != null && (CapX >= CapRoom.W || CapY >= CapRoom.H))
                 add("The hat is outside its room. Put it somewhere else.", CapRoom);
             foreach (var r in Rooms.Where(r => !seen.Contains(r)))
-                add(name(r) + " can't be reached from the start.", r);
+                add(name(r) + NotReached, r);
             CheckStory(name, add);
             return notes;
         }

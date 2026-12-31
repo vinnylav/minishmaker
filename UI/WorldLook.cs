@@ -65,7 +65,9 @@ namespace MinishMaker.UI
             side = new Panel { Dock = DockStyle.Right, Width = 264, Padding = new Padding(8) };
             var newRegion = new Button { Text = "New region", Dock = DockStyle.Top, Height = 30 };
             newRegion.Click += (s, e) => Try(NewRegion);
+            SetUpWalk();
             side.Controls.Add(checks);
+            side.Controls.Add(walkButton);
             side.Controls.Add(Heading("Checks"));
             side.Controls.Add(newRegion);
             side.Controls.Add(regionBox);
@@ -76,6 +78,7 @@ namespace MinishMaker.UI
             showPanel = new ShowPanel("Show on the board", "showboard") { Visible = false };
             foreach (var box in new[] { showPictures, showGrid, showCaves, showOriginal, showEntrances, showContents, showShrink, showWalls }) showPanel.Add(box);
             SetUpCollision(showPanel);
+            showPanel.Add(showReach);
             showPanel.Add(showLines);
             showPanel.Add(Heading("Sketch strength"));
             opacity.AutoSize = false;

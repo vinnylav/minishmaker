@@ -405,8 +405,19 @@ namespace MinishMaker.Core
             }
         }
 
+        /// <summary>Whether the user changed this part of a room, saved or not.</summary>
+        public bool IsChanged(int area, int room, DataType type)
+        {
+            return pendingRomChanges.Any(c => c.changeType == type && c.areaId == area && c.roomId == room)
+                || File.Exists(projectPath + "/Areas/Area " + StringUtil.AsStringHex2(area) + "/Room " + StringUtil.AsStringHex2(room) + "/" + type + "Dat.bin");
+        }
+
+        /// <summary>Goes up with every change, so that others can tell when what they know is old.</summary>
+        public int Edits { get; private set; }
+
         public void AddPendingChange(Change change)
         {
+            Edits++;
             if (!pendingRomChanges.Any(x => x.Compare(change))) //change does not yet exist
             {
                 pendingRomChanges.Add(change);

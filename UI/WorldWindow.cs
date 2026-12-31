@@ -136,7 +136,9 @@ namespace MinishMaker.UI
             checks.SelectedIndexChanged += (s, e) =>
             {
                 var note = checks.SelectedItem as Note;
-                if (note != null && note.Room != null) { Select(note.Room); CenterOn(note.Room); }
+                if (note == null || note.Room == null) return;
+                if (note.Spot != null) ShowSpot(note.Room, note.Spot.Value.X, note.Spot.Value.Y, note.Text);
+                else { Select(note.Room); CenterOn(note.Room); }
             };
             KeyDown += (s, e) => { if (!Docked) Keys_(s, e); };
             Shown += (s, e) => { if (!fitted) FitView(); };
@@ -155,6 +157,7 @@ namespace MinishMaker.UI
         {
             public string Text;
             public PlacedRoom Room;
+            public Point? Spot; // the tile in the room
             public override string ToString() { return Text; }
         }
 
@@ -251,6 +254,7 @@ namespace MinishMaker.UI
             if (MainWindow.currentRoom != null)
                 pictures.Remove(MainWindow.currentArea.ToString("X2") + "-" + MainWindow.currentRoom.Index.ToString("X2"));
             warps.Clear();
+            WalkIsOld();
             shrinks.Clear();
             walls.Clear();
             RefreshRooms();
@@ -631,6 +635,7 @@ namespace MinishMaker.UI
             if (undo.Count > 0 || redo.Count > 0) dirty = true;
             Text = "World" + (dirty ? " (not saved)" : "");
             var notes = world.Check(NameOf).Select(n => (object)new Note { Text = n.Key, Room = n.Value }).ToList();
+            AddWalk(notes);
             if (notes.Count == 0) notes.Add(world.Rooms.Count == 0 ? "Add your first room to begin." : "Everything connects.");
             else if (notes.Count > 20) notes.Insert(0, notes.Count + " notes. Click one to go to its room.");
             checks.BeginUpdate();
@@ -1092,7 +1097,7 @@ namespace MinishMaker.UI
         }
 
         /// <summary>Goes to a tile inside a room, close enough to see it, and circles it.</summary>
-        void ShowSpot(PlacedRoom r, int x, int y)
+        void ShowSpot(PlacedRoom r, int x, int y, string say = null)
         {
             if (r == null) throw new InvalidOperationException("The room at the other end is not on the board.");
             if (!Visible(r)) showCaves.Checked = true;
@@ -1101,7 +1106,7 @@ namespace MinishMaker.UI
             zoom = Math.Max(zoom, 4);
             viewX = shown.Value.X - board.Width / zoom / 2;
             viewY = shown.Value.Y - board.Height / zoom / 2;
-            hint.Text = "The other end is in " + NameOf(r) + ", inside the white circle. Right-click it to go back.";
+            hint.Text = say ?? "The other end is in " + NameOf(r) + ", inside the white circle. Right-click it to go back.";
             board.Invalidate();
         }
 
@@ -1180,6 +1185,8 @@ namespace MinishMaker.UI
                     more |= later;
                     var collision = later ? null : Tint(r);
                     if (collision != null) g.DrawImage(collision, rect);
+                    var unreached = later ? null : Shade(r);
+                    if (unreached != null) g.DrawImage(unreached, rect);
                     bool bold = live && group.Contains(r.Id);
                     if (bold && group.Count > 1)
                         using (var tint = new SolidBrush(Color.FromArgb(110, 40, 120, 255))) g.FillRectangle(tint, rect);
@@ -1584,6 +1591,7 @@ namespace MinishMaker.UI
                 foreach (var p in pictures.Values.Where(p => p != null)) p.Dispose();
                 pictures.Clear();
                 ForgetTints();
+                ForgetShades();
                 if (sketch != null) sketch.Dispose();
                 drawMore.Dispose();
             }
