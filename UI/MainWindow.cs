@@ -441,6 +441,7 @@ namespace MinishMaker.UI
 
         private void LoadProjectData()
         {
+            if (stampWindow != null) stampWindow.Close(); // it still saves to the project that it belongs to
             mapGridBox.Image = new Bitmap(1, 1); //reset some things on loading a rom
             bottomTileGridBox.Image = new Bitmap(1, 1);
             topTileGridBox.Image = new Bitmap(1, 1);
