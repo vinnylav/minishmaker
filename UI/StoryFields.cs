@@ -164,6 +164,14 @@ namespace MinishMaker.UI
                             };
                     }
                 case "for-sale": return QuestFields.Trade(true).Concat(new[] { There, When, Unless }).ToList();
+                case "cook-pot":
+                    return new List<Field>
+                    {
+                        Field.Note("Link walks up to it and presses A, puts in up to four things from his Bag, and gets what your recipes say. Make those under Items, Recipes."),
+                        Field.Pick("there", "The fire burns", Field.Pairs("", "Always", "day", "Only by day", "night", "Only by night")),
+                        Field.Signal("when", "The fire only burns while this signal is on", AboutSignals), Field.Signal("unless", "The fire goes out once this signal is on", AboutSignals),
+                        Field.Text("text", "Says when there is no fire", "Leave it empty for the usual words. " + AboutWords)
+                    };
                 case "sign":
                     return new[] { Field.Text("text", "Reads", AboutWords), Field.Tick("hidden", "No picture (I drew the sign myself)"), Turns("Reading it turns on this signal") }
                         .Concat(scene).Concat(new[] { There, When, Unless }).ToList();
@@ -199,13 +207,13 @@ namespace MinishMaker.UI
                             : Field.Pick("size", "Size", Field.Pairs("normal", "Normal", "large", "Large", "huge", "Huge"), "large"),
                         own ? null : Field.Pick("health", "Health", Field.Pairs("weak", "Weak", "normal", "Normal", "strong", "Strong", "mighty", "Mighty"), "normal"),
                         Field.Pick("music", "Music in the fight", Field.Pairs("", "Boss music", "0", "The room's own music"), ""),
-                        Field.Pick("item", "Leaves behind", Items),
+                        Field.Pick("item", "Leaves behind", Items.Concat(QuestFields.Carried).ToArray()),
                         Turns("Beating it turns on this signal"),
                         Field.Signal("calm", "On, except during the fight", "Give a gate this signal, and it shuts when the fight starts and opens when the boss is beaten."),
                         Field.Note("The boss comes when Link has walked a few steps into the room. Once beaten it stays away."), There, When, Unless
                     }.Where(f => f != null).ToList();
                 case "big-chest":
-                    return new List<Field> { Field.Pick("item", "Holds", Items.Skip(1).ToArray(), "rupee-20"), Field.Signal("when", "Appears when this signal is on", AboutSignals) };
+                    return new List<Field> { Field.Pick("item", "Holds", Items.Skip(1).Concat(QuestFields.Carried).ToArray(), "rupee-20"), Field.Signal("when", "Appears when this signal is on", AboutSignals) };
                 case "spot":
                     return new[] { Field.Note("Link can't see this. It works when he walks over it."), Field.Number("w", "Tiles wide", 1, 63), Field.Number("h", "Tiles high", 1, 63) }
                         .Concat(scene).Concat(new[] { Field.Text("text", "Shows these words", AboutWords), Turns("Turns on this signal"),

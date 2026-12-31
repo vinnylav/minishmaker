@@ -85,6 +85,7 @@ namespace MinishMaker.UI
             this.main = main;
             folder = projectFolder;
             world = WorldLayout.Load(folder);
+            Thing.World = () => world;
             Text = "World";
             ClientSize = new Size(1240, 720);
             MinimumSize = new Size(640, 420);

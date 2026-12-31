@@ -101,7 +101,7 @@ namespace MinishMaker.UI
             scenes.Controls.Add(sceneBox);
             scenes.Controls.Add(sceneBar);
 
-            detailTabs.TabPages.AddRange(new[] { one, room, scenes, SetUpQuests() });
+            detailTabs.TabPages.AddRange(new[] { one, room, scenes, SetUpQuests(), SetUpItems() });
             detailTabs.SelectedIndexChanged += (s, e) => { FinishDetails(); ShowDetails(); };
             Controls.Add(detailSplitter);
             Controls.Add(detailPanel);
@@ -180,6 +180,7 @@ namespace MinishMaker.UI
             if (detailRoom != id) { detailRoom = id; detailTile = null; sceneName = null; stepAt = 0; }
             if (detailTabs.SelectedIndex == 0)
             {
+                RefreshOffers();
                 var thing = DetailThing;
                 var mark = DetailMark;
                 var fields = thing == null ? null : StoryFields.Of(thing.Name, ScenesHere(), thing.Set);
@@ -190,6 +191,7 @@ namespace MinishMaker.UI
             }
             else if (detailTabs.SelectedIndex == 1) roomFields.Fill(StoryFields.RoomOf(World.Dungeons()).Concat(new[] { Field.Button("Day and night in the whole world...", () => { worldWindow.AskTime(this); ShowDetails(); }) }), World.SetupOf(detailRoom));
             else if (detailTabs.SelectedIndex == QuestPage) ShowQuest();
+            else if (detailTabs.SelectedIndex == ItemPage) ShowItems();
             else ShowScene();
             fillingDetails = false;
             mapGridBox.Invalidate();
@@ -319,6 +321,7 @@ namespace MinishMaker.UI
         {
             if (detailPanel == null || worldWindow == null || currentRoom == null || fillingDetails || placePick != null) return;
             if (DetailThing != null) thingFields.Finish();
+            FinishItem();
         }
 
         // ---- cutscenes

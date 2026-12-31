@@ -114,6 +114,7 @@
     <Compile Include="Core\WorldPicture.cs" />
     <Compile Include="Core\WorldTables.cs" />
     <Compile Include="Core\WorldTrade.cs" />
+    <Compile Include="Core\WorldItems.cs" />
     <Compile Include="Core\WorldFile.cs" />
     <Compile Include="Core\Backups.cs" />
     <Compile Include="Core\CrashReport.cs" />
@@ -124,6 +125,8 @@
     <Compile Include="UI\MapZoom.cs" />
     <Compile Include="UI\People.cs" />
     <Compile Include="UI\Quests.cs" />
+    <Compile Include="UI\Items.cs" />
+    <Compile Include="UI\ItemPicture.cs" />
     <Compile Include="UI\Fields.cs" />
     <Compile Include="UI\StoryFields.cs" />
     <Compile Include="UI\Details.cs" />
