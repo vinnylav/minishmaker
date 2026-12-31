@@ -90,6 +90,7 @@ namespace MinishMaker.UI
 
         protected override bool ProcessCmdKey(ref Message msg, Keys keys)
         {
+            if (keys == Keys.F5) { PlayOpenRoom(); return true; }
             if (WorldShowing) return worldWindow.Key(keys) || base.ProcessCmdKey(ref msg, keys);
             if (DrawingKey(keys)) return true;
             switch (keys)
