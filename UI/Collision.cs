@@ -108,6 +108,63 @@ namespace MinishMaker.UI
                 if (room.Bg1Exists && !Fill(room, 1) && room.Bg2Exists) Fill(room, 2);
         }
 
+        /// <summary>A list of all tiles of a layer, in rows, as in the tile panel.</summary>
+        public Collision(Room room, int layer, int columns, int rows)
+        {
+            w = columns;
+            h = rows;
+            tiles = new Tile[w, h];
+            for (int i = 0; i < w * h; i++)
+            {
+                byte[] type = null, look = room.GetMetaTileData(ref type, i, layer);
+                tiles[i % w, i / w] = type == null || type.Length < 2 || look == null || look.All(b => b == 0) ? new Tile { Type = -1 } : Read(type[0] | type[1] << 8);
+            }
+        }
+
+        public static readonly string[] Sorts = { "Open ground", "Blocked", "Swimming", "Shallow water", "Holes", "Hurts Link", "Slows or slides", "Dirt to dig", "Can be cleared", "One way", "Climbing", "Doorways", "Switches and panels" };
+
+        bool Is(Tile t, string sort)
+        {
+            if (t.Type < 0) return false; // an empty place in the list
+            var floor = FloorOf(t.Type);
+            string letter = floor == null ? "" : floor.Letter;
+            switch (sort)
+            {
+                case "Open ground": return t.Kind == Kind.Open && letter == "";
+                case "Blocked": return t.Kind == Kind.Solid || t.Kind == Kind.Corners || t.Kind == Kind.Partly;
+                case "Swimming": return t.Kind == Kind.Water || letter == "W";
+                case "Shallow water": return t.Kind == Kind.Shallow;
+                case "Holes": return t.Kind == Kind.Hole || letter == "H" || letter == "F";
+                case "Hurts Link": return letter == "S" || letter == "L" || letter == "M";
+                case "Slows or slides": return letter == "D" || letter == "I" || letter == "M";
+                case "Dirt to dig": return letter == "G";
+                case "Can be cleared": return floor != null && (letter == "X" || floor.Words.Contains("Cleared by"));
+                case "One way": return t.Kind == Kind.Ledge || t.Kind == Kind.Push;
+                case "Climbing": return t.Kind == Kind.Climb;
+                case "Doorways": return t.Kind == Kind.Doorway;
+                case "Switches and panels": return letter == "B" || letter == "C";
+                default: return true;
+            }
+        }
+
+        public List<Point> Find(string sort)
+        {
+            var found = new List<Point>();
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++)
+                    if (Is(tiles[x, y], sort)) found.Add(new Point(x, y));
+            return found;
+        }
+
+        /// <summary>Darkens the tiles that are not of a sort.</summary>
+        public void Dim(Graphics g, string sort, int size, Rectangle part)
+        {
+            using (var dark = new SolidBrush(Color.FromArgb(205, 24, 24, 30)))
+                for (int y = Math.Max(0, part.Top); y < Math.Min(h, part.Bottom); y++)
+                    for (int x = Math.Max(0, part.Left); x < Math.Min(w, part.Right); x++)
+                        if (!Is(tiles[x, y], sort)) g.FillRectangle(dark, x * size, y * size, size, size);
+        }
+
         /// <summary>Reads one layer. False if nothing on it is in Link's way.</summary>
         bool Fill(Room room, int layer)
         {
@@ -174,6 +231,7 @@ namespace MinishMaker.UI
                 case 24: letter = "S"; color = Color.OrangeRed; words = "Spikes: they hurt Link and push him back."; break;
                 case 25: letter = "H"; color = Color.Violet; words = "A small hole: Link drops in and jumps out again, and the Cane of Pacci makes it launch him. Tiny Link falls down it."; break;
                 case 27: case 29: letter = "B"; color = Color.Gold; words = "A floor switch."; break;
+                case 86: letter = "G"; color = Color.SandyBrown; words = "Dirt: Link can dig through it with the Mole Mitts."; break;
                 case 87: letter = "C"; color = Color.Aquamarine; words = "Clone panel: a charged sword makes copies of Link here."; break;
                 case 90: letter = "L"; color = Color.OrangeRed; words = "Lava: it hurts Link."; break;
                 case 98: letter = "S"; color = Color.OrangeRed; words = "This hurts Link and pushes him back."; break;
@@ -181,12 +239,15 @@ namespace MinishMaker.UI
                     letter = "T"; color = Color.Silver; words = "Minecart track."; break;
                 default:
                     if (clear == "") return null;
+                    if (clear == Dig) return new Floor { Letter = "", Words = clear }; // nearly all soil, so it gets no mark
                     letter = "X"; color = Color.LightGreen; break;
             }
             return new Floor { Letter = letter, Color = color, Words = (words + " " + clear).Trim() };
         }
 
-        /// <summary>What Link can use to clear a tile away, from the game's own list. Empty if nothing does, or only digging in open ground.</summary>
+        /// <summary>What Link can use to clear a tile away, from the game's own list. Empty if nothing does.</summary>
+        const string Dig = "The Mole Mitts can dig here.";
+
         static string ClearedBy(int type)
         {
             const int Keys = 0x46A4, Entries = 0x47F6;
@@ -209,6 +270,7 @@ namespace MinishMaker.UI
                 if (can(13) && by.Count > 0) by.Add("the Mole Mitts");
                 string words = by.Count == 0 ? "" : "Cleared by " + (by.Count == 1 ? by[0] : string.Join(", ", by.Take(by.Count - 1)) + " or " + by.Last()) + ".";
                 if (can(6)) words = (words + " Link can lift it.").Trim();
+                if (words == "" && can(13)) words = Dig;
                 return words;
             }
             return "";
@@ -223,7 +285,7 @@ namespace MinishMaker.UI
                     for (int x = Math.Max(0, part.Left); x < Math.Min(w, part.Right); x++)
                     {
                         var floor = tiles[x, y].Kind == Kind.Climb ? null : FloorOf(tiles[x, y].Type);
-                        if (floor == null) continue;
+                        if (floor == null || floor.Letter == "") continue;
                         var box = new Rectangle(x * size, y * size, size, size);
                         using (var tint = new SolidBrush(Color.FromArgb(110, floor.Color))) g.FillRectangle(tint, box);
                         float d = size * .14f;
@@ -291,6 +353,7 @@ namespace MinishMaker.UI
             if (p.X < 0 || p.Y < 0 || p.X >= w || p.Y >= h) return "";
             var floor = tiles[p.X, p.Y].Kind == Kind.Climb ? null : FloorOf(tiles[p.X, p.Y].Type);
             string words = KindWords(p);
+            if (floor != null && floor.Letter == "") return (words == "" ? "Open ground." : words) + " " + floor.Words;
             // A bush or a rock is blocked until it is cleared, so both are worth saying.
             return floor == null ? words : floor.Letter == "X" && words != "" ? "In the way until it is cleared. " + floor.Words : floor.Words;
         }
@@ -337,7 +400,7 @@ namespace MinishMaker.UI
             collisionButton = new ToolStripButton("Show collision")
             {
                 CheckOnClick = true, DisplayStyle = ToolStripItemDisplayStyle.Text,
-                ToolTipText = "Red: blocked. Blue: deep water. Dark: a hole. Yellow arrow: one way.\nGreen: Link can climb. Violet: a doorway. No tint: open ground.\nLetters: D dust, S spikes, H small hole, F cracked floor, I ice, M swamp, W rushing water, L lava, B switch, C clone panel, T track, X can be cleared.\nPoint at a tile to read what it does, at the bottom of the window. The View menu picks which ones show."
+                ToolTipText = "Red: blocked. Blue: deep water. Dark: a hole. Yellow arrow: one way.\nGreen: Link can climb. Violet: a doorway. No tint: open ground.\nLetters: D dust, S spikes, H small hole, F cracked floor, I ice, M swamp, W rushing water, L lava, B switch, C clone panel, T track, G dirt to dig, X can be cleared.\nPoint at a tile to read what it does, at the bottom of the window. The View menu picks which ones show."
             };
             collisionButton.CheckedChanged += (s, e) => mapGridBox.Invalidate();
             toolStrip.Items.Add(collisionButton);

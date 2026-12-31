@@ -75,6 +75,7 @@ namespace MinishMaker.UI
             SetUpPaint();
             SetUpDetails();
             SetUpTilePanel();
+            SetUpPicker();
             SetUpUpdating();
             WindowPlaces.Remember(this, "main");
             EnableEditor(false);

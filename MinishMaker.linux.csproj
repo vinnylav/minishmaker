@@ -123,6 +123,7 @@
     <Compile Include="UI\CopyPaste.cs" />
     <Compile Include="UI\Climb.cs" />
     <Compile Include="UI\SketchOnMap.cs" />
+    <Compile Include="UI\TilePicker.cs" />
     <Compile Include="UI\RoughIn.cs" />
     <Compile Include="UI\MoveThings.cs" />
     <Compile Include="UI\NumberKeys.cs" />
