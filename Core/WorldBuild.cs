@@ -98,9 +98,17 @@ namespace MinishMaker.Core
             PlaceThings();
             ClimbWalls();
             Link();
+            Story.PlaceCrests(Nearest);
         }
 
         public string NameOf(int key) { return name(key); }
+
+        /// <summary>The region that a room is painted with on the World board, or nothing.</summary>
+        public string RegionOf(int key)
+        {
+            var r = Layout.Rooms.FirstOrDefault(q => KeyOf(q.Id) == key);
+            return r == null || r.Region == null || r.Region == "x" ? "" : r.Region;
+        }
         public string At(int key, int x, int y) { return name(key) + ", column " + (x + 1) + ", row " + (y + 1); }
 
         // ---- reading the ROM
@@ -422,7 +430,7 @@ namespace MinishMaker.Core
             }
             else if (WorldTables.Objects.TryGetValue(t.Name, out row)) { kind = row[0]; form = row[1]; }
             else if (WorldTables.Bag.ContainsKey(t.Name)) { kind = 6; form = 4; b = WorldTables.Bag[t.Name]; }
-            else { form = WorldTables.Items[t.Name]; b = 0x400; c = (long)flag << 16; }
+            else { form = WorldTables.Items[t.Name]; b = 0x400 | WorldStory.Amount(t.Name); c = (long)flag << 16; }
             var o = new Bytes();
             o.U8(enemy ? 3 : 6, 0xF, kind, form);
             o.U32((uint)b);

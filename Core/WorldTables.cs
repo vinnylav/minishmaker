@@ -14,8 +14,27 @@ namespace MinishMaker.Core
             { "small-key", 83 }, { "big-key", 82 }, { "dungeon-map", 80 }, { "compass", 81 }, { "heart-piece", 99 }, { "heart-container", 98 },
             { "rupee-1", 84 }, { "rupee-5", 85 }, { "rupee-20", 86 }, { "rupee-50", 87 }, { "rupee-100", 88 }, { "rupee-200", 89 }, { "heart", 95 },
             { "arrows-10", 110 }, { "arrows-30", 111 }, { "red-potion", 36 }, { "blue-potion", 37 }, { "milk", 34 }, { "bottled-fairy", 40 },
-            { "shells-30", 97 }, { "spin-attack", 72 }, { "roll-attack", 73 }, { "dash-attack", 74 }, { "rock-breaker", 75 }, { "sword-beam", 76 },
-            { "peril-beam", 79 }, { "great-spin", 77 }, { "down-thrust", 78 }, { "fast-spin", 115 }, { "fast-split", 116 }, { "long-spin", 117 },
+            { "shells-30", 97 }, { "ocarina", 23 }, { "spin-attack", 72 }, { "roll-attack", 73 }, { "dash-attack", 74 }, { "rock-breaker", 75 },
+            { "sword-beam", 76 }, { "peril-beam", 79 }, { "great-spin", 77 }, { "down-thrust", 78 }, { "fast-spin", 115 }, { "fast-split", 116 },
+            { "long-spin", 117 }, { "kinstone-green-1", 92 }, { "kinstone-green-2", 92 }, { "kinstone-green-3", 92 }, { "kinstone-blue-1", 92 },
+            { "kinstone-blue-2", 92 }, { "kinstone-red-1", 92 }, { "kinstone-red-2", 92 }, { "kinstone-red-3", 92 }, { "kinstone-gold-1", 92 },
+            { "kinstone-gold-2", 92 }, { "kinstone-gold-3", 92 }, { "kinstone-gold-4", 92 }, { "kinstone-gold-5", 92 }, { "kinstone-gold-6", 92 },
+            { "kinstone-gold-7", 92 },
+        };
+
+        public static readonly Dictionary<string, int> Amounts = new Dictionary<string, int>
+        {
+            { "kinstone-green-1", 115 }, { "kinstone-green-2", 116 }, { "kinstone-green-3", 117 }, { "kinstone-blue-1", 113 },
+            { "kinstone-blue-2", 114 }, { "kinstone-red-1", 110 }, { "kinstone-red-2", 111 }, { "kinstone-red-3", 112 }, { "kinstone-gold-1", 101 },
+            { "kinstone-gold-2", 102 }, { "kinstone-gold-3", 103 }, { "kinstone-gold-4", 106 }, { "kinstone-gold-5", 107 },
+            { "kinstone-gold-6", 108 }, { "kinstone-gold-7", 109 },
+        };
+
+        public static readonly Dictionary<string, int> Pieces = new Dictionary<string, int>
+        {
+            { "green-1", 115 }, { "green-2", 116 }, { "green-3", 117 }, { "blue-1", 113 }, { "blue-2", 114 }, { "red-1", 110 }, { "red-2", 111 },
+            { "red-3", 112 }, { "gold-1", 101 }, { "gold-2", 102 }, { "gold-3", 103 }, { "gold-4", 106 }, { "gold-5", 107 }, { "gold-6", 108 },
+            { "gold-7", 109 },
         };
 
         public static readonly Dictionary<string, int> FairyGifts = new Dictionary<string, int>
@@ -91,8 +110,8 @@ namespace MinishMaker.Core
             { "rupee-20", new[] { "20 Rupees", "" } }, { "rupee-50", new[] { "50 Rupees", "" } }, { "rupee-100", new[] { "100 Rupees", "" } },
             { "rupee-200", new[] { "200 Rupees", "" } }, { "heart", new[] { "Heart", "" } }, { "arrows-10", new[] { "10 Arrows", "" } },
             { "arrows-30", new[] { "30 Arrows", "" } }, { "red-potion", new[] { "Red Potion", "" } }, { "blue-potion", new[] { "Blue Potion", "" } },
-            { "milk", new[] { "Milk", "" } }, { "bottled-fairy", new[] { "Fairy", "" } }, { "stick", new[] { "Stick", "Sticks" } },
-            { "apple", new[] { "Apple", "Apples" } }, { "mushroom", new[] { "Mushroom", "Mushrooms" } },
+            { "milk", new[] { "Milk", "" } }, { "bottled-fairy", new[] { "Fairy", "" } }, { "ocarina", new[] { "Ocarina of Wind", "" } },
+            { "stick", new[] { "Stick", "Sticks" } }, { "apple", new[] { "Apple", "Apples" } }, { "mushroom", new[] { "Mushroom", "Mushrooms" } },
             { "meat", new[] { "Roasted Meat", "Roasted Meat" } }, { "wood", new[] { "Wood", "Wood" } }, { "stone", new[] { "Stone", "Stones" } },
             { "herb", new[] { "Herb", "Herbs" } }, { "shells-30", new[] { "30 Mysterious Shells", "" } },
             { "spin-attack", new[] { "Spin Attack", "" } }, { "roll-attack", new[] { "Roll Attack", "" } },
@@ -100,6 +119,14 @@ namespace MinishMaker.Core
             { "sword-beam", new[] { "Sword Beam", "" } }, { "peril-beam", new[] { "Peril Beam", "" } }, { "great-spin", new[] { "Great Spin", "" } },
             { "down-thrust", new[] { "Down Thrust", "" } }, { "fast-spin", new[] { "Faster Spin", "" } },
             { "fast-split", new[] { "Faster Split", "" } }, { "long-spin", new[] { "Longer Great Spin", "" } },
+            { "kinstone-green-1", new[] { "Green Kinstone Piece", "" } }, { "kinstone-green-2", new[] { "Green Kinstone Piece", "" } },
+            { "kinstone-green-3", new[] { "Green Kinstone Piece", "" } }, { "kinstone-blue-1", new[] { "Blue Kinstone Piece", "" } },
+            { "kinstone-blue-2", new[] { "Blue Kinstone Piece", "" } }, { "kinstone-red-1", new[] { "Red Kinstone Piece", "" } },
+            { "kinstone-red-2", new[] { "Red Kinstone Piece", "" } }, { "kinstone-red-3", new[] { "Red Kinstone Piece", "" } },
+            { "kinstone-gold-1", new[] { "Gold Kinstone Piece", "" } }, { "kinstone-gold-2", new[] { "Gold Kinstone Piece", "" } },
+            { "kinstone-gold-3", new[] { "Gold Kinstone Piece", "" } }, { "kinstone-gold-4", new[] { "Gold Kinstone Piece", "" } },
+            { "kinstone-gold-5", new[] { "Gold Kinstone Piece", "" } }, { "kinstone-gold-6", new[] { "Gold Kinstone Piece", "" } },
+            { "kinstone-gold-7", new[] { "Gold Kinstone Piece", "" } },
         };
 
         // what Link needs first, and how a teacher explains it

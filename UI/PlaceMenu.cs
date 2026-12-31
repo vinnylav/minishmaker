@@ -24,7 +24,7 @@ namespace MinishMaker.UI
             Group("Upgrades", ItemType.Wallet, ItemType.BombBag, ItemType.LargeQuiver),
             Group("Gear", ItemType.Bow, ItemType.Boomerang, ItemType.GustJar, ItemType.PacciCane, ItemType.MoleMitts, ItemType.RocsCape,
                 ItemType.PegasusBoots, ItemType.GripRing, ItemType.PowerBracelets, ItemType.Flippers, ItemType.SmithSword, ItemType.RedSword, ItemType.BlueSword, ItemType.FourSword, ItemType.Shield,
-                ItemType.RemoteBombs, ItemType.LanternOff, ItemType.BottleEmpty),
+                ItemType.RemoteBombs, ItemType.LanternOff, ItemType.Ocarina, ItemType.BottleEmpty),
             Group("Keys, maps and compasses", ItemType.SmallKey, ItemType.BigKey, ItemType.DungeonMap, ItemType.Compass),
             Group("Sword skills", ItemType.SpinAttack, ItemType.RollAttack, ItemType.DashAttack, ItemType.RockBreaker, ItemType.SwordBeam, ItemType.PerilBeam, ItemType.GreatSpin,
                 ItemType.DownThrust, ItemType.FastSpin, ItemType.FastSplit, ItemType.LongSpin),
@@ -195,7 +195,8 @@ namespace MinishMaker.UI
                     continue;
                 }
                 var top = new ToolStripMenuItem("Put " + g.Key + " here");
-                foreach (var q in g) { var id = q.Id; add(top.DropDownItems, q.Name, () => PutStory(t, id, null)); }
+                foreach (var q in g)
+                    foreach (var w in Thing.Ways(q)) { var id = q.Id; var way = w; add(top.DropDownItems, way.Key, () => PutStory(t, id, way.Value)); }
                 menu.Items.Add(top);
             }
             var pieces = new ToolStripMenuItem("Put a minigame piece here");

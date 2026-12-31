@@ -17,6 +17,7 @@ namespace MinishMaker.Core
         {
             { "person", 1 }, { "sign", 2 }, { "switch", 3 }, { "button", 4 }, { "door", 5 }, { "key-door", 5 }, { "boss-door", 5 }, { "big-chest", 6 }, { "spot", 7 },
             { "fairy", 8 }, { "fairy-fountain", 8 }, { "great-fairy", 9 }, { "shrink", 10 }, { "for-sale", 40 },
+            { "kinstone", 50 }, { "crest", 53 }, // and 51 and 52, which people bring along
             { "teacher", 60 }, { "figurine", 61 }, { "gallery", 62 }, { "figurine-machine", 63 }, { "game", 64 }, { "game-piece", 65 },
             { "block", 11 }, { "lever", 12 }, { "pull-lever", 13 }, { "torch", 14 }, { "eye", 15 }, { "clone", 16 }, { "minecart", 17 }, { "platform", 18 }, { "rule", 19 }, { "boss", 20 },
         };
@@ -50,6 +51,8 @@ namespace MinishMaker.Core
             { "ball-chain-soldier", new[] { 0x4C, 0, 0 } }, { "ghini", new[] { 0x4E, 0, 0 } }, { "slime", new[] { 0x56, 0, 0 } },
         };
         public const int Dungeons = 7; // the game remembers keys for this many of ours
+        static readonly Dictionary<string, int> Hidden = new Dictionary<string, int> { { "", 0 }, { "touch", 1 }, { "cover", 2 } };
+        const int Fuser = 51, Collector = 52, MostKinstones = 1000;
         const int Line = 36;     // letters that fit in a line of the message box
         const int Signals = 620; // how many numbers there are for signals; the ones after it are for the Map page
 
@@ -59,6 +62,7 @@ namespace MinishMaker.Core
         readonly Dictionary<int[], int[]> chests = new Dictionary<int[], int[]>(); // the row of a big chest, and the chest itself
         readonly Dictionary<string, int> people = new Dictionary<string, int>();
         readonly List<WorldLayout.Scene> scenes = new List<WorldLayout.Scene>();
+        readonly HashSet<int> kinstones = new HashSet<int>();
         readonly WorldBuild world;
 
         public WorldStory(WorldBuild world)
@@ -93,6 +97,15 @@ namespace MinishMaker.Core
                 signals[name] = n;
             }
             return 0xC000 | n;
+        }
+
+        /// <summary>A number for a kinstone that is found once, from its place, like a signal.</summary>
+        int Kinstone(string place)
+        {
+            if (kinstones.Count == MostKinstones) throw new InvalidOperationException("There are more than " + MostKinstones + " kinstones to find in the world.");
+            int n = (int)(Crc(Encoding.UTF8.GetBytes(place)) % 1023) + 1;
+            while (!kinstones.Add(n)) n = n % 1023 + 1;
+            return 0xE000 | n;
         }
 
         int Text(string text, bool question = false)
@@ -148,6 +161,7 @@ namespace MinishMaker.Core
                 {
                     var name = piece.Length > 1 && piece[0] == '{' ? piece.Substring(1, piece.Length - 2).ToLowerInvariant() : "";
                     if (name == "link") { o.U8(6); if (!page) o.U8(0); } // one byte on a page of the menu, see CopyPage in src/hackQuests.c
+                    else if (name == "found" && !page) o.U8(6, 1); // how many kinstones Link has found
                     else if (Colours.ContainsKey(name)) o.U8(2, Colours[name]);
                     else foreach (char c in piece) o.U8(c >= 32 && c < 127 || c >= 0xA1 && c <= 0xFF ? c : '?');
                 }
@@ -189,6 +203,9 @@ namespace MinishMaker.Core
             return 0;
         }
 
+        /// <summary>What goes with an item: which piece a kinstone is.</summary>
+        public static int Amount(string item) { return Look(WorldTables.Amounts, item, 0); }
+
         bool Inside(int key, int x, int y)
         {
             BuiltRoom m;
@@ -227,16 +244,16 @@ namespace MinishMaker.Core
             var latches = new List<int[]>();
             foreach (var t in rows)
             {
-                int key = WorldBuild.KeyOf(t.Room), x = t.X, y = t.Y, kind = Kinds[t.Name], look = 0, amount = 0, w = 1, h = 1, once = 0, scene = 0, a = 0, b = 0, done = 0; // a and b are for the kinds that need more
+                int key = WorldBuild.KeyOf(t.Room), x = t.X, y = t.Y, kind = Kinds[t.Name], look = 0, amount, w = 1, h = 1, once = 0, scene = 0, a = 0, b = 0, done = 0; // a and b are for the kinds that need more
                 var o = t.Set;
                 var place = t.Room + ":" + x + "," + y;
                 var where = world.At(key, x, y);
                 int text = Text(o["text"]), after = Text(o["after"]);
                 int sets = Signal(o["sets"]), when = Signal(o["when"]), unless = Signal(o["unless"]);
-                int[] gift = t.Name == "great-fairy" ? new[] { 0, 0 } : t.Name == "big-chest" || t.Name == "boss" ? new[] { Item(where, o["item"]), 0 } : BagOrItem(where, o["item"]);
-                amount = gift[1];
+                int[] gift = t.Name == "great-fairy" ? new[] { 0, 0 } : t.Name == "big-chest" || t.Name == "boss" ? GameItem(where, o["item"]) : BagOrItem(where, o["item"]);
                 int item = gift[0], px = x * 16 + 8, py = y * 16 + 8;
                 int[] chest = null;
+                amount = gift[1];
                 if (o["scene"] != "" && !numbers.TryGetValue(o["scene"].ToLowerInvariant(), out scene)) Note(where, "the cutscene " + o["scene"] + " is not there");
                 switch (t.Name)
                 {
@@ -345,6 +362,19 @@ namespace MinishMaker.Core
                         h = 2;
                         py = (y + 3) * 16 + 16;
                         kind = Kinds["spot"];
+                        break;
+                    case "kinstone":
+                        look = Look(Hidden, o["hide"], 0);
+                        item = Look(WorldTables.Pieces, o["piece"], WorldTables.Pieces["green-1"]);
+                        once = Kinstone(place);
+                        break;
+                    case "crest":
+                        var named = Or(o["name"], Or(world.RegionOf(key), "Wind crest"));
+                        text = Text(named);
+                        after = Text(Or(o["text"], "{green}" + named + "{white} is awake.\nPlay the ocarina to fly back here."));
+                        once = Signal("crest@" + place);
+                        a = px; // PlaceCrests finds open ground
+                        b = py + 32;
                         break;
                 }
                 var deal = Trade(where, t.Name, o);
@@ -455,8 +485,49 @@ namespace MinishMaker.Core
             }
             foreach (var q in hosts.Where(q => !pieces.ContainsKey(q.Key))) Note(q.Value, "the game has no pieces, so Link wins at once");
             Things.AddRange(latches);
+            CompileExtras(rows);
             foreach (var k in looks.Where(k => k.Value.Count > WorldLayout.MaxLooks))
                 Note(world.NameOf(k.Key), k.Value.Count + " different characters share this room; past " + WorldLayout.MaxLooks + " some may not show");
+        }
+
+        /// <summary>What some people do besides talking has a row of its own after all others, and says whose it is.</summary>
+        void CompileExtras(List<WorldLayout.PlacedThing> rows)
+        {
+            int placed = rows.Count(t => t.Name == "kinstone");
+            for (int n = 0; n < rows.Count; n++)
+            {
+                var t = rows[n];
+                var o = t.Set;
+                if (t.Name != "person") continue;
+                int key = WorldBuild.KeyOf(t.Room), px = t.X * 16 + 8, py = t.Y * 16 + 8, piece, need = Number(o, "need", 0, 999, 0);
+                if (WorldTables.Pieces.TryGetValue(o["fuse"], out piece))
+                {
+                    int fused = Signal(Or(o["fused"], "fused@" + t.Room + ":" + t.X + "," + t.Y)), offer = Text(Or(o["offer"], Offer)), decline = Text(Or(o["decline"], Decline)), who = Text(Or(o["id"], "Friend"));
+                    Things.Add(new[] { key >> 8, key & 0xFF, Fuser, 0, px, py, 0, 0, fused, offer, decline, who, 0, piece, 0, 2, 1, 1, 0, n, Text(Or(o["fits"], Fits)) });
+                }
+                if (need > 0)
+                {
+                    if (need > placed) Note(world.At(key, t.X, t.Y), "wants " + need + " kinstones, but only " + placed + " are placed in the world");
+                    Things.Add(new[] { key >> 8, key & 0xFF, Collector, 0, px, py, 0, 0, 0, Text(o["enough"]), 0, 0, 0, 0, 0, 2, 1, 1, 0, n, need });
+                }
+            }
+            if (Things.Count > WorldFile.MaxThings) throw new InvalidOperationException("There are more than " + WorldFile.MaxThings + " characters, signs, switches and gates in the world.");
+        }
+
+        public const string Offer = "Do you have a Kinstone Piece\nthat fits mine?", Decline = "Come back if you find one that fits.", Fits = "They fit! I'm sure that something\ngood came of it.";
+
+        /// <summary>Link lands before a wind crest, or as near as there is open ground.</summary>
+        public void PlaceCrests(Func<int, int, int, System.Drawing.Point?> open)
+        {
+            foreach (var row in Things.Where(r => r[2] == Kinds["crest"]))
+            {
+                int key = row[0] << 8 | row[1], x = row[4] / 16, y = row[5] / 16;
+                var spot = open(key, x, y + 2) ?? open(key, x, y);
+                if (spot == null) Note(world.NameOf(key), "there is no open ground near the wind crest at column " + (x + 1) + ", row " + (y + 1) + ", so Link lands on it");
+                var land = spot ?? new System.Drawing.Point(x, y);
+                row[19] = land.X * 16 + 8;
+                row[20] = land.Y * 16 + 8;
+            }
         }
 
         /// <summary>A big chest remembers with its own flag, which it has once all chests are known.</summary>

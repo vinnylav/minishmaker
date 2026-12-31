@@ -46,11 +46,18 @@ namespace MinishMaker.Core
             return new[] { 0, 0 };
         }
 
+        /// <summary>An item of the game, and what goes with it, such as which kinstone piece it is.</summary>
+        int[] GameItem(string where, string name)
+        {
+            int item = Item(where, name);
+            return new[] { item, item != 0 ? Amount(name) : 0 };
+        }
+
         /// <summary>What Link gets, as a number of the game or of the Bag, and how many.</summary>
         int[] BagOrItem(string where, string name, int amount = 1)
         {
             int n;
-            return WorldTables.Bag.TryGetValue(name, out n) ? new[] { BagCode + n, name == "stick" ? 1 : amount } : new[] { Item(where, name), 0 };
+            return WorldTables.Bag.TryGetValue(name, out n) ? new[] { BagCode + n, name == "stick" ? 1 : amount } : GameItem(where, name);
         }
 
         /// <summary>Adds the trade of a thing. Returns its row plus 1, and what it sells.</summary>
