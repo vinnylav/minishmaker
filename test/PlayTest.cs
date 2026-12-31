@@ -52,6 +52,8 @@ static class PlayTest
     static void New() { world = new WorldLayout(); facts = new Dictionary<string, Playthrough.RoomFacts>(); }
     static void Door(string from, int x, int y, string to, int x2, int y2, bool two = true) { world.Doors.Add(new WorldLayout.Door { From = from, FromX = x, FromY = y, To = to, ToX = x2, ToY = y2, TwoWay = two }); }
 
+    static void Quest(string name, string set) { world.Quests.Add(new WorldLayout.Quest { Name = name, Set = WorldLayout.Settings.Read(set.Split('|')) }); }
+
     /// <summary>Walks, and compares the problems with what is expected: a few words of each, in any order.</summary>
     static Playthrough Walk(string what, params string[] expected)
     {
@@ -64,6 +66,38 @@ static class PlayTest
 
     static int Main()
     {
+        New(); Room("01-00", 0, 0, "#######/#S..dc#/###.###/###p###/#######", "p=person|id=Ann|sells=bombs|price=60|sold=paid", "d=door|when=paid", "c=heart-piece");
+        Walk("a gate that opens once Link bought something");
+
+        New(); Room("01-00", 0, 0, "#######/#S...a#/#######", "a=for-sale|sells=bow|price=200");
+        Walk("something that costs more than the wallet holds", "bow*Bow for sale*200 rupees*holds 100");
+
+        New(); Room("01-00", 0, 0, "#######/#S.b.a#/#######", "a=for-sale|sells=bow|price=200", "b=wallet");
+        Walk("the same with a bigger wallet");
+
+        New(); Room("01-00", 0, 0, "#######/#S...a#/#######", "a=for-sale|sells=bow|wants=wood|count=3");
+        Walk("a trade for something that isn't there", "bow*Wood*can't get any");
+
+        New(); Room("01-00", 0, 0, "#######/#Sa.b.#/#######", "a=for-sale|sells=apple|price=5|stock=once", "b=heart-piece");
+        Walk("the last one leaves the way free");
+
+        New(); Room("01-00", 0, 0, "#######/#Sa.b.#/#######", "a=for-sale|sells=apple|price=5", "b=heart-piece");
+        Walk("a shop that never empties is in the way", "heart-piece*nothing leads there");
+
+        New(); Room("01-00", 0, 0, "########/#S..dc.#/##.#.###/##p#q###/########", "p=person|id=Ann", "q=person|id=Bob", "d=door|when=errand (done)", "c=apple");
+        Quest("Errand", "giver=01-00 Ann|wants=apple|ender=01-00 Ann");
+        Walk("a quest that asks for what waits behind it", "finish the quest*Apple*can't get any", "apple*waits for*Errand", "Bob*Errand");
+
+        New(); Room("01-00", 0, 0, "########/#Sa.dc.#/##.#.###/##p#q###/########", "a=apple", "p=person|id=Ann", "q=person|id=Bob", "d=door|when=errand (accepted)", "c=heart-piece");
+        Quest("Errand", "giver=01-00 Ann|wants=apple|ender=01-00 Bob|item=flippers");
+        Quest("Next", "giver=01-00 Bob|when=errand (done)|ender=self|need=errand (done)|item=bow");
+        var both = Walk("two quests, one after the other");
+        Say("  and their rewards are found", new[] { "flippers", "bow" }.All(g => both.Notes.Any(n => !n.Problem && n.Text.Contains(g))));
+
+        New(); Room("01-00", 0, 0, "#####/#S.p#/#####", "p=person|id=Ann");
+        Quest("Never", "giver=01-00 Ann|need=nothing sets this");
+        Walk("a quest that waits for a signal that never comes", "finish the quest \"Never\"*signal");
+
         New(); Room("01-00", 0, 0, "#####/#S.a#/#####", "a=heart-piece");
         Walk("a plain room");
 

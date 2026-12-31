@@ -16,7 +16,7 @@ namespace MinishMaker.Core
     static class WorldFile
     {
         public const int MaxThings = 2048;
-        const int Place = 0xE80000, Version = 2, MostRom = 0x2000000;
+        const int Place = 0xE80000, Version = 3, MostRom = 0x2000000;
         const uint Rom = 0x8000000;
 
         [Flags]
@@ -75,7 +75,7 @@ namespace MinishMaker.Core
         {
             // What the ready-made game says about itself, see play_base.py.
             uint mapData = WorldBuild.U32(game, Place + 8), nothing = WorldBuild.U32(game, Place + 12), start = WorldBuild.U32(game, Place + 16), change = WorldBuild.U32(game, Place + 20);
-            const int header = 96;
+            const int header = 160;
             const uint here = Rom + Place;
             var o = new Bytes();
             o.Raw(new byte[header]);
@@ -106,6 +106,9 @@ namespace MinishMaker.Core
             uint steps = table(story.Steps, "bbhhhhhh..");
             uint setups = table(story.Rooms.Concat(new[] { new[] { 0, 0, 0xFF, 0, 0xFFFF, 0, 0, 0 } }), "bbbbhhbb.."); // the last one is for every other room
             uint originals = table(story.Originals, "bbbbbbhh..");
+
+            uint trades = table(story.Trades, "hhhhhbbbb..");
+            uint quests = table(story.Quests, "hhhhhhhhhhhhhhhhhhhhbbbbbbbb");
 
             var texts = story.Texts.Count > 0 ? story.Texts : new List<byte[]> { new byte[] { 46, 0 } };
             var lines = texts.Select(t => { uint a = here + (uint)o.Length; o.Raw(t); return a; }).ToArray();
@@ -144,7 +147,8 @@ namespace MinishMaker.Core
             h.U8(Math.Max(0, world.Pool) >> 8, Math.Max(0, world.Pool) & 0xFF);
             h.U16(world.Rings.Count, story.Things.Count, story.Scenes.Count, story.Rooms.Count, story.Originals.Count, texts.Count, pictures.Count, mapRooms.Count);
             h.Align();
-            h.U32(rooms, climb, joins, doors, rings, things, scenes, steps, setups, originals, textList, pictureList, mapList);
+            h.U32(rooms, climb, joins, doors, rings, things, scenes, steps, setups, originals, textList, pictureList, mapList, trades, quests);
+            h.U16(story.Quests.Count, 0);
             var block = o.ToArray();
             var head = h.ToArray();
             if (head.Length > header) throw new InvalidOperationException("The head of the world is too long.");
