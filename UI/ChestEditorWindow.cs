@@ -13,6 +13,8 @@ namespace MinishMaker.UI
         private List<ChestData> chestDataList;
 
 
+        static MainWindow Main { get { return (MainWindow)Application.OpenForms[0]; } }
+
         public ChestEditorWindow()
         {
             InitializeComponent();
@@ -147,6 +149,7 @@ namespace MinishMaker.UI
 
             Project.Instance.AddPendingChange(new ChestDataChange(MainWindow.currentArea, MainWindow.currentRoom.Index));
             MainWindow.currentRoom.AddChestData(new ChestData(0x02, 0, 0, 0, 0, 0));
+            Main.ChestsEdited();
             LoadChestData(chestIndex);
 
             // Don't enable the previous button if there weren't previously any chests
@@ -167,6 +170,7 @@ namespace MinishMaker.UI
 
             Project.Instance.AddPendingChange(new ChestDataChange(MainWindow.currentArea, MainWindow.currentRoom.Index));
             MainWindow.currentRoom.RemoveChestData(chestDataList[chestIndex]);
+            Main.ChestsEdited();
 
             newButton.Enabled = true;
 
@@ -330,6 +334,7 @@ namespace MinishMaker.UI
 
                 Project.Instance.AddPendingChange(new ChestDataChange(MainWindow.currentArea, MainWindow.currentRoom.Index));
 
+                Main.ChestMoved(chest.chestLocation, location);
                 chest.chestLocation = location;
             }
             catch
@@ -358,6 +363,7 @@ namespace MinishMaker.UI
 
                 Project.Instance.AddPendingChange(new ChestDataChange(MainWindow.currentArea, MainWindow.currentRoom.Index));
 
+                Main.ChestMoved(chest.chestLocation, location);
                 chest.chestLocation = location;
             }
             catch
