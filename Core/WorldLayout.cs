@@ -165,6 +165,7 @@ namespace MinishMaker.Core
         public string SketchPath = "";
         public double SketchX, SketchY, SketchTilesPerPixel = 1;
         public int SketchOpacity = 40;
+        public bool SketchOnTop;
 
         public PlacedRoom Find(string id) { return Rooms.FirstOrDefault(r => r.Id == id); }
         public PlacedRoom StartRoom { get { return Find(StartId); } }
@@ -396,7 +397,7 @@ namespace MinishMaker.Core
                 sb.Append(string.Format(c, "roughtile|{0}|{1}\n", t.Key, t.Value));
             if (Fills > 0) sb.Append(string.Format(c, "fills|{0}\n", Fills));
             if (SketchPath != "")
-                sb.Append(string.Format(c, "sketch|{0:R}|{1:R}|{2:R}|{3}|{4}\n", SketchX, SketchY, SketchTilesPerPixel, SketchOpacity, Clean(SketchPath)));
+                sb.Append(string.Format(c, "sketch|{0:R}|{1:R}|{2:R}|{3}|{4}{5}\n", SketchX, SketchY, SketchTilesPerPixel, SketchOpacity, Clean(SketchPath), SketchOnTop ? "|top" : ""));
             return sb.ToString();
         }
 
@@ -475,6 +476,7 @@ namespace MinishMaker.Core
                     case "sketch":
                         w.SketchX = double.Parse(p[1], c); w.SketchY = double.Parse(p[2], c);
                         w.SketchTilesPerPixel = double.Parse(p[3], c); w.SketchOpacity = int.Parse(p[4], c); w.SketchPath = p[5];
+                        w.SketchOnTop = p.Length > 6 && p[6] == "top";
                         break;
                 }
             }

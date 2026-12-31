@@ -39,3 +39,4 @@ Selecting many rooms (World window): use Box select or Lasso select, or hold Shi
 - While "Place things" is on, Undo and Redo work on the World board.
 - Drawing map: right-click anything marked on it, the original game's enemies, objects and people included, to see its properties, move it, change it or remove it. "Place things" doesn't have to be on.
 - Filled E, O and P circles are in your game, hollow ones are only in the original game. Each can be put in, moved, left out, or changed into something of your own.
+- World window: "Sketch on top of the rooms" shows your sketch over the rooms. Sketch strength sets how see-through it is.

@@ -48,21 +48,22 @@ namespace MinishMaker.UI
         readonly Board board = new Board { Dock = DockStyle.Fill, BackColor = Color.FromArgb(32, 40, 48) };
         readonly ComboBox regionBox = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Top };
         readonly ListBox checks = new ListBox { Dock = DockStyle.Fill, IntegralHeight = false, HorizontalScrollbar = true };
-        readonly Label roomLabel = new Label { Dock = DockStyle.Top, Height = 58, Text = "No room selected" };
+        readonly Label roomLabel = new Label { Dock = DockStyle.Top, Height = 48, Text = "No room selected" };
         readonly Label hint = new Label { Dock = DockStyle.Bottom, Height = 54, Padding = new Padding(6, 4, 6, 4), Text = Help };
         readonly TrackBar opacity = new TrackBar { Minimum = 0, Maximum = 100, TickFrequency = 25, Dock = DockStyle.Top };
-        readonly CheckBox moveSketch = new CheckBox { Text = "Move and scale the sketch", Dock = DockStyle.Top, Height = 26 };
-        readonly CheckBox showPictures = new CheckBox { Text = "Show room pictures", Checked = true, Dock = DockStyle.Top, Height = 26 };
-        readonly CheckBox showGrid = new CheckBox { Text = "Show the grid", Checked = true, Dock = DockStyle.Top, Height = 26 };
-        readonly CheckBox showCaves = new CheckBox { Text = "Show caves and houses", Checked = true, Dock = DockStyle.Top, Height = 26 };
-        readonly CheckBox showContents = new CheckBox { Text = "Show what original rooms have", Checked = true, Dock = DockStyle.Top, Height = 26 };
-        readonly CheckBox showShrink = new CheckBox { Text = "Show shrink spots (orange diamonds)", Checked = true, Dock = DockStyle.Top, Height = 26 };
-        readonly CheckBox showWalls = new CheckBox { Text = "Show bombable walls (red crosses)", Checked = true, Dock = DockStyle.Top, Height = 26 };
-        readonly CheckBox showLines = new CheckBox { Text = "Keep every line showing", Checked = false, Dock = DockStyle.Top, Height = 26 };
+        readonly CheckBox sketchOnTop = new CheckBox { Text = "Sketch on top of the rooms", Dock = DockStyle.Top, Height = 23 };
+        readonly CheckBox moveSketch = new CheckBox { Text = "Move and scale the sketch", Dock = DockStyle.Top, Height = 23 };
+        readonly CheckBox showPictures = new CheckBox { Text = "Show room pictures", Checked = true, Dock = DockStyle.Top, Height = 23 };
+        readonly CheckBox showGrid = new CheckBox { Text = "Show the grid", Checked = true, Dock = DockStyle.Top, Height = 23 };
+        readonly CheckBox showCaves = new CheckBox { Text = "Show caves and houses", Checked = true, Dock = DockStyle.Top, Height = 23 };
+        readonly CheckBox showContents = new CheckBox { Text = "Show what original rooms have", Checked = true, Dock = DockStyle.Top, Height = 23 };
+        readonly CheckBox showShrink = new CheckBox { Text = "Show shrink spots (orange diamonds)", Checked = true, Dock = DockStyle.Top, Height = 23 };
+        readonly CheckBox showWalls = new CheckBox { Text = "Show bombable walls (red crosses)", Checked = true, Dock = DockStyle.Top, Height = 23 };
+        readonly CheckBox showLines = new CheckBox { Text = "Keep every line showing", Checked = false, Dock = DockStyle.Top, Height = 23 };
         readonly Timer drawMore = new Timer { Interval = 15 };
         readonly Dictionary<string, WarpData[]> warps = new Dictionary<string, WarpData[]>();
         List<Joint> joints; // worked out again after a change
-        readonly CheckBox showOriginal = new CheckBox { Text = "Show the original game's warps", Checked = true, Dock = DockStyle.Top, Height = 26 };
+        readonly CheckBox showOriginal = new CheckBox { Text = "Show the original game's warps", Checked = true, Dock = DockStyle.Top, Height = 23 };
 
         double zoom = 4, viewX, viewY; // screen pixels per tile, and the tile at the top left
         PlacedRoom selected;
@@ -105,7 +106,7 @@ namespace MinishMaker.UI
             bar.Items.Add(new ToolStripSeparator());
             SetUpSelecting(bar);
             bar.Items.Add(new ToolStripSeparator());
-            button("Load sketch", "Shows a picture of your own behind the rooms", LoadSketch);
+            button("Load sketch", "Shows a picture of your own behind the rooms, or on top of them", LoadSketch);
             button("Remove sketch", "Takes the picture away", RemoveSketch);
             bar.Items.Add(new ToolStripSeparator());
             button("Save", "Ctrl+S", SaveWorld);
@@ -118,6 +119,7 @@ namespace MinishMaker.UI
             side.Controls.Add(checks);
             side.Controls.Add(Heading("Checks"));
             side.Controls.Add(moveSketch);
+            side.Controls.Add(sketchOnTop);
             side.Controls.Add(opacity);
             side.Controls.Add(Heading("Sketch strength"));
             side.Controls.Add(showLines);
@@ -169,6 +171,14 @@ namespace MinishMaker.UI
                 FitView();
             };
             drawMore.Tick += (s, e) => { drawMore.Stop(); board.Invalidate(); };
+            sketchOnTop.CheckedChanged += (s, e) =>
+            {
+                if (world.SketchOnTop == sketchOnTop.Checked) return;
+                world.SketchOnTop = sketchOnTop.Checked;
+                dirty = true;
+                if (sketch == null) hint.Text = "Press Load sketch to pick a picture first.";
+                board.Invalidate();
+            };
             opacity.Scroll += (s, e) => { world.SketchOpacity = opacity.Value; dirty = true; board.Invalidate(); };
             regionBox.SelectedIndexChanged += (s, e) => Try(PickRegion);
             checks.SelectedIndexChanged += (s, e) =>
@@ -668,6 +678,7 @@ namespace MinishMaker.UI
             checks.Items.AddRange(notes.ToArray());
             checks.EndUpdate();
             opacity.Value = Math.Max(0, Math.Min(100, world.SketchOpacity));
+            sketchOnTop.Checked = world.SketchOnTop;
             Select(selected);
         }
 
@@ -1153,22 +1164,25 @@ namespace MinishMaker.UI
                 + (added ? " That room was not on the board, so it was added. Undo takes it off." : "");
         }
 
+        void DrawSketch(Graphics g, Func<double, double, PointF> at, double z)
+        {
+            if (sketch == null) return;
+            var p = at(world.SketchX, world.SketchY);
+            var fade = new System.Drawing.Imaging.ColorMatrix { Matrix33 = world.SketchOpacity / 100f };
+            using (var look = new System.Drawing.Imaging.ImageAttributes())
+            {
+                look.SetColorMatrix(fade);
+                double s = world.SketchTilesPerPixel * z;
+                g.DrawImage(sketch, new Rectangle((int)p.X, (int)p.Y, Math.Max(1, (int)(sketch.Width * s)), Math.Max(1, (int)(sketch.Height * s))),
+                    0, 0, sketch.Width, sketch.Height, GraphicsUnit.Pixel, look);
+            }
+        }
+
         void Draw(Graphics g, double vx, double vy, double z, Size size, bool live)
         {
             Func<double, double, PointF> at = (x, y) => new PointF((float)((x - vx) * z), (float)((y - vy) * z));
             g.PixelOffsetMode = PixelOffsetMode.Half;
-            if (sketch != null)
-            {
-                var p = at(world.SketchX, world.SketchY);
-                var fade = new System.Drawing.Imaging.ColorMatrix { Matrix33 = world.SketchOpacity / 100f };
-                using (var look = new System.Drawing.Imaging.ImageAttributes())
-                {
-                    look.SetColorMatrix(fade);
-                    double s = world.SketchTilesPerPixel * z;
-                    g.DrawImage(sketch, new Rectangle((int)p.X, (int)p.Y, Math.Max(1, (int)(sketch.Width * s)), Math.Max(1, (int)(sketch.Height * s))),
-                        0, 0, sketch.Width, sketch.Height, GraphicsUnit.Pixel, look);
-                }
-            }
+            if (!world.SketchOnTop) DrawSketch(g, at, z);
             if (showGrid.Checked) DrawGrid(g, vx, vy, z, size);
             bool more = false;
             var spent = System.Diagnostics.Stopwatch.StartNew();
@@ -1216,6 +1230,7 @@ namespace MinishMaker.UI
                         g.Restore(clip);
                     }
                 }
+                if (world.SketchOnTop) DrawSketch(g, at, z);
                 DrawRough(g, at, z, live);
                 if (more) drawMore.Start();
                 foreach (var j in Joints().Where(j => Visible(j.A) && Visible(j.B)))

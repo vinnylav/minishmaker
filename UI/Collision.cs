@@ -264,7 +264,7 @@ namespace MinishMaker.UI
 
     public partial class WorldWindow
     {
-        readonly CheckBox[] showCollision = Collision.Labels.Select(t => new CheckBox { Text = t, Dock = DockStyle.Top, Height = 26 }).ToArray();
+        readonly CheckBox[] showCollision = Collision.Labels.Select(t => new CheckBox { Text = t, Dock = DockStyle.Top, Height = 23 }).ToArray();
         readonly Dictionary<string, Bitmap> tints = new Dictionary<string, Bitmap>();
 
         void SetUpCollision(Control side)
