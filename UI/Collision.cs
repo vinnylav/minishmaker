@@ -74,6 +74,13 @@ namespace MinishMaker.UI
 
         public enum Surface { Open, Path, Solid, Water, Shallow, Other }
 
+        /// <summary>The same for two types that the game treats alike when Link walks on them or uses an item. Kinds 0 to 7 are all plain ground.</summary>
+        public static string Behaviour(int type)
+        {
+            Read(type);
+            return type < 0 || type >= Types ? "?" + type : blocks[type] + "," + (acts[type] < 8 ? 0 : acts[type]) + "," + ClearedBy(type);
+        }
+
         /// <summary>What a tile does, in the few sorts that rough strokes need.</summary>
         public static Surface SurfaceOf(Room room, int number, int layer = 2)
         {
@@ -108,15 +115,15 @@ namespace MinishMaker.UI
                 if (room.Bg1Exists && !Fill(room, 1) && room.Bg2Exists) Fill(room, 2);
         }
 
-        /// <summary>A list of all tiles of a layer, in rows, as in the tile panel.</summary>
-        public Collision(Room room, int layer, int columns, int rows)
+        /// <summary>A list of tiles of a layer, in rows, as in the tile panel. -1 is a gap.</summary>
+        public Collision(Room room, int layer, int columns, int[] list)
         {
             w = columns;
-            h = rows;
+            h = list.Length / columns;
             tiles = new Tile[w, h];
             for (int i = 0; i < w * h; i++)
             {
-                byte[] type = null, look = room.GetMetaTileData(ref type, i, layer);
+                byte[] type = null, look = list[i] < 0 ? null : room.GetMetaTileData(ref type, list[i], layer);
                 tiles[i % w, i / w] = type == null || type.Length < 2 || look == null || look.All(b => b == 0) ? new Tile { Type = -1 } : Read(type[0] | type[1] << 8);
             }
         }
