@@ -643,6 +643,7 @@ namespace MinishMaker.UI
         public static Rectangle AreaOf(Core.WorldLayout.PlacedThing t)
         {
             if (t.Name == "great-fairy") return new Rectangle(t.X - 1, t.Y + 3, 3, 2);
+            if (t.Name == "light") { var size = WorldStory.LightSize(t.Set); return size[0] * size[1] == 1 ? Rectangle.Empty : new Rectangle(t.X, t.Y, size[0], size[1]); }
             if (!Sized.Contains(t.Name)) return Rectangle.Empty;
             int w, h;
             if (!int.TryParse(t.Set["w"], out w) && t.Name == "platform") w = 2;

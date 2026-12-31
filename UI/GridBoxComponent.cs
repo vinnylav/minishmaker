@@ -182,8 +182,12 @@ namespace MinishMaker.UI
             catch (Exception) { }
         }
 
+        /// <summary>Paints over the picture, before any marks.</summary>
+        public Action<Graphics> OverPicture;
+
         private void GridBox_Paint(object sender, PaintEventArgs e)
         {
+            if (OverPicture != null) OverPicture(e.Graphics);
             DrawMarks(e);
         }
 

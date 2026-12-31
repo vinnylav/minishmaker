@@ -70,6 +70,7 @@ namespace MinishMaker.UI
             .Concat(Make(false, "a kinstone or wind crest", "kinstone", "Kinstone", "crest", "Wind crest"))
             .Concat(Make(false, "a sword teacher, figurine or minigame", "teacher", "Sword teacher", "figurine", "Figurine to find", "figurine-machine", "Figurine machine (takes shells)",
                 "gallery", "Shelf with the figurines", "game", "Someone with a minigame"))
+            .Concat(Make(false, "a light", "light", "Light that shines at night"))
             .Concat(Make(false, "something for sale", "for-sale", "Something for sale"))
             .Concat(Make(false, "", "person", "Character", "game-piece", "Minigame piece"))
             .ToList();
@@ -79,6 +80,7 @@ namespace MinishMaker.UI
         {
             { "a sign, switch or gate", "Signs, switches and gates" }, { "a puzzle piece", "Puzzle pieces" }, { "a boss or boss door", "Bosses and boss doors" }, { "a fairy or shrink spot", "Fairies and shrink spots" },
             { "a sword teacher, figurine or minigame", "Sword teachers, figurines and minigames" }, { "something for sale", "Shops" },
+            { "a light", "Lights" },
             { "a kinstone or wind crest", "Kinstones and wind crests" },
         };
 
@@ -91,7 +93,7 @@ namespace MinishMaker.UI
             { "fairy", "Fa" }, { "fairy-fountain", "FF" }, { "great-fairy", "GF" }, { "shrink", "Sh" }, { "kinstone", "Ki" }, { "crest", "WC" }, { "for-sale", "$" },
             { "teacher", "Te" }, { "figurine", "Fi" }, { "figurine-machine", "FM" }, { "gallery", "Fs" }, { "game", "Mg" }, { "game-piece", "Mp" },
             { "target", "Ta" }, { "flag", "Fl" }, { "puffling", "Pu" }, { "enemy", "En" },
-            { "block", "Bl" }, { "lever", "Le" }, { "pull-lever", "Pl" }, { "torch", "To" }, { "eye", "Ey" }, { "clone", "Cl" }, { "minecart", "Mc" }, { "platform", "Pf" }, { "rule", "Ru" }, { "boss", "Bo" }, { "boss-door", "BD" },
+            { "block", "Bl" }, { "lever", "Le" }, { "pull-lever", "Pl" }, { "torch", "To" }, { "eye", "Ey" }, { "clone", "Cl" }, { "minecart", "Mc" }, { "platform", "Pf" }, { "rule", "Ru" }, { "boss", "Bo" }, { "boss-door", "BD" }, { "light", "Li" },
         };
 
         /// <summary>The same for a thing that is on the map. A character has the first letters of the name.</summary>

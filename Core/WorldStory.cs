@@ -17,7 +17,7 @@ namespace MinishMaker.Core
         {
             { "person", 1 }, { "sign", 2 }, { "switch", 3 }, { "button", 4 }, { "door", 5 }, { "key-door", 5 }, { "boss-door", 5 }, { "big-chest", 6 }, { "spot", 7 },
             { "fairy", 8 }, { "fairy-fountain", 8 }, { "great-fairy", 9 }, { "shrink", 10 }, { "for-sale", 40 },
-            { "kinstone", 50 }, { "crest", 53 }, // and 51 and 52, which people bring along
+            { "kinstone", 50 }, { "crest", 53 }, { "light", 70 }, // and 51 and 52, which people bring along
             { "teacher", 60 }, { "figurine", 61 }, { "gallery", 62 }, { "figurine-machine", 63 }, { "game", 64 }, { "game-piece", 65 },
             { "block", 11 }, { "lever", 12 }, { "pull-lever", 13 }, { "torch", 14 }, { "eye", 15 }, { "clone", 16 }, { "minecart", 17 }, { "platform", 18 }, { "rule", 19 }, { "boss", 20 },
         };
@@ -80,6 +80,16 @@ namespace MinishMaker.Core
         static int Look(Dictionary<string, int> table, string key, int normal) { int v; return table.TryGetValue(key, out v) ? v : normal; }
         static string Or(string v, string normal) { return v != "" ? v : normal; }
         static int Clamp(int v, int low, int high) { return Math.Max(low, Math.Min(high, v)); }
+
+        /// <summary>Lights: the picture, the color, and how large a window is in tiles.</summary>
+        public static int LightLook(WorldLayout.Settings o) { return o["look"] == "small" ? 1 : o["look"] == "window" ? 2 : 0; }
+        public static int LightColor(WorldLayout.Settings o) { return o["color"] == "white" ? 1 : o["color"] == "blue" ? 2 : 0; }
+        public static int[] LightSize(WorldLayout.Settings o)
+        {
+            bool window = LightLook(o) == 2;
+            return new[] { window ? Clamp(Number(o["w"], 1), 1, 4) : 1, window ? Clamp(Number(o["h"], 1), 1, 4) : 1 };
+        }
+        public const int MostLights = 24; // in a room
 
         static uint Crc(byte[] data) { return Bps.Crc(data, data.Length); }
 
@@ -375,6 +385,16 @@ namespace MinishMaker.Core
                         look = Look(Hidden, o["hide"], 0);
                         item = Look(WorldTables.Pieces, o["piece"], WorldTables.Pieces["green-1"]);
                         once = Kinstone(place);
+                        break;
+                    case "light":
+                        look = LightLook(o);
+                        item = LightColor(o);
+                        amount = o["always"] == "1" ? 1 : 0;
+                        var size = LightSize(o);
+                        w = size[0];
+                        h = size[1];
+                        px = x * 16 + w * 8;
+                        py = y * 16 + h * 8;
                         break;
                     case "crest":
                         var named = Or(o["name"], Or(world.RegionOf(key), "Wind crest"));

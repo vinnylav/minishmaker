@@ -82,6 +82,7 @@ namespace MinishMaker.UI
             showPanel = new ShowPanel("Show on the board", "showboard") { Visible = false };
             foreach (var box in new[] { showPictures, showGrid, showCaves, showOriginal, showEntrances, showContents, showShrink, showWalls }) showPanel.Add(box);
             SetUpCollision(showPanel);
+            main.AddTimePreview(showPanel);
             showPanel.Add(showReach);
             showPanel.Add(showLines);
             showPanel.Add(Heading("Sketch strength"));

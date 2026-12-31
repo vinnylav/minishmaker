@@ -24,6 +24,7 @@ There is no release to download yet. You need your own ROM. No game data is incl
 - Auto edges: draw a path, water or cliffs, and the edges and corners follow
 - Teach Auto edges your own edges from a patch that you drew by hand, hills included
 - Auto trees: pick a tree and draw a forest, on the drawing map or as a Forest stroke on the World board
+- Combine the Mine's and Gleerok's tiles, so that both rooms can use both looks
 - A brush that makes any wall climbable
 - Zoom, and a tile panel you can move and resize
 - Show collision: blocked tiles, water, holes and one-way ledges
@@ -39,6 +40,7 @@ There is no release to download yet. You need your own ROM. No game data is incl
 - Dungeons of your own: bosses, small and big keys, boss doors, maps and compasses
 - Kinstones to hide, count and fuse, and fusions that open something anywhere in the world
 - Wind crests and the ocarina, to fly around your own world map
+- Day and night, with an ocarina that sets the time, lights that shine after dark, and a preview of any hour
 - Cutscenes, and music and light for each room
 
 **Playing it**

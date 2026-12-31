@@ -63,3 +63,10 @@
 - Tile lists: after "Bottom layer" or "Top layer" under View, the tiles of the other layer could not be picked, even in the next room that you opened. Both lists always work now, and opening the list of a hidden layer shows that layer on the map again.
 - Auto edges never puts down a tile that shows pink in the room you are in. Rooms of one area can load different pictures for the same tiles, and it now learns for each kind of room by itself.
 - Edit > "Clean Up Pink Tiles In This Room" replaces every pink tile with the ground around it: pink in water becomes water again, with its banks. Ctrl + Z takes it back.
+- Edit > "Combine Mine And Gleerok Tiles": the Mine (10) and the Gleerok room (51) get each other's tiles, with their colors, as many as the game can show. What you drew keeps its look. "Find" > "Added from the other room" in the tile list shows the new ones. Walls and lava stop or hurt Link as they should on either layer. The same menu item takes them apart again.
+- In the Gleerok room, Link no longer disappears under the floor.
+- Day and night: a whole day takes 24 minutes, so a minute is an hour in the game. Outdoors the light changes slowly through dawn, day, dusk and night, and caves, houses and dungeons stay as they are. It is on in every world. "Day and night" on the World board, or the button in the Room tab, changes the length, sets when a new game starts, or turns it off.
+- Ocarina of Wind: on a wind crest or a note tile Link can also set the time to dawn, day, dusk or night. It stays that time until he picks another, or "Auto" to let time go on.
+- "There" on characters, enemies and other things: always, only by day or only by night. The signals "day", "night", "dusk" and "dawn" work for gates, rules and cutscenes, and a room can have its own music at night.
+- Lights: a lamp's glow or a lit window, in yellow, white or blue, that shines once it gets dark. They are under Lights in the list of things. Characters near one get brighter.
+- "Time of day" under Show: a slider that shows your room and the World board at any hour, with the lights on. Play begins at that hour while it is ticked.

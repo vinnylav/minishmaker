@@ -81,7 +81,7 @@ namespace MinishMaker.UI
         }
 
         /// <summary>Whether other fields come or go with this one.</summary>
-        public static bool ShowsMore(string key, string was, string now) { return (key == "fuse" && (was == "") != (now == "")) || (key == "need" && (was == "" || was == "0") != (now == "" || now == "0")); }
+        public static bool ShowsMore(string key, string was, string now) { return (key == "look" && (was == "window") != (now == "window")) || (key == "fuse" && (was == "") != (now == "")) || (key == "need" && (was == "" || was == "0") != (now == "" || now == "0")); }
 
         /// <summary>The fields of a thing on the map, or null if it has none.</summary>
         public static List<Field> Of(string name, KeyValuePair<string, string>[] scenes, WorldLayout.Settings set)
@@ -224,6 +224,17 @@ namespace MinishMaker.UI
                         Field.Pick("hide", "Hidden", Hiding), There, When, Unless,
                         Field.Note("Link finds it once, and it counts. The Map page of his menu shows how many he has found, and a character can wait for a number of them.")
                     };
+                case "light":
+                    bool window = set["look"] == "window";
+                    return new[]
+                    {
+                        Field.Pick("look", "Kind", Field.Pairs("lamp", "Glow of a lamp", "small", "Small glow", "window", "Lit window"), "lamp"),
+                        Field.Pick("color", "Color", Field.Pairs("warm", "Warm yellow", "white", "White", "blue", "Blue"), "warm"),
+                        window ? Field.Number("w", "Tiles wide", 1, 4) : null, window ? Field.Number("h", "Tiles high", 1, 4) : null,
+                        Field.Tick("always", "Shines by day too"),
+                        Field.Note("It gets brighter as it gets dark. Draw the lamp or window itself with tiles, and put the light on top. Tick \"Time of day\" under Show to see it."),
+                        When, Unless
+                    }.Where(f => f != null).ToList();
                 case "crest":
                     return new List<Field>
                     {
@@ -326,7 +337,7 @@ namespace MinishMaker.UI
             Field.Pick("minutes", "A whole day and night takes", Field.Pairs("0", "No night: it is always day", "6", "6 minutes", "12", "12 minutes", "24", "24 minutes (a minute is an hour)", "48", "48 minutes", "72", "72 minutes", "120", "2 hours"), WorldLayout.UsualDay.ToString()),
             Field.Pick("start", "A new game starts at", Enumerable.Range(0, 24).Select(h => new KeyValuePair<string, string>(h.ToString("00") + ":00", h + ":00" + (h == 6 ? " (sunrise)" : h == 7 ? " (morning)" : h == 12 ? " (noon)" : h == 19 ? " (sunset)" : h == 20 ? " (night)" : ""))).ToArray(), "07:00"),
             Field.Note("It gets light from 5:00 to 7:00 and dark from 18:00 to 20:00. The clock stands still in menus, conversations and cutscenes."),
-            Field.Note("Link changes the time with the Ocarina of Wind: he plays it on a wind crest or on a note tile, and picks between flying and bringing the night or the day."),
+            Field.Note("Link changes the time with the Ocarina of Wind: he plays it on a wind crest or on a note tile and picks dawn, day, dusk or night. It then stays that time until he picks another, or \"Auto\" to let time go on."),
             Field.Note("Characters, enemies and other things have a field \"There\", for only by day or only by night. The signals \"day\", \"night\", \"dusk\" and \"dawn\" work for gates, rules and cutscenes. A room can have its own music at night, in the Room tab."),
         };
 
