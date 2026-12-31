@@ -65,6 +65,7 @@ namespace MinishMaker.UI
         {
             if (tileMaps == null || currentRoom == null || standIns[0] == null) return;
             bool any = false;
+            listsAdded = OnlyAdded;
             for (int i = 0; i < 2; i++)
             {
                 var box = i == 0 ? topTileGridBox : bottomTileGridBox;
@@ -72,7 +73,7 @@ namespace MinishMaker.UI
                 if (ifNeeded && shownColumns[i] == columns) continue;
                 any = true;
                 shownColumns[i] = columns;
-                var cells = Cells(standIns[i], pinkTiles[i], columns);
+                var cells = Cells(standIns[i], pinkTiles[i], columns, OnlyAdded ? currentRoom.Mix : null, i + 1);
                 int picked = box.SelectedIndex;
                 var old = box.Image;
                 box.ShowTiles(Picture(tileMaps[i], cells, columns), cells, standIns[i], picked);
@@ -82,10 +83,11 @@ namespace MinishMaker.UI
         }
 
         /// <summary>The tile in each place of the list, or -1 for a gap.</summary>
-        int[] Cells(int[] stand, bool[] pink, int columns)
+        int[] Cells(int[] stand, bool[] pink, int columns, MixedTiles added, int layer)
         {
             bool hide = blanksButton.Checked, noPink = pinkButton.Checked;
             Func<int, bool> shown = t => stand[t] >= 0 && (!hide || stand[t] == t) && !(noPink && pink[t]);
+            if (added != null) { shown = t => stand[t] >= 0 && IsAdded(added, layer, t); hide = true; }
             if (wrapButton.Checked)
             {
                 var all = Enumerable.Range(0, stand.Length).Where(shown).ToList();

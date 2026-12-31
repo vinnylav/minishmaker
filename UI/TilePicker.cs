@@ -38,11 +38,12 @@ namespace MinishMaker.UI
             pickerFind.Items.AddRange(Collision.Sorts);
             pickerFind.Items.Add(AddedTiles);
             pickerFind.SelectedIndex = 0;
-            pickerFind.SelectedIndexChanged += (s, e) => FindTiles();
+            pickerFind.SelectedIndexChanged += (s, e) => { if (OnlyAdded != listsAdded) LayOutTiles(); if (pickerFind.SelectedIndex <= 0 || !OnlyAdded) FindTiles(); };
             pickerBar.Items.AddRange(new ToolStripItem[] { pickerButton, pickerViews, new ToolStripLabel("Find:"), pickerFind });
             SetUpTileLayout();
             tilePanel.Controls.Add(pickerBar);
             tilePanel.Controls.SetChildIndex(pickerBar, 1); // between the tabs and the handle
+            SetUpAddedNote();
 
             foreach (var box in new[] { topTileGridBox, bottomTileGridBox })
             {
@@ -97,22 +98,22 @@ namespace MinishMaker.UI
                     if (((ToolStripMenuItem)pickerViews.DropDownItems[i]).Checked) show |= (Collision.Show)(1 << i);
                 list.Draw(g, show, 16, part);
             }
-            if (sort == AddedTiles) DimOwn(g, layer, part);
-            else if (sort != null) list.Dim(g, sort, 16, part);
+            if (sort != null && sort != AddedTiles) list.Dim(g, sort, 16, part);
         }
 
         /// <summary>Darkens the other tiles, says how many there are, and goes to the first one.</summary>
         void FindTiles()
         {
             DrawLists();
+            ShowAddedNote();
             if (pickerFind.SelectedIndex <= 0) { statusText.Text = ""; return; }
             int layer = tileTabControl.SelectedTab == topTileTab ? 1 : 2;
             var list = TileList(layer);
             if (list == null) return;
             var sort = (string)pickerFind.SelectedItem;
-            var found = sort == AddedTiles ? AddedPlaces(layer) : list.Find(sort);
+            if (sort == AddedTiles) { statusText.Text = addedText.Text; return; }
+            var found = list.Find(sort);
             string where = layer == 1 ? "top" : "bottom";
-            if (sort == AddedTiles && currentRoom.Mix == null) { statusText.Text = "This room has only its own tiles. Edit > \"Combine Mine And Gleerok Tiles\" adds the other room's to the Mine and to Gleerok."; return; }
             statusText.Text = found.Count == 0 ? "No " + where + " tile of this area is of the sort \"" + sort + "\"."
                 : found.Count + " " + where + (found.Count == 1 ? " tile of this area is" : " tiles of this area are") + " of the sort \"" + sort + "\".";
             if (found.Count == 0) return;
