@@ -126,6 +126,7 @@
     <Compile Include="UI\Details.cs" />
     <Compile Include="UI\Things.cs" />
     <Compile Include="UI\Originals.cs" />
+    <Compile Include="UI\OriginalMap.cs" />
     <Compile Include="UI\Marks.cs" />
     <Compile Include="UI\Collision.cs" />
     <Compile Include="UI\PlayCheck.cs" />

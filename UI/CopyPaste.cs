@@ -37,7 +37,7 @@ namespace MinishMaker.UI
         Bitmap pastePicture;
         Room pastePictureRoom;
 
-        bool HasSelection { get { return currentRoom != null && selectionRoom == currentRoom && selection.Width > 0; } }
+        bool HasSelection { get { return currentRoom != null && selectionRoom == SeenRoom && selection.Width > 0; } }
 
         void SetUpCopyPaste()
         {
@@ -107,7 +107,7 @@ namespace MinishMaker.UI
 
         void TellSelection()
         {
-            if (HasSelection) statusText.Text = "Selected " + selection.Width + " by " + selection.Height + " tiles. Ctrl + C copies, Ctrl + X cuts, Del deletes. \"Save as stamp\" keeps it for later.";
+            if (HasSelection) statusText.Text = "Selected " + selection.Width + " by " + selection.Height + (ShowsOriginal ? " tiles of the original. Ctrl + C copies them, \"Put in my map\" puts them on the same place in yours." : " tiles. Ctrl + C copies, Ctrl + X cuts, Del deletes.") + " \"Save as stamp\" keeps it for later.";
         }
 
         /// <summary>True if this press of the mouse selects or pastes, so that it must not draw or pick a tile.</summary>
@@ -115,7 +115,7 @@ namespace MinishMaker.UI
         {
             int at = mapGridBox.HoverIndex;
             if (at < 0) return false;
-            var tile = new Point(at % currentRoom.roomSize.X, at / currentRoom.roomSize.X);
+            var tile = new Point(at % SeenRoom.roomSize.X, at / SeenRoom.roomSize.X);
             if (pasting)
             {
                 if (button == MouseButtons.Left) PasteAt(PasteCorner(tile));
@@ -129,7 +129,7 @@ namespace MinishMaker.UI
             }
             if (!selectButton.Checked || button != MouseButtons.Left) return false;
             selecting = true;
-            selectionRoom = currentRoom;
+            selectionRoom = SeenRoom;
             selectFrom = tile;
             selection = new Rectangle(tile, new Size(1, 1));
             mapGridBox.SelectedIndex = -1;
@@ -151,8 +151,8 @@ namespace MinishMaker.UI
         {
             if (currentRoom == null) return;
             selectButton.Checked = true;
-            selectionRoom = currentRoom;
-            selection = new Rectangle(0, 0, currentRoom.roomSize.X, currentRoom.roomSize.Y);
+            selectionRoom = SeenRoom;
+            selection = new Rectangle(0, 0, SeenRoom.roomSize.X, SeenRoom.roomSize.Y);
             mapGridBox.Invalidate();
             TellSelection();
         }
@@ -181,7 +181,7 @@ namespace MinishMaker.UI
         {
             var piece = new Piece { W = box.Width, H = box.Height, Area = currentArea };
             foreach (int layer in ShownLayers())
-                piece.Tiles[layer - 1] = PointsOf(box).Select(p => currentRoom.GetTileData(layer, (p.Y * currentRoom.roomSize.X + p.X) * 2)).ToArray();
+                piece.Tiles[layer - 1] = PointsOf(box).Select(p => SeenRoom.GetTileData(layer, (p.Y * SeenRoom.roomSize.X + p.X) * 2)).ToArray();
             return piece;
         }
 
@@ -189,13 +189,13 @@ namespace MinishMaker.UI
         {
             if (!NeedSelection()) return false;
             var piece = copied = PieceOf(selection);
-            statusText.Text = "Copied " + piece.W + " by " + piece.H + " tiles. Ctrl + V pastes them.";
+            statusText.Text = "Copied " + piece.W + " by " + piece.H + (ShowsOriginal ? " tiles of the original. Ctrl + V goes back to your map and pastes them there." : " tiles. Ctrl + V pastes them.");
             return true;
         }
 
         void CutSelection()
         {
-            if (!CopySelection()) return;
+            if (!CopySelection() || ShowsOriginal) return; // from the original it is a copy
             DeleteSelection();
             statusText.Text = "Cut " + copied.W + " by " + copied.H + " tiles. Ctrl + V pastes them.";
         }
@@ -203,6 +203,7 @@ namespace MinishMaker.UI
         /// <summary>Empties the top layer, and covers the ground with the commonest ground tile around the box.</summary>
         void DeleteSelection()
         {
+            if (ShowsOriginal) { statusText.Text = "This is the original map, so nothing changes here. F6 goes back to yours."; return; }
             if (!NeedSelection()) return;
             int w = currentRoom.roomSize.X;
             var cells = new List<Stroke.Cell>();
@@ -235,6 +236,7 @@ namespace MinishMaker.UI
         {
             if (currentRoom == null) return;
             if (copied == null) { statusText.Text = "Nothing is copied yet. Select tiles and press Ctrl + C."; return; }
+            ShowOwn();
             placeButton.Checked = bucketButton.Checked = selectButton.Checked = stampButton.Checked = false;
             held = copied;
             pastePicture = null;

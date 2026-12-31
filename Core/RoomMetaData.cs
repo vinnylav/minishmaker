@@ -204,14 +204,15 @@ namespace MinishMaker.Core
             }
         }
 
-        public RoomMetaData(int areaIndex, int roomIndex)
+        /// <summary>With `fromRom`, what is saved in the project is left out.</summary>
+        public RoomMetaData(int areaIndex, int roomIndex, bool fromRom = false)
         {
-            LoadMetaData(areaIndex, roomIndex);
+            LoadMetaData(areaIndex, roomIndex, fromRom);
         }
 
-        private void LoadMetaData(int areaIndex, int roomIndex)
+        private void LoadMetaData(int areaIndex, int roomIndex, bool fromRom)
         {
-            areaPath = Project.Instance.projectPath + "/Areas/Area " + StringUtil.AsStringHex2(areaIndex);
+            areaPath = Project.Instance.projectPath + (fromRom ? "/no saved files" : "") + "/Areas/Area " + StringUtil.AsStringHex2(areaIndex);
             roomPath = areaPath + "/Room " + StringUtil.AsStringHex2(roomIndex);
 
             var r = ROM.Instance.reader;
