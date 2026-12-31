@@ -91,58 +91,7 @@ namespace MinishMaker.UI
             StartPosition = FormStartPosition.CenterParent;
             KeyPreview = true;
 
-            var bar = new ToolStrip { GripStyle = ToolStripGripStyle.Hidden };
-            Action<string, string, Action> button = (text, tip, act) =>
-            {
-                var b = new ToolStripButton(text) { ToolTipText = tip, DisplayStyle = ToolStripItemDisplayStyle.Text };
-                b.Click += (s, e) => Try(act);
-                bar.Items.Add(b);
-            };
-            button("Add open room", "Puts the room that is open in the main window on the board", AddOpenRoom);
-            button("Add original world", "Places the overworld of your ROM, the way the original game has it", AddOriginalWorld);
-            button("Open everything", "Adds every cave, house and dungeon room of your ROM, with all of its warps as entrances", OpenEverything);
-            button("Fit", "Shows the whole world", FitView);
-            button("Undo", "Ctrl+Z", () => Step(undo, redo));
-            button("Redo", "Ctrl+Y", () => Step(redo, undo));
-            bar.Items.Add(new ToolStripSeparator());
-            SetUpSelecting(bar);
-            bar.Items.Add(new ToolStripSeparator());
-            button("Load sketch", "Shows a picture of your own behind the rooms, or on top of them", LoadSketch);
-            button("Remove sketch", "Takes the picture away", RemoveSketch);
-            bar.Items.Add(new ToolStripSeparator());
-            button("Save", "Ctrl+S", SaveWorld);
-            button("Save picture", "Saves the whole board as a PNG", SavePicture);
-            button("Pack to send", "Makes a zip with your rooms and this board, without the ROM", Pack);
-
-            var side = new Panel { Dock = DockStyle.Right, Width = 264, Padding = new Padding(8) };
-            var newRegion = new Button { Text = "New region", Dock = DockStyle.Top, Height = 30 };
-            newRegion.Click += (s, e) => Try(NewRegion);
-            side.Controls.Add(checks);
-            side.Controls.Add(Heading("Checks"));
-            side.Controls.Add(moveSketch);
-            side.Controls.Add(sketchOnTop);
-            side.Controls.Add(opacity);
-            side.Controls.Add(Heading("Sketch strength"));
-            side.Controls.Add(showLines);
-            SetUpCollision(side);
-            side.Controls.Add(showWalls);
-            side.Controls.Add(showShrink);
-            side.Controls.Add(showContents);
-            side.Controls.Add(showEntrances);
-            side.Controls.Add(showOriginal);
-            side.Controls.Add(showCaves);
-            side.Controls.Add(showGrid);
-            side.Controls.Add(showPictures);
-            side.Controls.Add(newRegion);
-            side.Controls.Add(regionBox);
-            side.Controls.Add(Heading("Region"));
-            side.Controls.Add(roomLabel);
-            side.Controls.Add(Heading("Room"));
-            Controls.Add(board);
-            Controls.Add(side);
-            Controls.Add(hint);
-            Controls.Add(RoughBar());
-            Controls.Add(bar);
+            SetUpLook();
 
             board.Paint += (s, e) =>
             {
@@ -189,7 +138,7 @@ namespace MinishMaker.UI
                 var note = checks.SelectedItem as Note;
                 if (note != null && note.Room != null) { Select(note.Room); CenterOn(note.Room); }
             };
-            KeyDown += Keys_;
+            KeyDown += (s, e) => { if (!Docked) Keys_(s, e); };
             Shown += (s, e) => { if (!fitted) FitView(); };
             FormClosing += (s, e) =>
             {
@@ -211,7 +160,7 @@ namespace MinishMaker.UI
 
         static Label Heading(string text)
         {
-            return new Label { Text = text, Dock = DockStyle.Top, Height = 26, TextAlign = ContentAlignment.BottomLeft, Font = new Font(DefaultFont, FontStyle.Bold) };
+            return new Label { Text = text, Dock = DockStyle.Top, Height = 26, TextAlign = ContentAlignment.BottomLeft, Font = Theme.Bold };
         }
 
         void Try(Action act)
@@ -291,6 +240,12 @@ namespace MinishMaker.UI
         protected override void OnActivated(EventArgs e)
         {
             base.OnActivated(e);
+            CameToFront();
+        }
+
+        /// <summary>The same for the tab in the main window.</summary>
+        internal void CameToFront()
+        {
             if (MainWindow.currentRoom != null)
                 ForgetTints();
             if (MainWindow.currentRoom != null)
@@ -299,6 +254,7 @@ namespace MinishMaker.UI
             shrinks.Clear();
             walls.Clear();
             RefreshRooms();
+            if (Docked) FitOnce();
         }
 
         public void AddOpenRoom()
@@ -714,7 +670,7 @@ namespace MinishMaker.UI
             return files.Count + " room files packed. The ROM is not in the zip.";
         }
 
-        void Pack()
+        internal void Pack()
         {
             var path = Path.Combine(folder, "world.zip");
             var said = PackTo(path);
@@ -1581,6 +1537,30 @@ namespace MinishMaker.UI
             }
             selected = null;
             Changed();
+        }
+
+        /// <summary>A key that was pressed in the main window while the board covers it. True if it did something here.</summary>
+        internal bool Key(Keys keys)
+        {
+            if (main.ActiveControl != this) // the room list or its search box
+            {
+                if (keys == (Keys.Control | Keys.Z) && !(main.ActiveControl is TextBoxBase)) { Try(() => Step(undo, redo)); return true; }
+                if (keys == (Keys.Control | Keys.Y) && !(main.ActiveControl is TextBoxBase)) { Try(() => Step(redo, undo)); return true; }
+                return false;
+            }
+            var e = new KeyEventArgs(keys);
+            Keys_(this, e);
+            return e.Handled;
+        }
+
+        /// <summary>True if the wheel turned over the board.</summary>
+        internal bool Wheel(int delta)
+        {
+            var at = board.PointToClient(Cursor.Position);
+            if (showPanel.Wheel(delta)) return true;
+            if (!board.ClientRectangle.Contains(at)) return false;
+            BoardWheel(board, new MouseEventArgs(MouseButtons.None, 0, at.X, at.Y, delta));
+            return true;
         }
 
         void Keys_(object sender, KeyEventArgs e)

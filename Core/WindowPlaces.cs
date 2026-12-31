@@ -23,6 +23,7 @@ namespace MinishMaker.Core
         /// <summary>Puts a window where it was last time, and keeps track of it from now on. Call it before the window is shown.</summary>
         public static void Remember(Form window, string name)
         {
+            UI.Theme.Apply(window);
             if (places == null) places = Read();
             Place p;
             if (places.TryGetValue(name, out p))
@@ -34,6 +35,14 @@ namespace MinishMaker.Core
             }
             open[window] = name;
             window.FormClosed += (s, e) => { Save(); open.Remove(window); };
+        }
+
+        /// <summary>Stops keeping track of a window, which has become a part of another one.</summary>
+        public static void Forget(Form window)
+        {
+            if (!open.ContainsKey(window)) return;
+            Save();
+            open.Remove(window);
         }
 
         /// <summary>Writes down every open window. The main window calls it on closing, because the others then just disappear.</summary>

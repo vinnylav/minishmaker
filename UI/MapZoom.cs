@@ -9,7 +9,7 @@ namespace MinishMaker.UI
     public partial class MainWindow : IMessageFilter
     {
         static readonly float[] ZoomSteps = { 0.5f, 1, 1.5f, 2, 3, 4, 6 };
-        ToolStripButton zoomLabel;
+        ToolStripButton zoomLabel, zoomOutButton, zoomInButton;
 
         void SetUpZoom()
         {
@@ -22,9 +22,9 @@ namespace MinishMaker.UI
                 return b;
             };
             toolStrip.Items.Add(new ToolStripSeparator());
-            button("Zoom out", "Ctrl + minus, or Ctrl + mouse wheel", () => StepZoom(-1));
+            zoomOutButton = button("Zoom out", "Ctrl + minus, or Ctrl + mouse wheel", () => StepZoom(-1));
             zoomLabel = button("100%", "Back to actual size (Ctrl + 0)", () => ZoomTo(mapGridBox, 1, Middle(mapPanel)));
-            button("Zoom in", "Ctrl + plus, or Ctrl + mouse wheel", () => StepZoom(1));
+            zoomInButton = button("Zoom in", "Ctrl + plus, or Ctrl + mouse wheel", () => StepZoom(1));
             Application.AddMessageFilter(this);
             Application.AddMessageFilter(new NumberKeys());
             FormClosed += (s, e) => Application.RemoveMessageFilter(this);
@@ -72,13 +72,17 @@ namespace MinishMaker.UI
         {
             const int MouseWheelMessage = 0x20A;
             if (m.Msg != MouseWheelMessage || (ActiveForm != this && (tileWindow == null || ActiveForm != tileWindow))) return false;
+            int turn = (short)((m.WParam.ToInt64() >> 16) & 0xFFFF);
+            if (WorldShowing && ActiveForm == this && worldWindow.Wheel(turn)) return true;
+            if (!WorldShowing && ActiveForm == this && showPanel.Wheel(turn)) return true;
             foreach (var box in new[] { topTileGridBox, bottomTileGridBox, mapGridBox })
             {
+                if (WorldShowing && box.FindForm() == this) continue; // it lies under the board
                 var panel = box.Parent;
                 if (panel == null || !panel.Visible) continue;
                 var spot = panel.PointToClient(Cursor.Position);
                 if (!panel.ClientRectangle.Contains(spot)) continue;
-                Wheel(box, (short)((m.WParam.ToInt64() >> 16) & 0xFFFF), ModifierKeys, spot);
+                Wheel(box, turn, ModifierKeys, spot);
                 return true;
             }
             return false;
@@ -86,6 +90,7 @@ namespace MinishMaker.UI
 
         protected override bool ProcessCmdKey(ref Message msg, Keys keys)
         {
+            if (WorldShowing) return worldWindow.Key(keys) || base.ProcessCmdKey(ref msg, keys);
             if (DrawingKey(keys)) return true;
             switch (keys)
             {

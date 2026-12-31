@@ -73,7 +73,7 @@ namespace MinishMaker.UI
             this.roomPanel = new System.Windows.Forms.Panel();
             this.roomTreeView = new System.Windows.Forms.TreeView();
             this.tilePanel = new System.Windows.Forms.Panel();
-            this.tileTabControl = new System.Windows.Forms.TabControl();
+            this.tileTabControl = new FlatTabs();
             this.topTileTab = new System.Windows.Forms.TabPage();
             this.topTileGridBox = new MinishMaker.UI.GridBoxComponent();
             this.bottomTileTab = new System.Windows.Forms.TabPage();
@@ -322,7 +322,7 @@ namespace MinishMaker.UI
             // 
             this.statusXposText.AutoSize = false;
             this.statusXposText.Name = "statusXposText";
-            this.statusXposText.Size = new System.Drawing.Size(29, 17);
+            this.statusXposText.Size = new System.Drawing.Size(38, 17);
             this.statusXposText.Text = "X:00";
             this.statusXposText.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
             // 
@@ -330,7 +330,7 @@ namespace MinishMaker.UI
             // 
             this.statusYposText.AutoSize = false;
             this.statusYposText.Name = "statusYposText";
-            this.statusYposText.Size = new System.Drawing.Size(29, 17);
+            this.statusYposText.Size = new System.Drawing.Size(38, 17);
             this.statusYposText.Text = "Y:00";
             this.statusYposText.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
             // 
@@ -338,7 +338,7 @@ namespace MinishMaker.UI
             // 
             this.statusAreaIdText.AutoSize = false;
             this.statusAreaIdText.Name = "statusAreaIdText";
-            this.statusAreaIdText.Size = new System.Drawing.Size(60, 17);
+            this.statusAreaIdText.Size = new System.Drawing.Size(78, 17);
             this.statusAreaIdText.Text = "Area Id:00";
             this.statusAreaIdText.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
             // 
@@ -346,7 +346,7 @@ namespace MinishMaker.UI
             // 
             this.statusRoomIdText.AutoSize = false;
             this.statusRoomIdText.Name = "statusRoomIdText";
-            this.statusRoomIdText.Size = new System.Drawing.Size(65, 17);
+            this.statusRoomIdText.Size = new System.Drawing.Size(84, 17);
             this.statusRoomIdText.Text = "Room Id:00";
             this.statusRoomIdText.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
             // 

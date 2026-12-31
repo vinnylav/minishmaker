@@ -159,7 +159,7 @@ namespace MinishMaker.UI
             if (room == null) return "This room is not on the World board yet, so there is no sketch over it.";
             var here = room.Bounds;
             if (world.Rough.Any(r => here.Contains(r.Key))) return "";
-            if (picture == null) return world.SketchPath == "" ? "There is no sketch yet. Use Load sketch in the World window." : "The sketch was moved or deleted: " + world.SketchPath;
+            if (picture == null) return world.SketchPath == "" ? "There is no sketch yet. Load sketch, under Show, picks one." : "The sketch was moved or deleted: " + world.SketchPath;
             return SketchBox(world, picture).IntersectsWith(here) ? "" : "Your sketch does not reach this room on the World board.";
         }
 
@@ -210,6 +210,16 @@ namespace MinishMaker.UI
             boardState = state;
             ShowSketchSettings();
             mapGridBox.Invalidate();
+        }
+
+        /// <summary>The sketch covers the box under the mouse, so it is drawn again, with a dark line inside that shows on white paper too.</summary>
+        void MarksOverSketch(PaintEventArgs e)
+        {
+            mapGridBox.DrawMarks(e);
+            int at = mapGridBox.HoverIndex;
+            if (currentRoom == null || at < 0) return;
+            var p = mapGridBox.GetIndexPoint(at);
+            e.Graphics.DrawRectangle(Pens.Black, p.X + 1, p.Y + 1, 13, 13);
         }
 
         void DrawSketch(Graphics g)

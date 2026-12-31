@@ -1,0 +1,315 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace MinishMaker.UI
+{
+    /// <summary>
+    /// How "Auto edges" reads cliffs. A room is a map of levels: a cliff tile tells which of its sides is lower, and ground that lies
+    /// together is one level. Under a level, the rows of wall down to the lower ground are its wall, however tall that is.
+    /// A cliff tile is then picked by what is lower, level or higher around its place, and by its row in the wall.
+    /// </summary>
+    public partial class AutoTiles
+    {
+        /// <summary>Levels and walls, of a room of the game or of a shape that is being drawn.</summary>
+        internal class Terrain
+        {
+            public int W, H;
+            public int[] Level;
+            public int[] FromBottom;    // the row in a wall, counted from its foot, or -1
+            public int[] Tall;          // how many rows that wall has
+            public sbyte[] Out;         // for a wall that faces the edge of the room: the way it faces, or -1
+            public bool[] Open;         // in a room of the game: open ground. Two places of open ground side by side are one level, whatever was worked out.
+        }
+
+        const int Far = int.MinValue; // a level that is not known: open ground away from any cliff
+
+        static readonly int[] WayX = { 0, 0, -1, 1 }, WayY = { -1, 1, 0, 0 }; // up, down, left, right, as in FlatView
+
+        /// <summary>Where the low side of a cliff tile is, as an index of WayX, or -1.</summary>
+        int Facing(int t)
+        {
+            if (t < 0 || t >= Count || sorts[t] != Cliff) return -1;
+            switch (acts[t]) { case 42: return 1; case 43: return 0; case 44: return 3; case 45: return 2; }
+            return -1;
+        }
+
+        static readonly HashSet<int> StairActs = new HashSet<int> { 38, 52, 63, 80, 81, 82, 83 };
+
+        internal Terrain ReadTerrain(int[] tiles, int w, int h)
+        {
+            int n = w * h;
+            var facing = new int[n];
+            var wall = new bool[n];
+            var stair = new bool[n];
+            var solid = new bool[n];
+            var ground = new bool[n];
+            for (int i = 0; i < n; i++)
+            {
+                int t = tiles[i];
+                facing[i] = Facing(t);
+                wall[i] = facing[i] >= 0;
+                stair[i] = t >= 0 && t < Count && StairActs.Contains(acts[t]);
+                solid[i] = !wall[i] && !stair[i] && (t < 0 || t >= Count || sorts[t] == Cliff || sorts[t] == Solid);
+                ground[i] = !wall[i] && !stair[i] && !solid[i];
+            }
+            var parent = Enumerable.Range(0, n).ToArray();
+            Func<int, int> find = null;
+            find = i => { while (parent[i] != i) { parent[i] = parent[parent[i]]; i = parent[i]; } return i; };
+            Action<int, int> join = (a, b) => { a = find(a); b = find(b); if (a != b) parent[a] = b; };
+            // Walls that stand together are one piece, with the solid tiles right beside them, such as their corners.
+            var joined = new byte[n]; // 1 beside a wall, 2 one further
+            for (int i = 0; i < n; i++)
+            {
+                if (!wall[i]) continue;
+                int x = i % w, y = i / w;
+                for (int d = 0; d < 4; d++)
+                {
+                    if (d == facing[i]) continue;
+                    int a = x + WayX[d], b = y + WayY[d], o = b * w + a;
+                    if (a < 0 || b < 0 || a >= w || b >= h || !(wall[o] || solid[o])) continue;
+                    bool behind = d == (facing[i] ^ 1);
+                    if (wall[o] && facing[o] == (d ^ 1) && !behind) continue; // it faces this way, so one of the two is lower
+                    join(i, o);
+                    if (solid[o]) joined[o] = 1;
+                }
+            }
+            for (int i = 0; i < n; i++)
+                if (joined[i] == 1)
+                    foreach (int o in Next(i, w, h))
+                        if (solid[o] && joined[o] == 0) { joined[o] = 2; join(i, o); }
+
+            // What one piece is to another: the level of the second is the level of the first plus a number.
+            var links = new Dictionary<int, List<KeyValuePair<int, int>>>();
+            Action<int, int, int> link = (a, b, d) =>
+            {
+                if (a == b) return;
+                List<KeyValuePair<int, int>> list;
+                if (!links.TryGetValue(a, out list)) links[a] = list = new List<KeyValuePair<int, int>>();
+                list.Add(new KeyValuePair<int, int>(b, d));
+                if (!links.TryGetValue(b, out list)) links[b] = list = new List<KeyValuePair<int, int>>();
+                list.Add(new KeyValuePair<int, int>(a, -d));
+            };
+            // Open ground belongs to the nearest wall: level with it behind the wall, and one lower in front of it.
+            // Only close to a wall, because the ground of this game often runs around the end of a cliff.
+            const int reach = 3;
+            var owner = new int[n];
+            var off = new int[n];
+            var depth = new int[n];
+            var queue = new Queue<int>();
+            var faces = new sbyte[n];
+            for (int i = 0; i < n; i++) owner[i] = -1;
+            Action<int, int, int> seed = (o, piece, lower) =>
+            {
+                if (owner[o] < 0) { owner[o] = piece; off[o] = lower; depth[o] = 1; queue.Enqueue(o); }
+                else link(owner[o], piece, off[o] - lower);
+            };
+            for (int i = 0; i < n; i++)
+            {
+                faces[i] = -1;
+                if (!wall[i]) continue;
+                int f = facing[i], x = i % w - WayX[f], y = i / w - WayY[f];
+                if (x >= 0 && y >= 0 && x < w && y < h && ground[y * w + x]) seed(y * w + x, find(i), 0);
+                x = i % w + WayX[f]; y = i / w + WayY[f];
+                int steps = 0;
+                while (x >= 0 && y >= 0 && x < w && y < h && solid[y * w + x] && joined[y * w + x] == 0 && steps < 3) { x += WayX[f]; y += WayY[f]; steps++; }
+                if (x < 0 || y < 0 || x >= w || y >= h) { if (steps == 0) faces[i] = (sbyte)f; continue; }
+                int o = y * w + x;
+                if (ground[o]) seed(o, find(i), -1);
+                else if ((wall[o] || joined[o] > 0) && !(steps == 0 && wall[o] && facing[o] == f)) link(find(i), find(o), -1);
+            }
+            while (queue.Count > 0)
+            {
+                int i = queue.Dequeue();
+                foreach (int o in Next(i, w, h))
+                {
+                    if (!ground[o]) continue;
+                    if (owner[o] < 0) { if (depth[i] < reach) { owner[o] = owner[i]; off[o] = off[i]; depth[o] = depth[i] + 1; queue.Enqueue(o); } }
+                    else if (owner[o] != owner[i]) link(owner[i], owner[o], off[i] - off[o]);
+                }
+            }
+            var levels = new Dictionary<int, int>();
+            var pieces = new Dictionary<int, int>();
+            for (int i = 0; i < n; i++) if (wall[i] || joined[i] > 0) Add(pieces, find(i), 1);
+            foreach (var root in pieces.OrderByDescending(s => s.Value).ThenBy(s => s.Key).Select(s => s.Key))
+            {
+                if (levels.ContainsKey(root)) continue;
+                levels[root] = 0;
+                var next = new Queue<int>();
+                next.Enqueue(root);
+                while (next.Count > 0)
+                {
+                    int p = next.Dequeue();
+                    List<KeyValuePair<int, int>> list;
+                    if (!links.TryGetValue(p, out list)) continue;
+                    foreach (var l in list)
+                        if (!levels.ContainsKey(l.Key)) { levels[l.Key] = levels[p] + l.Value; next.Enqueue(l.Key); }
+                }
+            }
+            var t2 = new Terrain { W = w, H = h, Level = new int[n], FromBottom = new int[n], Tall = new int[n], Out = faces, Open = ground };
+            const int far = int.MaxValue / 2;
+            var dist = new int[n];
+            var known = new bool[n];
+            for (int i = 0; i < n; i++)
+            {
+                t2.FromBottom[i] = -1;
+                t2.Level[i] = Far;
+                if (wall[i] || joined[i] > 0) t2.Level[i] = levels[find(i)];
+                else if (owner[i] >= 0) t2.Level[i] = levels[owner[i]] + off[i];
+                known[i] = t2.Level[i] != Far;
+                if (known[i]) queue.Enqueue(i); else dist[i] = far;
+            }
+            // Other solid tiles close by take the nearest level, and the lower one of two. What a wall faces is lower than the wall.
+            while (queue.Count > 0)
+            {
+                int i = queue.Dequeue(), x = i % w, y = i / w;
+                if (dist[i] >= 2) continue;
+                for (int dy = -1; dy <= 1; dy++)
+                    for (int dx = -1; dx <= 1; dx++)
+                    {
+                        int a = x + dx, b = y + dy, o = b * w + a;
+                        if (a < 0 || b < 0 || a >= w || b >= h || known[o] || !solid[o]) continue;
+                        int level = t2.Level[i] - (wall[i] && WayX[facing[i]] == dx && WayY[facing[i]] == dy ? 1 : 0);
+                        if (dist[o] > dist[i] + 1) { dist[o] = dist[i] + 1; t2.Level[o] = level; queue.Enqueue(o); }
+                        else if (dist[o] == dist[i] + 1 && level < t2.Level[o]) t2.Level[o] = level;
+                    }
+            }
+            // Walls: from the foot of a level up to its topmost tile that faces down.
+            for (int x = 0; x < w; x++)
+                for (int y = h - 1; y >= 0; y--)
+                {
+                    int i = y * w + x;
+                    bool down = wall[i] && facing[i] == 1;
+                    if (!(down || solid[i]) || t2.Level[i] == Far || !(y + 1 < h ? t2.Level[i + w] != Far && t2.Level[i] > t2.Level[i + w] : down)) continue;
+                    int rows = 0, last = 0;
+                    while (y - rows >= 0)
+                    {
+                        int o = i - rows * w;
+                        if (t2.Level[o] != t2.Level[i] || !(wall[o] && facing[o] == 1 || solid[o])) break;
+                        rows++;
+                        if (wall[o]) last = rows;
+                    }
+                    if (last == 0)
+                    {
+                        // A column of solid tiles only: a corner piece, if a wall stands right beside it.
+                        bool beside = false;
+                        for (int k = 0; k < Math.Min(rows, 4); k++)
+                            foreach (int o in new[] { i - k * w - 1, i - k * w + 1 })
+                                if (o >= 0 && o < n && o / w == y - k && wall[o] && facing[o] == 1) beside = true;
+                        last = beside ? Math.Min(rows, 4) : 0;
+                    }
+                    for (int k = 0; k < last; k++) { t2.FromBottom[i - k * w] = k; t2.Tall[i - k * w] = last; }
+                }
+            return t2;
+        }
+
+        /// <summary>A shape that is being drawn: high inside, and its lowest rows are the wall.</summary>
+        internal static Terrain MaskTerrain(bool[] mask, int w, int h, int tall)
+        {
+            int n = w * h;
+            var t = new Terrain { W = w, H = h, Level = new int[n], FromBottom = new int[n], Tall = new int[n], Out = new sbyte[n] };
+            for (int i = 0; i < n; i++) { t.Level[i] = mask[i] ? 1 : 0; t.FromBottom[i] = -1; t.Out[i] = -1; }
+            for (int x = 0; x < w; x++)
+                for (int y = h - 2; y >= 0; y--)
+                {
+                    int i = y * w + x;
+                    if (!mask[i] || mask[i + w]) continue;
+                    int rows = 0;
+                    while (y - rows >= 0 && mask[i - rows * w]) rows++;
+                    // A column that is shorter than the wall keeps a row for the rim, if it can.
+                    int wallRows = Math.Min(tall, rows > 1 && rows <= tall && y - rows >= 0 ? rows - 1 : rows);
+                    for (int k = 0; k < wallRows; k++) { t.FromBottom[i - k * w] = k; t.Tall[i - k * w] = wallRows; }
+                }
+            return t;
+        }
+
+        // How a place of high ground looks to the tile that stands there:
+        // bit 0 is set; bits 1 to 5 are its row in a wall; then two bits for each of the eight places around it, in the order of FlatView:
+        // 0 lower, 1 level, 2 higher; then one bit each for a wall to its left and to its right.
+        const int BandAt = 1, AroundAt = 6, WallBesideAt = 22;
+
+        static int HighPattern(Terrain t, int x, int y)
+        {
+            int i = y * t.W + x, p = 1;
+            if (t.FromBottom[i] >= 0) p |= 1 + Math.Min(3, t.FromBottom[i]) * 4 + Math.Min(3, t.Tall[i] - 1 - t.FromBottom[i]) << BandAt;
+            for (int k = 0; k < 8; k++)
+            {
+                int a = x + FlatView[k][0], b = y + FlatView[k][1], rel = 1;
+                if (a < 0 || b < 0 || a >= t.W || b >= t.H)
+                {
+                    // Past the edge of a room everything goes on as it was, but a wall that faces the edge has lower ground there.
+                    int f = t.Out[i];
+                    if (f >= 0 && (f < 2 ? FlatView[k][1] == WayY[f] : FlatView[k][0] == WayX[f])) rel = 0;
+                }
+                else
+                {
+                    int o = b * t.W + a;
+                    rel = t.Level[o] == Far || t.Level[i] == Far || t.Level[o] == t.Level[i] ? 1 : t.Level[o] < t.Level[i] ? 0 : 2;
+                    // No cliff stands between two places of open ground, so a step there is only where two readings met.
+                    if (rel != 1 && t.Open != null && t.Open[i] && t.Open[o] && (k < 4 || t.Open[y * t.W + a] || t.Open[b * t.W + x])) rel = 1;
+                    if ((k == 2 || k == 3) && rel == 1 && t.FromBottom[o] >= 0) p |= 1 << WallBesideAt + k - 2;
+                }
+                p |= rel << AroundAt + 2 * k;
+            }
+            return p;
+        }
+
+        static int HighKey(int band, int[] around)
+        {
+            int p = 1 | band << BandAt;
+            for (int k = 0; k < 8; k++) p |= around[k] << AroundAt + 2 * k;
+            return p;
+        }
+
+        /// <summary>True for a place that needs a cliff tile: in a wall, or with lower ground beside it.</summary>
+        static bool HighEdge(int p)
+        {
+            if ((p & 1) == 0) return false;
+            if ((p >> BandAt & 31) != 0) return true;
+            for (int k = 0; k < 8; k++) if ((p >> AroundAt + 2 * k & 3) == 0) return true;
+            return false;
+        }
+
+        /// <summary>How unlike two places are.</summary>
+        static double HighApart(int p, int q)
+        {
+            double apart = 0;
+            int a = p >> BandAt & 31, b = q >> BandAt & 31;
+            if ((a == 0) != (b == 0)) apart += 12;
+            else if (a != 0) apart += 3 * Math.Abs((a - 1) / 4 - (b - 1) / 4) + 3 * Math.Abs((a - 1) % 4 - (b - 1) % 4);
+            for (int k = 0; k < 8; k++)
+                if ((p >> AroundAt + 2 * k & 3) != (q >> AroundAt + 2 * k & 3)) apart += k < 4 ? 4 : 2;
+            for (int k = 0; k < 2; k++)
+                if ((p >> WallBesideAt + k & 1) != (q >> WallBesideAt + k & 1)) apart += 2;
+            return apart;
+        }
+
+        /// <summary>The pattern of every place of a room of the game, or 0 where no cliff tile is needed.</summary>
+        internal int[] HighPatterns(int[] tiles, int w, Dictionary<int, int> talls = null)
+        {
+            var t = ReadTerrain(tiles, w, tiles.Length / w);
+            if (talls != null) for (int i = 0; i < tiles.Length; i++) if (t.FromBottom[i] == 0 && t.Tall[i] <= 4) Add(talls, t.Tall[i], 1);
+            var ps = new int[tiles.Length];
+            for (int i = 0; i < ps.Length; i++)
+            {
+                int p = HighPattern(t, i % w, i / w);
+                if (HighEdge(p)) ps[i] = p;
+            }
+            return ps;
+        }
+
+        /// <summary>For tests: draws the cliffs of a room again from its levels alone.</summary>
+        internal int[] Rebuild(Family f, int[] tiles, int w, int[] patterns)
+        {
+            var result = (int[])tiles.Clone();
+            var open = new Dictionary<int, Choice>();
+            for (int i = 0; i < tiles.Length; i++)
+            {
+                if (tiles[i] >= 0 && tiles[i] < Count && f.Member[tiles[i]]) result[i] = plain;
+                if (patterns[i] != 0) open[i] = f.Learned.For(patterns[i]);
+            }
+            if (open.Count > 0) Solve(f, result, w, tiles.Length / w, open);
+            return result;
+        }
+    }
+}

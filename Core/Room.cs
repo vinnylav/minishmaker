@@ -533,6 +533,9 @@ namespace MinishMaker.Core
             metadata.RemoveChestData(data);
         }
 
+        /// <summary>The bottom layer as the original game has it, whatever was drawn since. Null if there is none.</summary>
+        public int[] OriginalGround(int areaIndex, out int width) { return metadata.OriginalGround(areaIndex, Index, out width); }
+
         public List<ObjectData>[] OriginalLists() { return metadata.OriginalLists(); }
 
         public List<ObjectData> GetList1Data()
