@@ -115,7 +115,7 @@ namespace MinishMaker.UI
                 Ground = Collision.GroundOf(room, r.Area, ClimbIn(r.Area, r.Room)),
                 Drawn = changed(DataType.bg1Data) || changed(DataType.bg2Data),
                 Enemies = world.Things.Any(t => t.Room == r.Id && Thing.Find(t.Name) != null && Thing.Find(t.Name).Enemy && !Thing.Find(t.Name).Lasting),
-                KeyRing = KeyRingOf(r.Area)
+                KeyRing = world.DungeonOf(r.Id) == "" ? KeyRingOf(r.Area) : 1000 + world.Dungeons().Select(WorldLayout.Same).ToList().IndexOf(world.DungeonOf(r.Id))
             };
             if (keep || changed(DataType.chestData))
                 foreach (var c in room.GetChestData().TakeWhile(c => c.type != 0).Where(c => c.type == 2 || c.type == 3))
@@ -182,6 +182,9 @@ namespace MinishMaker.UI
                 case ItemType.PowerBracelets: return "bracelets";
                 case ItemType.RockBreaker: return "rock-breaker";
                 case ItemType.SmallKey: return "small-key";
+                case ItemType.BigKey: return "big-key";
+                case ItemType.DungeonMap: return "dungeon-map";
+                case ItemType.Compass: return "compass";
                 case ItemType.Ocarina: return "ocarina";
                 case ItemType.KinstoneX: return WorldTables.Pieces.Where(p => p.Value == more).Select(p => "kinstone-" + p.Key).FirstOrDefault();
                 default: return null;
