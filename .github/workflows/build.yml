@@ -2,6 +2,7 @@
 name: Build
 on:
   push:
+    branches: ['**'] # not tags
   pull_request:
   workflow_dispatch:
 # Only the newest push of a branch waits its turn, so an older build can't be published after a newer one.
