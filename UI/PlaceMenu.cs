@@ -307,6 +307,7 @@ namespace MinishMaker.UI
 
         void ChestsChanged()
         {
+            MatchChests();
             Project.Instance.AddPendingChange(new ChestDataChange(currentArea, currentRoom.Index));
             if (chestEditor != null) chestEditor.SetData(currentRoom.GetChestData());
             if (worldWindow != null) worldWindow.PlaceRoom(currentArea, currentRoom.Index);

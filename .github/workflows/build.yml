@@ -51,6 +51,16 @@ jobs:
           if ($LASTEXITCODE) { exit 1 }
           & play\PlayTest.exe | Out-Host
           exit $LASTEXITCODE
+      - name: Keep the numbers of item spots
+        shell: pwsh
+        timeout-minutes: 3
+        run: |
+          Copy-Item -Recurse bin/Release spots
+          $csc = Join-Path (Split-Path (Get-Command msbuild).Source) "Roslyn\csc.exe"
+          & $csc /nologo /out:spots\SpotTest.exe /r:spots\MinishMaker.exe /r:System.Drawing.dll test\SpotTest.cs
+          if ($LASTEXITCODE) { exit 1 }
+          & spots\SpotTest.exe spots\project | Out-Host
+          exit $LASTEXITCODE
       - name: Make backups and go back to them
         shell: pwsh
         timeout-minutes: 3

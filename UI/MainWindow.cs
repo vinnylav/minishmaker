@@ -838,6 +838,7 @@ namespace MinishMaker.UI
 
         public void SaveQuietly()
         {
+            NumberChests();
             if (worldWindow != null)
                 worldWindow.SaveIfChanged();
             Project.Instance.StartSave();

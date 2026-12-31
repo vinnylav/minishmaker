@@ -623,7 +623,9 @@ namespace MinishMaker.UI
             lastEdit = null;
             var path = world.SketchPath;
             int was = world.Fills;
+            int next = world.NextSpot;
             world = WorldLayout.Parse(from.Pop());
+            world.NextSpot = Math.Max(next, world.NextSpot); // the number of a spot that is gone is never used again
             StepFills(was);
             pending = null;
             if (world.SketchPath != path) LoadSketchPicture();
@@ -633,6 +635,7 @@ namespace MinishMaker.UI
 
         void Changed()
         {
+            ItemSpots.GiveNumbers(world);
             CheckAgain();
             main.ShowDetails();
         }
@@ -667,7 +670,7 @@ namespace MinishMaker.UI
         /// <summary>For when the project behind it was replaced.</summary>
         public void CloseWithoutSaving() { dirty = false; Close(); }
 
-        public void SaveIfChanged() { if (dirty) SaveWorld(); }
+        public void SaveIfChanged() { if (dirty || world.NewSpots) SaveWorld(); }
 
         public string PackTo(string path)
         {
@@ -680,6 +683,8 @@ namespace MinishMaker.UI
             using (var zip = ZipFile.Open(path, ZipArchiveMode.Create))
             {
                 zip.CreateEntryFromFile(Path.Combine(folder, WorldLayout.FileName), WorldLayout.FileName);
+                var spots = Path.Combine(folder, ChestSpots.FileName);
+                if (File.Exists(spots)) zip.CreateEntryFromFile(spots, ChestSpots.FileName);
                 foreach (var f in files)
                     zip.CreateEntryFromFile(f, f.Substring(folder.Length).TrimStart('\\', '/').Replace('\\', '/'));
             }

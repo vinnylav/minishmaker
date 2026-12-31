@@ -115,6 +115,8 @@
     <Compile Include="Core\WorldTables.cs" />
     <Compile Include="Core\WorldTrade.cs" />
     <Compile Include="Core\WorldItems.cs" />
+    <Compile Include="Core\ItemSpots.cs" />
+    <Compile Include="UI\ItemSpots.cs" />
     <Compile Include="Core\WorldFile.cs" />
     <Compile Include="Core\Backups.cs" />
     <Compile Include="Core\CrashReport.cs" />
