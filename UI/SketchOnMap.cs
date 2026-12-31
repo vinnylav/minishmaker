@@ -159,7 +159,7 @@ namespace MinishMaker.UI
             if (room == null) return "This room is not on the World board yet, so there is no sketch over it.";
             var here = room.Bounds;
             if (world.Rough.Any(r => here.Contains(r.Key))) return "";
-            if (picture == null) return world.SketchPath == "" ? "There is no sketch yet. Use Load sketch in the World window." : "The sketch was moved or deleted: " + world.SketchPath;
+            if (picture == null) return world.SketchPath == "" ? "There is no sketch yet. Load sketch, under Show, picks one." : "The sketch was moved or deleted: " + world.SketchPath;
             return SketchBox(world, picture).IntersectsWith(here) ? "" : "Your sketch does not reach this room on the World board.";
         }
 

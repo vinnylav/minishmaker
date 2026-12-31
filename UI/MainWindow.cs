@@ -65,6 +65,7 @@ namespace MinishMaker.UI
 
         public MainWindow()
         {
+            Theme.Start();
             InitializeComponent();
             worldMenuItem = new ToolStripMenuItem("World", null, (s, e) => OpenWorld()) { ShortcutKeys = Keys.Control | Keys.W };
             windowToolStripMenuItem.DropDownItems.Add(worldMenuItem);
@@ -77,6 +78,7 @@ namespace MinishMaker.UI
             SetUpTilePanel();
             SetUpPicker();
             SetUpUpdating();
+            SetUpShell();
             WindowPlaces.Remember(this, "main");
             EnableEditor(false);
             UpdateWindowTitle();
@@ -439,6 +441,8 @@ namespace MinishMaker.UI
             selectedTileData = -1;
             selectedLayer = 2;
             LoadMaps();
+            roomTab.Text = "Room";
+            ShowWorld(false);
         }
 
         private void EnableEditor(bool enabled)
@@ -467,6 +471,7 @@ namespace MinishMaker.UI
             areaToolStripButton.Enabled = enabled;
             objectPlacementToolStripButton.Enabled = enabled;
             warpToolStripButton.Enabled = enabled;
+            ShellEnabled(enabled);
         }
 
         private void BuildProject()
@@ -833,14 +838,8 @@ namespace MinishMaker.UI
         {
             if (Project.Instance == null || !Project.Instance.Loaded)
                 return null;
-            if (worldWindow == null)
-            {
-                worldWindow = new WorldWindow(this, Project.Instance.projectPath);
-                worldWindow.FormClosed += (s, e) => { worldWindow = null; placeButton.Checked = false; ForgetSavedSketch(); mapGridBox.Invalidate(); };
-                WindowPlaces.Remember(worldWindow, "world");
-                worldWindow.Show(); // not owned by this window, so that either can be in front
-            }
-            worldWindow.Activate();
+            if (worldWindow == null) MakeWorld();
+            if (ownWorldItem.Checked) worldWindow.Activate(); else ShowWorld(true);
             return worldWindow;
         }
 
@@ -926,6 +925,7 @@ namespace MinishMaker.UI
                     topTileTab.Enabled = false;
                     break;
             }
+            SyncLayers();
         }
 
         private void discardRoomChangesToolStripMenuItem_Click(object sender, EventArgs e)
@@ -1079,6 +1079,8 @@ namespace MinishMaker.UI
 
             currentArea = areaId;
             currentRoom = room;
+            NameRoomTab();
+            ShowWorld(false);
 
             selectedTileData = -1;
             tileTabControl.SelectedIndex = 1; // Reset to bg2

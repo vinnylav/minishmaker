@@ -2,7 +2,7 @@ MinishMaker with a World window, for our hack.
 Based on MinishMaker 0.6.1a by the minishmaker team: https://github.com/minishmaker/minishmaker
 It is under the GNU GPL version 3 (see LICENCE). The changed source is at https://github.com/vinnylav/minishmaker
 
-Run MinishMaker.exe and open your project as usual. The World window is under Window > World (Ctrl+W).
+Run MinishMaker.exe and open your project as usual. World and Room are tabs at the top (Ctrl+W opens World).
 Keep a copy of your project folder before the first use.
 
 New in this version
@@ -14,9 +14,9 @@ New in this version
 - World window: gold lines between beam rings always show, and a shrink spot can be turned into a beam ring.
 - Safer line drawing. If something still goes wrong, the program stays open and writes crash-report.txt next to MinishMaker.exe.
 - World window: right-click any entrance, beam ring or original warp and choose "Show the other end".
-- Drawing map: "Place things" in the toolbar (or Ctrl + right-click a tile) places chests, the hat, beam rings, entrances, bombable walls and the start.
+- Drawing map: "Place things" on the left (or Ctrl + right-click a tile) places chests, the hat, beam rings, entrances, bombable walls and the start.
 - World window: red crosses mark walls that a bomb opens.
-- Drawing map and tile lists: zoom with Ctrl + mouse wheel, from 50% to 600%. The map also has toolbar buttons.
+- Drawing map and tile lists: zoom with Ctrl + mouse wheel, from 50% to 600%. The map also has buttons at the bottom right.
 - "Place things": enemies, pots, statues, rupees and hearts.
 - World window: right-click a shrink spot to show where the nearest entrance in that room leads.
 
@@ -24,7 +24,7 @@ Selecting many rooms (World window): use Box select or Lasso select, or hold Shi
 - "Place things" > "People and quests": the ghost and his quest.
 - "Place things" > "Weapons, food and materials": the Stick, food and materials for the Bag.
 - World window: clicking a room hides every line but its own. Hollow E, O and P circles show what the original rooms have, on the board and the drawing map.
-- "Show collision" (toolbar of the drawing map, and three boxes in the World window) tints blocked tiles, water, holes and one-way ledges.
+- "Show collision" (under Show, on the drawing map and the World board) tints blocked tiles, water, holes and one-way ledges.
 - Drawing map: brush sizes ([ and ]), a paint bucket (Shift replaces everywhere), box select, copy, cut, paste, delete, undo and redo.
 - Drawing map: the Climbable brush. Paint over any wall and Link can climb it in the game. Its picture stays the same.
 - Drawing map: move the tile panel to the left, the right or its own window (drag its top bar, or View > Tile panel), and resize it and the room list by their edges.
@@ -33,7 +33,7 @@ Selecting many rooms (World window): use Box select or Lasso select, or hold Shi
 - World window: "Rough in". Paint roads, water, cliffs and ground across the whole board, then press "Fill rooms" to turn the strokes into tiles. "Tiles" picks which tile each area uses.
 - Help > "Update app": gets the newest version from GitHub. "Update ready" at the top right means there is one.
 - Help > "Update app from a zip": pick a newer MinishMaker-World.zip, still zipped. MinishMaker saves your work, swaps itself for the new version and opens the same room again.
-- "Place things" has a panel beside the drawing map: "This thing" sets up what you clicked, "This room" has music, light and more, and "Cutscenes" has the cutscenes of the room.
+- "Place things" has a panel beside the drawing map: "Things" sets up what you clicked, "Room" has music, light and more, and "Cutscenes" has the cutscenes of the room.
 - "Place things": characters and signs with your own words, switches, floor buttons, gates, big chests, hidden spots, fairies, the Great Fairy, shrink stumps, small keys, and gear such as the glider, bombs, shield and gust jar.
 - Signals join things together. A signal is a name you make up. A switch, a talk, a cutscene or beating all enemies turns it on, and a gate, a character or a cutscene can wait for it.
 - The insides of the tiny Minish houses show on the map. They are one picture, so you can place things in them but not draw.
@@ -51,3 +51,9 @@ Selecting many rooms (World window): use Box select or Lasso select, or hold Shi
 - "Duplicate it..." in the same menu copies original enemies, objects and people, and also your own things, chests and bombable walls. Click where the copy goes.
 - Drawing map: "Auto edges". Pick a path, water or cliff tile and draw, and the edges and corners follow. Cliff tiles draw high ground with walls, plain ground clears paths and water away, and Shift takes away what the tile draws. It works with the paint bucket too. Turn it off to change single tiles on top.
 - World window: "Fill rooms" gives rough strokes their edges and corners, and turns cliff strokes into high ground with walls. The "Auto edges" button there turns this off.
+- New look: dark or light (View > Look), for every window. Every original menu, button, editor and shortcut is still there.
+- The drawing tools are in a strip on the left, and the bar above the map shows only what the picked tool can do. "Show", at the top right, has collision, marks, a grid and the sketch with its settings.
+- World and Room are two tabs of one window. View > "World board in its own window" gives you the separate window back.
+- The panel on the right has Tiles, Things, Room and Cutscenes. Things is a list of everything you can place: pick one and click the map. Esc stops. With nothing picked, a click opens the menu as before.
+- The room list has a search box, and the bucket has a button for "Replace everywhere" (Shift still does it too).
+- Tile lists: "Show what tiles do", "Views", "Hide blanks" and "Fit to width" are under "Options".

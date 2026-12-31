@@ -73,6 +73,7 @@ namespace MinishMaker.UI
             brushButton.Text = "Brush: " + size;
             bucketButton.Checked = selectButton.Checked = placeButton.Checked = false;
             StopPasting();
+            SyncTools();
         }
 
         void StepBrush(int way)
@@ -126,7 +127,7 @@ namespace MinishMaker.UI
             StartClimbing(tile);
             if (StartAuto(tile)) return;
             if (!bucketButton.Checked) { PaintLine(tile, tile); return; }
-            int count = Paint(Matching(tile, (ModifierKeys & Keys.Shift) != 0), selectedTileData, selectedLayer);
+            int count = Paint(Matching(tile, FillsEverywhere), selectedTileData, selectedLayer);
             EndStroke();
             statusText.Text = count == 0 ? "That is already this tile." : "Filled " + count + (count == 1 ? " tile." : " tiles.") + " Ctrl + Z takes it back.";
         }
@@ -293,6 +294,7 @@ namespace MinishMaker.UI
 
         void StepDrawing(bool redo)
         {
+            if (WorldShowing) { worldWindow.StepBack(redo); return; }
             if (currentRoom == null) return;
             if ((placeButton.Checked || marksLast) && worldWindow != null)
             {

@@ -234,6 +234,7 @@ namespace MinishMaker.UI
                 boxTool.Checked = lassoTool.Checked = moveSketch.Checked = false;
                 if (pending != null) CancelDoor();
             }
+            SyncTools();
             hint.Text = kind == 0 ? Help : kind == 'E' ? "Drag to rub out strokes. Rooms keep their tiles." : RoughHelp;
             board.Cursor = kind == 0 ? Cursors.Default : Cursors.Cross;
             board.Invalidate();

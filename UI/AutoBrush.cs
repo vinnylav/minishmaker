@@ -93,7 +93,7 @@ namespace MinishMaker.UI
             autoStart = tile.Y * currentRoom.roomSize.X + tile.X;
             autoPlaces.Clear();
             if (!bucketButton.Checked) { AutoLine(tile, tile); return true; }
-            int count = AutoDraw(Matching(tile, (ModifierKeys & Keys.Shift) != 0));
+            int count = AutoDraw(Matching(tile, FillsEverywhere));
             EndStroke();
             statusText.Text = count == 0 ? "That is already filled." : "Filled, with edges. " + count + (count == 1 ? " tile" : " tiles") + " changed. Ctrl + Z takes it back.";
             return true;

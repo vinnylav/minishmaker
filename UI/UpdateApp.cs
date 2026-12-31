@@ -129,14 +129,14 @@ namespace MinishMaker.UI
         /// <summary>The names of the windows that are open besides this one.</summary>
         string OpenWindows()
         {
-            var names = new[] { worldWindow != null ? "world" : null, chestEditor != null ? "chests" : null, metatileEditor != null ? "metatiles" : null,
+            var names = new[] { worldWindow != null ? "world" : null, WorldShowing ? "worldtab" : null, chestEditor != null ? "chests" : null, metatileEditor != null ? "metatiles" : null,
                 areaEditor != null ? "areas" : null, warpEditor != null ? "warps" : null, objectPlacementEditor != null ? "objects" : null };
             return string.Join(",", names.Where(n => n != null));
         }
 
         void OpenWindows(string[] names)
         {
-            if (names.Contains("world")) OpenWorld();
+            if (names.Contains("world")) { if (ownWorldItem.Checked || names.Contains("worldtab")) OpenWorld(); else Board(); }
             if (names.Contains("chests")) OpenChestEditor();
             if (names.Contains("metatiles")) OpenMetatileEditor();
             if (names.Contains("areas")) OpenAreaEditor();
