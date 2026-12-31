@@ -13,6 +13,7 @@ There is no release to download yet. You need your own ROM. No game data is incl
 - Rough in roads, water, cliffs and ground across the whole board, then fill the rooms underneath
 - Regions, a grid, a sketch of your own behind the board, and box or lasso select
 - See the original warps, shrink spots, bombable walls and room contents
+- Walk through the world: plays it from the start and lists what Link can't reach, what he would need for it, and where he can get stuck
 
 **Drawing map**
 - Brush sizes, paint bucket, select, copy, cut, paste, undo and redo
