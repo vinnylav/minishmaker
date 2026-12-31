@@ -151,7 +151,7 @@ namespace MinishMaker.UI
             else if (c is TextBox) { if (((TextBox)c).BorderStyle == BorderStyle.Fixed3D) ((TextBox)c).BorderStyle = BorderStyle.FixedSingle; }
             else if (c is UpDownBase) { if (((UpDownBase)c).BorderStyle == BorderStyle.Fixed3D) ((UpDownBase)c).BorderStyle = BorderStyle.FixedSingle; }
             else if (c is ComboBox) ((ComboBox)c).FlatStyle = FlatStyle.Flat;
-            else if (c is ListBox) ((ListBox)c).BorderStyle = BorderStyle.FixedSingle;
+            else if (c is ListBox) { if (((ListBox)c).BorderStyle == BorderStyle.Fixed3D) ((ListBox)c).BorderStyle = BorderStyle.FixedSingle; } // setting it again resets its height on mono
             else if (c is TreeView)
             {
                 ((TreeView)c).BorderStyle = BorderStyle.None;
@@ -331,6 +331,7 @@ namespace MinishMaker.UI
             { "auto", "3,3 9,3 9,9 3,9 3,3|11,11 17,11 17,17 11,17 11,11|12,6 14,6 14,8|6,12 6,14 8,14" },
             { "bucket", "8,3 16,11 10,17 2,9 8,3|3,10 15,10|o17,16,1.5" },
             { "select", "3,6 3,3 6,3|9,3 11,3|14,3 17,3 17,6|17,9 17,11|17,14 17,17 14,17|11,17 9,17|6,17 3,17 3,14|3,11 3,9" },
+            { "stamp", "8.5,8.5 8.5,12 4,12 4,15 16,15 16,12 11.5,12 11.5,8.5|o10,5.5,3|4,18 16,18" },
             { "climb", "6,2 6,18|14,2 14,18|6,5 14,5|6,10 14,10|6,15 14,15" },
             { "place", "10,18 5,11 4,8 5,4.5 8,2.3 12,2.3 15,4.5 16,8 15,11 10,18|10,5.5 10,10.5|7.5,8 12.5,8" },
             { "move", "10,2 10,18|2,10 18,10|8,4 10,2 12,4|8,16 10,18 12,16|4,8 2,10 4,12|16,8 18,10 16,12" },

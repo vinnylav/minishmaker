@@ -133,6 +133,9 @@ namespace MinishMaker.Core
             }
         }
 
+        /// <summary>True if parts of the room load other tiles, so that one tile looks different from place to place.</summary>
+        public static bool SwapsTiles(int areaIndex, int room) { return room == 00 && areaIndex == 01 || areaIndex == 02 || areaIndex == 0x15; }
+
         private void DrawLayer(ref Bitmap b, int areaIndex, MetaTileSet metaTiles, byte[] roomData, bool overwrite)
         {
             int pos = 0; //position in roomData
@@ -146,7 +149,7 @@ namespace MinishMaker.Core
                 for (int i = 0; i < metadata.TileWidth; i++)
                 {
                     //hardcoded because there is no easy way to determine which areas use tileswapping
-                    if (Index == 00 && areaIndex == 01 || areaIndex == 02 || areaIndex == 0x15)
+                    if (SwapsTiles(areaIndex, Index))
                     {
                         oldchunks = chunks;
                         chunks = GetChunks(areaIndex, (ushort)(i * 16), (ushort)(j * 16));
