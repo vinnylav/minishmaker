@@ -10,7 +10,7 @@ using MinishMaker.Core;
 namespace MinishMaker.UI
 {
     /// <summary>
-    /// The small drawing board for the picture of an item: 16 by 16 dots in one of the three sets of colors that the game has for things in the Bag.
+    /// The small drawing board for the picture of an item: 16 by 16 dots in one of the three sets of colors that the game has for items.
     /// A picture is 256 digits, row by row, and 0 is see-through.
     /// </summary>
     class ItemPicture : Panel

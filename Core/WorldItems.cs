@@ -24,7 +24,7 @@ namespace MinishMaker.Core
 
         public readonly List<ItemRow> Items = new List<ItemRow>();
         public readonly List<int[]> Recipes = new List<int[]>();
-        /// <summary>The number of each thing of the Bag in this world.</summary>
+        /// <summary>The number of each thing on the Items page in this world.</summary>
         public readonly Dictionary<string, int> Bag = new Dictionary<string, int>(WorldTables.Bag);
         readonly Dictionary<string, string[]> own = new Dictionary<string, string[]>(); // what one is called, and several
 
@@ -52,7 +52,7 @@ namespace MinishMaker.Core
             return quarters / 4 + new[] { "", ".25", ".5", ".75" }[quarters % 4] + (quarters > 4 ? " hearts" : " heart");
         }
 
-        /// <summary>The line on the Bag page: the player's own, or what the item does.</summary>
+        /// <summary>The line on the Items page: the player's own, or what the item does.</summary>
         public static string ItemLine(string key, WorldLayout.Settings o)
         {
             if (o["text"] != "") return Cut(o["text"], BagLine);
@@ -120,7 +120,7 @@ namespace MinishMaker.Core
                 {
                     Row = new[]
                     {
-                        PageText(name, 99), PageText(line, 99), Text(Or(o["found"], "You got {red}" + name + "{white}!\n" + line)), o["words"] != "" ? PageText(Cut(o["words"], BagLine), 99) : 0, Signal(o["sets"]),
+                        PageText(name, 99), PageText(line, 99), Text(Or(o["found"], "You got {red}" + name + "{white}!\n" + line)), o["words"] != "" ? Text(Cut(o["words"], BagLine)) : 0, Signal(o["sets"]),
                         effect != "" ? Number(o, "seconds", 5, 600, 60) : 0, ItemHearts(item.Key, o) * 2, ItemStamina(item.Key, o), effect != "" ? Effects[effect] : 0,
                         WorldTables.ItemColors.ContainsKey(colors) ? colors : 4, flags, enemy, form, chance
                     },
