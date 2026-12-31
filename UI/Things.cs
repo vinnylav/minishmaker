@@ -51,7 +51,7 @@ namespace MinishMaker.UI
             .Concat(Make(false, "Gear on the ground (once)",
                 "sword", "Sword", "white-sword-1", "White Sword (1 copy of Link)", "white-sword-2", "White Sword (2 copies)", "four-sword", "Four Sword (3 copies)", "shield", "Shield", "bombs", "Bombs", "bow", "Bow", "boomerang", "Boomerang", "gust-jar", "Gust jar", "glider", "Glider",
                 "lantern", "Lantern", "cane", "Cane of Pacci", "mole-mitts", "Mole mitts", "boots", "Pegasus boots", "flippers", "Flippers",
-                "bracelets", "Power bracelets", "bottle", "Empty bottle", "bomb-bag", "Bigger bomb bag", "quiver", "Bigger quiver", "wallet", "Bigger wallet"))
+                "bracelets", "Power bracelets", "bottle", "Empty bottle", "bomb-bag", "Bigger bomb bag", "quiver", "Bigger quiver", "wallet", "Bigger wallet", "ocarina", "Ocarina of Wind"))
             .Concat(Make(false, "Weapons, food and materials",
                 "stick", "Stick", "apple", "Apple", "mushroom", "Mushroom", "meat", "Roasted meat", "wood", "Wood", "stone", "Stone", "herb", "Herb"))
             .Concat(Make(false, "People and quests",
@@ -67,6 +67,7 @@ namespace MinishMaker.UI
                 "minecart", "Minecart with rails", "platform", "Moving platform", "rule", "Rule that joins signals"))
             .Concat(Make(false, "a boss or boss door", "boss", "Boss", "boss-door", "Boss door (needs the big key)"))
             .Concat(Make(false, "a fairy or shrink spot", "fairy", "Fairy", "fairy-fountain", "Fairy fountain (four fairies)", "great-fairy", "Great Fairy", "shrink", "Stump that shrinks Link"))
+            .Concat(Make(false, "a kinstone or wind crest", "kinstone", "Kinstone", "crest", "Wind crest"))
             .Concat(Make(false, "a sword teacher, figurine or minigame", "teacher", "Sword teacher", "figurine", "Figurine to find", "figurine-machine", "Figurine machine (takes shells)",
                 "gallery", "Shelf with the figurines", "game", "Someone with a minigame"))
             .Concat(Make(false, "something for sale", "for-sale", "Something for sale"))
@@ -78,6 +79,7 @@ namespace MinishMaker.UI
         {
             { "a sign, switch or gate", "Signs, switches and gates" }, { "a puzzle piece", "Puzzle pieces" }, { "a boss or boss door", "Bosses and boss doors" }, { "a fairy or shrink spot", "Fairies and shrink spots" },
             { "a sword teacher, figurine or minigame", "Sword teachers, figurines and minigames" }, { "something for sale", "Shops" },
+            { "a kinstone or wind crest", "Kinstones and wind crests" },
         };
 
         /// <summary>The kinds of "game-piece", with what goes into its settings.</summary>
@@ -86,7 +88,7 @@ namespace MinishMaker.UI
         static readonly Dictionary<string, string> Marks = new Dictionary<string, string>
         {
             { "sign", "Si" }, { "switch", "Sw" }, { "button", "Bt" }, { "door", "Ga" }, { "key-door", "Ke" }, { "big-chest", "BC" }, { "spot", "..." },
-            { "fairy", "Fa" }, { "fairy-fountain", "FF" }, { "great-fairy", "GF" }, { "shrink", "Sh" }, { "for-sale", "$" },
+            { "fairy", "Fa" }, { "fairy-fountain", "FF" }, { "great-fairy", "GF" }, { "shrink", "Sh" }, { "kinstone", "Ki" }, { "crest", "WC" }, { "for-sale", "$" },
             { "teacher", "Te" }, { "figurine", "Fi" }, { "figurine-machine", "FM" }, { "gallery", "Fs" }, { "game", "Mg" }, { "game-piece", "Mp" },
             { "target", "Ta" }, { "flag", "Fl" }, { "puffling", "Pu" }, { "enemy", "En" },
             { "block", "Bl" }, { "lever", "Le" }, { "pull-lever", "Pl" }, { "torch", "To" }, { "eye", "Ey" }, { "clone", "Cl" }, { "minecart", "Mc" }, { "platform", "Pf" }, { "rule", "Ru" }, { "boss", "Bo" }, { "boss-door", "BD" },
@@ -100,6 +102,12 @@ namespace MinishMaker.UI
             return id == "" ? Short(t.Name) : id.Length > 1 ? id.Substring(0, 2) : id;
         }
 
+        /// <summary>What the lists and menus offer of these: a kinstone comes in three ways. The last part is what it is hidden by.</summary>
+        public static IEnumerable<KeyValuePair<string, Action<Core.WorldLayout.Settings>>> Ways(Thing t)
+        {
+            if (t.Id != "kinstone") return new[] { new KeyValuePair<string, Action<Core.WorldLayout.Settings>>(t.Name, null) };
+            return StoryFields.Hiding.Select(h => new KeyValuePair<string, Action<Core.WorldLayout.Settings>>("Kinstone: " + char.ToLower(h.Value[0]) + h.Value.Substring(1), s => s["hide"] = h.Key));
+        }
         static KeyValuePair<string, string> PieceOf(Core.WorldLayout.PlacedThing t) { return Pieces.Concat(Pieces.Take(1)).First(p => p.Key == t.Set["piece"] || t.Set["piece"] == ""); }
 
         public static string NameOf(Core.WorldLayout.PlacedThing t) { return t.Name == "game-piece" ? PieceOf(t).Value : NameOf(t.Name); }
