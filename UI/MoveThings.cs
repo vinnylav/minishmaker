@@ -91,7 +91,14 @@ namespace MinishMaker.UI
     {
         public bool HasStart(int area, int room, Point t) { return world.StartId == IdOf(area, room) && world.StartX == t.X && world.StartY == t.Y; }
 
-        public void MoveThing(WorldLayout.PlacedThing thing, Point to) { Remember(); thing.X = to.X; thing.Y = to.Y; Changed(); }
+        public void MoveThing(WorldLayout.PlacedThing thing, Point to) 
+        {
+            Remember();
+            WorldLayout.ShiftPath(thing.Set, to.X - thing.X, to.Y - thing.Y); // it goes along
+            thing.X = to.X;
+            thing.Y = to.Y;
+            Changed();
+        }
 
         public void MoveLink(LinkEnd l, Point to)
         {

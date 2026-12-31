@@ -18,6 +18,7 @@ namespace MinishMaker.Core
             { "person", 1 }, { "sign", 2 }, { "switch", 3 }, { "button", 4 }, { "door", 5 }, { "key-door", 5 }, { "big-chest", 6 }, { "spot", 7 },
             { "fairy", 8 }, { "fairy-fountain", 8 }, { "great-fairy", 9 }, { "shrink", 10 }, { "for-sale", 40 },
             { "kinstone", 50 }, { "crest", 53 }, // and 51 and 52, which people bring along
+            { "block", 11 }, { "lever", 12 }, { "pull-lever", 13 }, { "torch", 14 }, { "eye", 15 }, { "clone", 16 }, { "minecart", 17 }, { "platform", 18 }, { "rule", 19 },
         };
         static readonly string[] StepNames = { "end", "wait", "say", "ask", "camera", "walk", "face", "show", "hide", "emote", "jump", "sound", "music", "fade", "shake",
             "item", "signal", "warp", "heal", "put", "fairy-rise", "fairy-gone" };
@@ -27,6 +28,9 @@ namespace MinishMaker.Core
             Speeds = new Dictionary<string, int> { { "slow", 0xC0 }, { "normal", 0x140 }, { "fast", 0x240 } },
             CameraSpeeds = new Dictionary<string, int> { { "slow", 1 }, { "normal", 2 }, { "fast", 4 }, { "instant", 255 } },
             Fades = new Dictionary<string, int> { { "black", 0 }, { "white", 1 }, { "from-black", 2 }, { "from-white", 3 } },
+            Rules = new Dictionary<string, int> { { "all", 0 }, { "any", 1 }, { "order", 2 }, { "not", 3 }, { "timer", 4 } },
+            Trips = new Dictionary<string, int> { { "back", 0 }, { "around", 1 }, { "once", 2 } },
+            PlatformSpeeds = new Dictionary<string, int> { { "slow", 0 }, { "normal", 1 }, { "fast", 2 } },
             Colours = new Dictionary<string, int> { { "white", 0 }, { "red", 1 }, { "green", 2 }, { "blue", 3 }, { "yellow", 4 } };
         static readonly Dictionary<string, int> Hidden = new Dictionary<string, int> { { "", 0 }, { "touch", 1 }, { "cover", 2 } };
         const int Fuser = 51, Collector = 52, MostKinstones = 1000;
@@ -154,6 +158,23 @@ namespace MinishMaker.Core
             return o.ToArray();
         }
 
+        /// <summary>The places that a minecart or platform goes through, as pairs of bytes in the table of texts. Rails turn corners, and platforms go anywhere.</summary>
+        int Path(string where, int key, int x, int y, string path, bool rails, int w, int h)
+        {
+            var points = new List<int[]> { new[] { x, y } };
+            foreach (var p in WorldLayout.PathOf(path))
+            {
+                var last = points[points.Count - 1];
+                if (!Inside(key, p.X, p.Y) || !Inside(key, p.X + w - 1, p.Y + h - 1)) { Note(where, "a part of its path is outside the room and is left out"); continue; }
+                if (p.X == last[0] && p.Y == last[1]) continue;
+                if (rails && p.X != last[0] && p.Y != last[1]) points.Add(new[] { p.X, last[1] });
+                points.Add(new[] { p.X, p.Y });
+            }
+            if (rails) // points on a straight line are not needed
+                points = points.Where((p, i) => i == 0 || i == points.Count - 1 || !(points[i - 1][0] == p[0] && p[0] == points[i + 1][0] || points[i - 1][1] == p[1] && p[1] == points[i + 1][1])).ToList();
+            return points.Count < 2 ? 0 : NumberOf(points.Take(60).SelectMany(p => p).Select(v => (byte)(v + 1)).Concat(new byte[1]).ToArray());
+        }
+
         int Item(string where, string name)
         {
             if (name == "" || name == "none") return 0;
@@ -185,7 +206,7 @@ namespace MinishMaker.Core
                 rows.Add(t);
                 if (t.Set["id"] != "") people[key + " " + t.Set["id"].ToLowerInvariant()] = rows.Count;
             }
-            if (rows.Count > WorldFile.MaxThings) throw new InvalidOperationException("There are more than " + WorldFile.MaxThings + " characters, signs, switches and gates in the world.");
+            if (rows.Count + rows.Count(t => t.Name == "pull-lever") > WorldFile.MaxThings) throw new InvalidOperationException("There are more than " + WorldFile.MaxThings + " characters, signs, switches and gates in the world.");
             var numbers = new Dictionary<string, int>();
             foreach (var s in world.Layout.Scenes)
             {
@@ -198,6 +219,8 @@ namespace MinishMaker.Core
                 }
             }
             var looks = new Dictionary<int, HashSet<int>>();
+            var carts = new Dictionary<int, int>();
+            var latches = new List<int[]>();
             foreach (var t in rows)
             {
                 int key = WorldBuild.KeyOf(t.Room), x = t.X, y = t.Y, kind = Kinds[t.Name], look = 0, amount, w = 1, h = 1, once = 0, scene = 0, a = 0, b = 0; // a and b are for the kinds that need more
@@ -291,12 +314,87 @@ namespace MinishMaker.Core
                 }
                 int gone = deal[0] != 0 && o["stock"] == "once" ? Signal("sold@" + place) : 0;
                 int done = Signal(o["done"]);
-                if (deal[0] != 0) { a = deal[0]; b = gone; }
                 if (done == 0) done = sets != 0 ? sets : once != 0 ? once : gone;
-                var row = new[] { key >> 8, key & 0xFF, kind, look, px, py, when, unless, sets, text, after, done, once, item, amount, Look(Directions, o["face"], 2), w, h, scene, a, b };
+                int facing = Look(Directions, o["face"], 2), seconds = Clamp(Number(o["seconds"], 0), 0, 250), fresh = o["fresh"] == "1" ? 1 : 0;
+                switch (t.Name)
+                {
+                    case "button":
+                        a = (o["heavy"] == "1" ? 1 : 0) | (o["hidden"] == "1" ? 2 : 0);
+                        b = fresh;
+                        break;
+                    case "block":
+                        look = o["once"] == "1" ? 1 : 0;
+                        facing = Look(Directions, o["face"], 4);
+                        w = Clamp(Number(o["w"], 1), 1, 4);
+                        h = Clamp(Number(o["h"], 1), 1, 4);
+                        px = x * 16 + w * 8;
+                        py = y * 16 + h * 8;
+                        amount = Clamp(Number(o["links"], 1), 1, 4);
+                        break;
+                    case "lever":
+                    case "pull-lever":
+                    case "torch":
+                    case "eye":
+                        b = fresh;
+                        if (sets == 0)
+                        {
+                            if (t.Name != "torch") Note(where, "it sets no signal, so nothing happens with it");
+                            sets = Signal(t.Name + "@" + place);
+                            if (o["done"] == "") done = sets;
+                        }
+                        if (t.Name == "pull-lever")
+                        {
+                            amount = Clamp(Number(o["far"], 2), 1, 6) * 16;
+                            if (o["back"] != "1") // the game's own goes off when it has slid back, so a rule remembers it
+                            {
+                                int latch = Signal("pulled@" + place);
+                                latches.Add(new[] { key >> 8, key & 0xFF, Kinds["rule"], 0, px, py, latch, 0, sets, 0, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0 });
+                                sets = done = latch;
+                            }
+                        }
+                        else if (t.Name == "torch") { look = o["lit"] == "1" ? 1 : 0; amount = seconds; }
+                        else if (t.Name == "eye") { amount = Math.Min(8, seconds); done = Signal(o["done"]); }
+                        break;
+                    case "minecart":
+                        look = o["hidden"] == "1" ? 1 : 0;
+                        carts.TryGetValue(key, out amount);
+                        carts[key] = amount + 1;
+                        a = Path(where, key, x, y, o["path"], true, 1, 1);
+                        if (a == 0) { Note(where, "the minecart has no path to ride along, so it is left out"); kind = 0; }
+                        else if (amount > 3) { Note(where, "a room can have four minecarts, so this one is left out"); kind = 0; }
+                        break;
+                    case "platform":
+                        w = Clamp(Number(o["w"], 2), 1, 6);
+                        h = Clamp(Number(o["h"], 2), 1, 6);
+                        px = x * 16 + w * 8;
+                        py = y * 16 + h * 8;
+                        a = Path(where, key, x, y, o["path"], false, w, h);
+                        if (a == 0) a = NumberOf(new byte[] { (byte)(x + 1), (byte)(y + 1), 0 });
+                        double wait;
+                        if (!double.TryParse(Or(o["wait"], "1"), NumberStyles.Float, CultureInfo.InvariantCulture, out wait)) wait = 1;
+                        b = Clamp((int)(Math.Max(0, Math.Min(10, wait)) * 60), 0, 600);
+                        look = Look(Trips, o["trip"], 0);
+                        amount = Look(PlatformSpeeds, o["speed"], 1);
+                        facing = o["waits"] == "1" ? 1 : 0;
+                        break;
+                    case "rule":
+                        when = Signal(o["in1"]);
+                        unless = Signal(o["in2"]);
+                        a = Signal(o["in3"]);
+                        b = Signal(o["in4"]);
+                        done = Signal(o["in5"]);
+                        look = Look(Rules, o["rule"], 0);
+                        facing = o["stays"] == "1" ? 1 : 0;
+                        amount = seconds == 0 ? 10 : seconds;
+                        if (sets == 0 || when + unless + a + b + done == 0) { Note(where, "the rule needs a signal to look at and one to set, so it is left out"); kind = 0; }
+                        break;
+                }
+                if (deal[0] != 0) { a = deal[0]; b = gone; }
+                var row = new[] { key >> 8, key & 0xFF, kind, look, px, py, when, unless, sets, text, after, done, once, item, amount, facing, w, h, scene, a, b };
                 Things.Add(row);
                 if (chest != null) chests[row] = chest;
             }
+            Things.AddRange(latches);
             CompileExtras(rows);
             foreach (var k in looks.Where(k => k.Value.Count > WorldLayout.MaxLooks))
                 Note(world.NameOf(k.Key), k.Value.Count + " different characters share this room; past " + WorldLayout.MaxLooks + " some may not show");
