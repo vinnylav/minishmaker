@@ -101,7 +101,7 @@ namespace MinishMaker.UI
             scenes.Controls.Add(sceneBox);
             scenes.Controls.Add(sceneBar);
 
-            detailTabs.TabPages.AddRange(new[] { one, room, scenes });
+            detailTabs.TabPages.AddRange(new[] { one, room, scenes, SetUpQuests() });
             detailTabs.SelectedIndexChanged += (s, e) => { FinishDetails(); ShowDetails(); };
             Controls.Add(detailSplitter);
             Controls.Add(detailPanel);
@@ -186,9 +186,10 @@ namespace MinishMaker.UI
                 detailTitle.Text = mark == null ? "Nothing picked" : fields != null ? Thing.NameOf(thing.Name) : mark.Name;
                 ShowThingList(mark == null);
                 if (mark == null) thingFields.Fill(new[] { Field.Note("Click a tile to put something there. Click anything that is marked on the map to see and change its properties here.") }, new WorldLayout.Settings());
-                else thingFields.Fill((fields ?? mark.Fields).Concat(ButtonsOf(mark, detailTile.Value)), fields != null ? thing.Set : mark.Values);
+                else thingFields.Fill((fields ?? mark.Fields).Concat(thing != null && thing.Name == "person" ? PersonExtras(thing) : new Field[0]).Concat(ButtonsOf(mark, detailTile.Value)), fields != null ? thing.Set : mark.Values);
             }
             else if (detailTabs.SelectedIndex == 1) roomFields.Fill(StoryFields.Room, World.SetupOf(detailRoom));
+            else if (detailTabs.SelectedIndex == QuestPage) ShowQuest();
             else ShowScene();
             fillingDetails = false;
             mapGridBox.Invalidate();
@@ -277,7 +278,10 @@ namespace MinishMaker.UI
                     statusText.Text = value == "" ? "Every character needs a name, so that cutscenes can call them." : "Someone in this room is already called " + value + ".";
                 else EditDetails("id", w =>
                 {
+                    var was = WorldLayout.WhoIs(thing);
                     thing.Set["id"] = value;
+                    foreach (var q in w.Quests)
+                        foreach (var part in new[] { "giver", "ender" }.Where(k => q.Set[k] == was)) q.Set[part] = WorldLayout.WhoIs(thing);
                     foreach (var q in w.Scenes.Where(s => s.Room == thing.Room).SelectMany(s => s.Steps).Where(q => old != "" && WorldLayout.Same(q.Set["who"]) == WorldLayout.Same(old))) q.Set["who"] = value;
                 });
                 return;
@@ -581,6 +585,7 @@ namespace MinishMaker.UI
                 var by = world.Things.LastOrDefault(q => q.Room == r.Id && (q.Name == "switch" || q.Name == "button") && q.Set["sets"] != "");
                 thing.Set["when"] = by != null ? by.Set["sets"] : world.SetupOf(r.Id)["beaten"];
             }
+            else if (name == "for-sale" && thing.Set["sells"] == "") { thing.Set["sells"] = "apple"; thing.Set["price"] = "10"; }
             if (fill != null) fill(thing.Set);
             if (name == "person" && thing.Set["id"] == "")
             {

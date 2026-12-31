@@ -49,13 +49,14 @@ namespace MinishMaker.UI
                 "sign", "Sign", "switch", "Switch to hit", "button", "Floor button", "door", "Gate that a signal opens", "key-door", "Gate with a keyhole",
                 "big-chest", "Big chest", "spot", "Hidden spot that starts something")
             .Concat(Make(false, "a fairy or shrink spot", "fairy", "Fairy", "fairy-fountain", "Fairy fountain (four fairies)", "great-fairy", "Great Fairy", "shrink", "Stump that shrinks Link"))
+            .Concat(Make(false, "something for sale", "for-sale", "Something for sale"))
             .Concat(Make(false, "", "person", "Character"))
             .ToList();
 
         static readonly Dictionary<string, string> Marks = new Dictionary<string, string>
         {
             { "sign", "Si" }, { "switch", "Sw" }, { "button", "Bt" }, { "door", "Ga" }, { "key-door", "Ke" }, { "big-chest", "BC" }, { "spot", "..." },
-            { "fairy", "Fa" }, { "fairy-fountain", "FF" }, { "great-fairy", "GF" }, { "shrink", "Sh" },
+            { "fairy", "Fa" }, { "fairy-fountain", "FF" }, { "great-fairy", "GF" }, { "shrink", "Sh" }, { "for-sale", "$" },
         };
 
         /// <summary>The same for a thing that is on the map. A character has the first letters of the name.</summary>
