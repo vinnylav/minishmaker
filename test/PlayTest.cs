@@ -153,6 +153,20 @@ static class PlayTest
         New(); Room("01-00", 0, 0, "#######/#S..da#/#..p..#/#######", "a=bow", "p=person|id=Ann|scene=go", "d=door|when=x");
         Walk("a gate waits for a cutscene that doesn't turn it on", "the bow*it waits for a signal");
 
+        // sword teachers, figurines and minigames
+        New(); Room("01-00", 0, 0, "########/#Sw...d#/#...t#a#/########", "w=sword", "t=teacher|id=Ann|sets=x", "d=door|when=x", "a=bow");
+        Walk("a gate that opens once Link has learned the spin attack");
+        New(); Room("01-00", 0, 0, "########/#h.S.t#/#.....#/#######".Replace("########", "#######"), "h=hat", "t=teacher|id=Ann"); Room("02-00", 50, 0, "###/#g#/###", "g=ghost");
+        Walk("a teacher, but no sword", "Ann*he needs", "can't get into room 02-00");
+        New(); Room("01-00", 0, 0, "#######/#Sw.t.#/#.....#/#######", "w=sword", "t=teacher|id=Ann|skill=dash-attack");
+        Walk("a dash attack without boots", "Ann*he needs the Pegasus");
+        world.Things.Last().Set["need"] = "none";
+        Walk("a teacher who doesn't ask for them");
+        New(); Room("01-00", 0, 0, "########/#hgSf.d#/#.p..#a#/########", "h=hat", "g=game|id=Bo|sets=x", "p=game-piece|piece=flag", "f=figurine", "d=door|when=x", "a=bow");
+        Walk("a gate that opens once Link wins a game, and a figurine");
+        world.Things.First(t => t.Name == "game-piece").Set["piece"] = "enemy"; Room("02-00", 50, 0, "###/#g#/###", "g=ghost");
+        Walk("a game with an enemy, but no weapon", "Bo*he needs", "the bow*he needs the sword", "can't get into room 02-00");
+
         // small keys
         New(); Room("01-00", 0, 0, "#########/#Sk.....#/##d###e##/##a###b##/#########", "k=small-key", "d=key-door", "e=key-door", "a=bow", "b=small-key");
         Walk("two locks, one key, and the second key behind one of them", "use up a small key on this gate");

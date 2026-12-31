@@ -28,6 +28,7 @@ There is no release to download yet. You need your own ROM. No game data is incl
 **Placing things on the map**
 - Chests, enemies, objects, items, entrances and bombable walls. Drag to move them.
 - Characters and signs with your own words, switches, gates, hidden spots and fairies
+- Sword teachers, figurines, minigames and 36 more enemies
 - Signals that join things together, such as a switch that opens a gate
 - Puzzle pieces: blocks, levers, torches, eye switches, clone tiles, minecarts and moving platforms, and rules that join their signals
 - Shops with prices, and characters who sell or trade

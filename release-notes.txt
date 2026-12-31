@@ -45,3 +45,8 @@
 - Characters can sell or trade: click one and press "Let them sell or trade something". They can ask for rupees, food or materials, or a mix, and give any item for it. With nothing to give it is a toll.
 - Quests: a new tab in the panel on the right. Pick who gives a quest, what Link has to do (signals, things to bring, rupees), who he goes back to, and the reward. Leave the words empty for the usual ones. Your quests show on the Quests page of the game's menu, and gates, characters and other quests can wait for a quest's "(accepted)" or "(done)" signal.
 - "Walk through the world" knows shops, trades and quests: it says when Link can't pay for something or can't finish a quest, and why.
+- Sword teachers: any character can teach one of the 11 sword skills, ask Link to show it, and turn on a signal once he can. Sword skills can also be in chests or be given by characters and cutscenes.
+- Figurines: put one down to find, a machine that takes mysterious shells, and a shelf that shows the collection.
+- Minigames: a character who offers a game, with targets to hit, flags to touch, pufflings to catch and enemies to beat. Set the price, the time, a first prize and a reward for later wins.
+- 36 more enemies, such as Keaton, Armos, Lakitu, golden enemies and red and black darknuts. Wisps, sparks and charging blocks can't be beaten, so they don't count for "Beating every enemy".
+- Fixed: Link froze when he talked to a character without words.
