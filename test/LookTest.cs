@@ -66,6 +66,9 @@ static class LookTest
     {
         try { Run(args); }
         catch (Exception e) { Say(e.ToString(), false); }
+        // Said last, so that the log shows whether a failed run comes from a check or from closing down.
+        Console.WriteLine(ok ? "All good." : "Something failed.");
+        Console.Out.Flush();
         Environment.Exit(ok ? 0 : 1);
         return 0;
     }
