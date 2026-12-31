@@ -14,6 +14,12 @@ namespace MinishMaker.Core
             this.Palettes = LoadPalettes(pnum);
         }
 
+        /// <summary>The same with the colors of mixed tiles.</summary>
+        public PaletteSet(int pnum, MixedTiles mix)
+        {
+            this.Palettes = mix.Palette(LoadPalettes(pnum));
+        }
+
         public Color[] LoadPalettes(int pnum)
         {
             Color[] palettes = new Color[16 * 16];
