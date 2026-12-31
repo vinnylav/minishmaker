@@ -10,8 +10,9 @@ namespace MinishMaker.Core
         {
             { "sword", 1 }, { "shield", 13 }, { "bombs", 8 }, { "bow", 9 }, { "boomerang", 11 }, { "gust-jar", 17 }, { "glider", 20 },
             { "lantern", 15 }, { "cane", 18 }, { "mole-mitts", 19 }, { "boots", 21 }, { "flippers", 70 }, { "bracelets", 69 }, { "bottle", 32 },
-            { "bomb-bag", 101 }, { "quiver", 102 }, { "wallet", 100 }, { "small-key", 83 }, { "heart-piece", 99 }, { "heart-container", 98 },
-            { "rupee-1", 84 }, { "rupee-5", 85 }, { "rupee-20", 86 }, { "rupee-50", 87 }, { "rupee-100", 88 }, { "rupee-200", 89 },
+            { "bomb-bag", 101 }, { "quiver", 102 }, { "wallet", 100 }, { "white-sword-1", 3 }, { "white-sword-2", 4 }, { "four-sword", 6 },
+            { "small-key", 83 }, { "heart-piece", 99 }, { "heart-container", 98 }, { "rupee-1", 84 }, { "rupee-5", 85 }, { "rupee-20", 86 },
+            { "rupee-50", 87 }, { "rupee-100", 88 }, { "rupee-200", 89 },
         };
 
         public static readonly Dictionary<string, int> FairyGifts = new Dictionary<string, int>

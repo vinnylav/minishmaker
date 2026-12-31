@@ -170,6 +170,24 @@ static class PlayTest
         p = Walk("rooms that were not touched are one note, and no problem");
         Say("and that note is there", p.Notes.Any(n => n.Text.Contains("3 rooms you haven't changed")));
 
+        // puzzle pieces
+        New(); Room("01-00", 0, 0, "########/#S.l.da#/#...r..#/########", "a=bow", "l=lever|sets=x", "r=rule|in1=x|sets=y", "d=door|when=y");
+        facts["01-00"].Ground.Tiles[2 * 8 + 5].Solid = PlayGround.Wall; facts["01-00"].Ground.Tiles[2 * 8 + 6].Solid = PlayGround.Wall;
+        Walk("a lever, and a rule that passes it on to a gate");
+        world.Things.First(t => t.Name == "rule").Set["in2"] = "z";
+        Walk("a rule that waits for something else too", "the bow*signal");
+        New(); Room("01-00", 0, 0, "#########/#Soooooa#/#########", "a=bow");
+        Walk("holes in the way", "the bow*he needs the glider");
+        world.Things.Add(new WorldLayout.PlacedThing { Room = "01-00", X = 2, Y = 1, Name = "platform", Set = WorldLayout.Settings.Read(new[] { "path=6,1", "w=1", "h=1" }) });
+        Walk("a platform over the holes");
+        world.Things.Last().Set["when"] = "never";
+        Walk("a platform that never moves", "the bow*he needs the glider");
+        New(); Room("01-00", 0, 0, "#########/#S.ooo.a#/#########", "a=bow");
+        world.Things.Add(new WorldLayout.PlacedThing { Room = "01-00", X = 2, Y = 1, Name = "minecart", Set = WorldLayout.Settings.Read(new[] { "path=5,1" }) });
+        Walk("a minecart over the holes");
+        New(); Room("01-00", 0, 0, "########/#Sbt.da#/########", "a=bow", "b=button|sets=x|heavy=1|hold=1", "t=torch|sets=y", "d=door|when=x");
+        Walk("a heavy button without anything heavy, and a torch without a lantern", "button*White Sword", "torch*lantern", "the bow");
+
         Console.WriteLine(ok ? "All good." : "Something is wrong.");
         return ok ? 0 : 1;
     }

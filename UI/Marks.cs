@@ -112,7 +112,11 @@ namespace MinishMaker.UI
                     if (board.ThingAt(area, room, to) != null) throw new InvalidOperationException("Something else is already on that tile.");
                     if (!Thing.IsStory(thing.Name)) { board.PutThing(area, room, to, Thing.Find(thing.Name)); return; }
                     // A character gets a new name, because cutscenes call them by it.
-                    board.PutStory(area, room, to, thing.Name, s => { foreach (var key in thing.Set.Keys.Where(k => k != "id")) s[key] = thing.Set[key]; });
+                    board.PutStory(area, room, to, thing.Name, s =>
+                    {
+                        foreach (var key in thing.Set.Keys.Where(k => k != "id")) s[key] = thing.Set[key];
+                        WorldLayout.ShiftPath(s, to.X - thing.X, to.Y - thing.Y);
+                    });
                 };
             var kind = Thing.All.FirstOrDefault(q => q.Id == thing.Name);
             if (Thing.IsStory(thing.Name) || kind == null) return mark; // the panel fills these in by itself, see ShowDetails

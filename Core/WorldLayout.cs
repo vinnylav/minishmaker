@@ -278,6 +278,8 @@ namespace MinishMaker.Core
 
         public static string Same(string signal) { return signal.Trim().ToLowerInvariant(); }
 
+        static readonly string[] RuleInputs = { "in1", "in2", "in3", "in4", "in5" };
+
         /// <summary>Every signal, by what turns it on and by what waits for it.</summary>
         public void Signals(Action<string, PlacedRoom> on, Action<string, PlacedRoom> waits)
         {
@@ -285,7 +287,7 @@ namespace MinishMaker.Core
             foreach (var t in Things)
             {
                 tell(on, t.Set["sets"], t.Room);
-                foreach (var key in new[] { "when", "unless", "done" }) tell(waits, t.Set[key], t.Room);
+                foreach (var key in t.Name == "rule" ? RuleInputs : new[] { "when", "unless", "done" }) tell(waits, t.Set[key], t.Room);
             }
             foreach (var s in Setups) tell(on, s.Value["beaten"], s.Key);
             foreach (var s in Scenes)
@@ -310,11 +312,17 @@ namespace MinishMaker.Core
                 var r = Find(t.Room);
                 if (r == null) continue;
                 if (t.Name == "door" && t.Set["when"] == "") add("A gate in " + name(r) + " never opens. Click it and pick what opens it.", r);
-                if ((t.Name == "switch" || t.Name == "button") && t.Set["sets"] == "") add("A switch in " + name(r) + " does nothing. Click it and name what it turns on.", r);
+                if ((t.Name == "switch" || t.Name == "button" || t.Name == "lever" || t.Name == "pull-lever" || t.Name == "eye" || t.Name == "rule") && t.Set["sets"] == "")
+                    add((t.Name == "rule" ? "A rule in " : "A switch in ") + name(r) + " does nothing. Click it and name what it turns on.", r);
+                if (t.Name == "rule" && RuleInputs.All(k => t.Set[k] == "")) add("A rule in " + name(r) + " has no signals to look at.", r);
+                if ((t.Name == "minecart" || t.Name == "platform") && PathOf(t.Set["path"]).Count == 0) add("A " + t.Name + " in " + name(r) + " has no path yet. Click it, then \"Click it on the map\".", r);
+                if (PathOf(t.Set["path"]).Any(p => p.X >= r.W || p.Y >= r.H)) add("The path of a " + t.Name + " goes outside " + name(r) + ".", r);
                 if (t.X >= r.W || t.Y >= r.H) add("Something you placed is outside " + name(r) + ".", r);
                 if (t.Set["scene"] != "" && !Scenes.Any(s => s.Room == t.Room && Same(s.Name) == Same(t.Set["scene"])))
                     add("The cutscene \"" + t.Set["scene"] + "\" is not in " + name(r) + ".", r);
             }
+            foreach (var room in Things.Where(t => t.Name == "minecart").GroupBy(t => t.Room).Where(g => g.Count() > 4))
+                if (Find(room.Key) != null) add(name(Find(room.Key)) + " has more than 4 minecarts, so some are left out.", Find(room.Key));
             foreach (var room in Things.Where(t => t.Name == "person").GroupBy(t => t.Room))
                 if (Find(room.Key) != null && room.Select(t => t.Set["look"]).Distinct().Count() > MaxLooks)
                     add(name(Find(room.Key)) + " has more than " + MaxLooks + " different characters, so some may not show.", Find(room.Key));
@@ -336,6 +344,26 @@ namespace MinishMaker.Core
         }
 
         public const int MaxLooks = 6;
+
+        public static string PathText(IEnumerable<Point> path) { return string.Join(";", path.Select(p => p.X + "," + p.Y)); }
+
+        /// <summary>The path goes along with a thing that is moved. What would leave the map stays at its edge.</summary>
+        public static void ShiftPath(Settings s, int x, int y)
+        {
+            if (s["path"] != "") s["path"] = PathText(PathOf(s["path"]).Select(p => new Point(Math.Max(0, Math.Min(62, p.X + x)), Math.Max(0, Math.Min(62, p.Y + y)))));
+        }
+
+        /// <summary>The path of a minecart or platform: "3,4;8,4" goes through column 3, row 4 and column 8, row 4.</summary>
+        public static List<Point> PathOf(string text)
+        {
+            var path = new List<Point>();
+            foreach (var p in text.Split(';'))
+            {
+                var m = System.Text.RegularExpressions.Regex.Match(p, @"^\s*(\d{1,2}),(\d{1,2})\s*$");
+                if (m.Success) path.Add(new Point(int.Parse(m.Groups[1].Value), int.Parse(m.Groups[2].Value)));
+            }
+            return path;
+        }
 
         /// <summary>Strokes as rows of tiles that are the same.</summary>
         public static List<KeyValuePair<char, Rectangle>> Runs(Dictionary<Point, char> strokes)

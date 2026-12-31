@@ -116,7 +116,7 @@ namespace MinishMaker.UI
 
         FieldPanel NewFields(Action<string, string> change)
         {
-            var p = new FieldPanel { Dock = DockStyle.Fill, PickPlace = f => PickPlace(), PlaceText = StoryFields.PlaceText };
+            var p = new FieldPanel { Dock = DockStyle.Fill, PickPlace = f => PickPlace(), PickPath = PickPath, PlaceText = StoryFields.PlaceText };
             p.Change = (key, value) => TryPlace(() => change(key, value));
             p.Signals = () => worldWindow == null ? new string[0] : worldWindow.SignalNames();
             return p;
@@ -439,6 +439,51 @@ namespace MinishMaker.UI
             mapGridBox.Invalidate();
         }
 
+        /// <summary>The path of a minecart or platform: a click for each stop, until the last one is clicked again.</summary>
+        void PickPath()
+        {
+            var thing = DetailThing;
+            if (thing == null) return;
+            var home = pickHome = detailRoom;
+            var at = detailTile.Value;
+            var path = new List<Point>();
+            bool rails = thing.Name == "minecart";
+            pathPick = new KeyValuePair<Point, List<Point>>(new Point(thing.X, thing.Y), path);
+            statusText.Text = (rails ? "Click where the rails turn, then where they end." : "Click each place that it goes to.") + " Click the last one again when you are done. Esc cancels.";
+            placePick = (area, room, t) =>
+            {
+                if (WorldWindow.IdOf(area, room) != home) { statusText.Text = "That is another room. Click a tile in " + home + ", or press Esc."; return; }
+                var last = path.Count > 0 ? path[path.Count - 1] : new Point(thing.X, thing.Y);
+                if (t != last)
+                {
+                    // Rails only turn at right angles: the corner comes by itself.
+                    if (rails && t.X != last.X && t.Y != last.Y) path.Add(new Point(t.X, last.Y));
+                    path.Add(t);
+                    statusText.Text = path.Count + (path.Count == 1 ? " stop. " : " stops. ") + "Click the next one, or this one again when you are done. Esc cancels.";
+                    return;
+                }
+                placePick = null;
+                pathPick = null;
+                detailTile = at;
+                thing = DetailThing; // an undo may have read the board anew since
+                if (thing != null && path.Count > 0) EditDetails("path", w => thing.Set["path"] = WorldLayout.PathText(path));
+                statusText.Text = path.Count == 0 ? "The path is as it was." : "The path has " + path.Count + (path.Count == 1 ? " stop." : " stops.");
+                ShowDetails();
+            };
+            mapGridBox.Invalidate();
+        }
+
+        KeyValuePair<Point, List<Point>>? pathPick; // the path that is being clicked
+
+        void DrawPath(Graphics g, Point from, List<Point> path, Color color, int width, int height)
+        {
+            if (path.Count == 0) return;
+            Func<Point, Point> middle = p => new Point(p.X * 16 + width * 8, p.Y * 16 + height * 8);
+            using (var pen = new Pen(color, 3) { DashStyle = System.Drawing.Drawing2D.DashStyle.Dot }) g.DrawLines(pen, new[] { from }.Concat(path).Select(middle).ToArray());
+            using (var fill = new SolidBrush(color))
+                foreach (var p in path.Select(middle)) { g.FillEllipse(fill, p.X - 4, p.Y - 4, 8, 8); g.DrawEllipse(Pens.Black, p.X - 4, p.Y - 4, 8, 8); }
+        }
+
         /// <summary>The same step, also when an undo has read the board anew since.</summary>
         WorldLayout.Step StepAgain(string home, WorldLayout.Step step)
         {
@@ -457,6 +502,7 @@ namespace MinishMaker.UI
         {
             if (placePick == null) return false;
             placePick = null;
+            pathPick = null;
             if (pickHome != null) GoHome(pickHome);
             statusText.Text = "No place picked.";
             ShowDetails();
@@ -476,6 +522,12 @@ namespace MinishMaker.UI
                 if (r.IsEmpty) continue;
                 using (var pen = new Pen(Thing.ColorOf(t.Name), 2) { DashStyle = System.Drawing.Drawing2D.DashStyle.Dash }) g.DrawRectangle(pen, r.X * 16 + 1, r.Y * 16 + 1, r.Width * 16 - 2, r.Height * 16 - 2);
             }
+            foreach (var t in World.Things.Where(t => t.Room == id && t.Set["path"] != "" && (pathPick == null || pathPick.Value.Key != new Point(t.X, t.Y))))
+            {
+                var r = WorldWindow.AreaOf(t);
+                DrawPath(g, new Point(t.X, t.Y), WorldLayout.PathOf(t.Set["path"]), Color.FromArgb(200, Thing.ColorOf(t.Name)), Math.Max(1, r.Width), Math.Max(1, r.Height));
+            }
+            if (pathPick != null && pickHome == id) DrawPath(g, pathPick.Value.Key, pathPick.Value.Value, Color.White, 1, 1);
             if (!placeButton.Checked) return;
             var thing = DetailThing;
             if (detailTabs.SelectedIndex == 0 && DetailMark != null)
@@ -549,16 +601,20 @@ namespace MinishMaker.UI
             return found.Values.ToArray();
         }
 
+        static readonly string[] Sized = { "door", "key-door", "spot", "block", "platform" };
+
         /// <summary>The tiles that a gate or a spot covers, or an empty box.</summary>
         public static Rectangle AreaOf(Core.WorldLayout.PlacedThing t)
         {
             if (t.Name == "great-fairy") return new Rectangle(t.X - 1, t.Y + 3, 3, 2);
-            if (t.Name != "door" && t.Name != "key-door" && t.Name != "spot") return Rectangle.Empty;
+            if (!Sized.Contains(t.Name)) return Rectangle.Empty;
             int w, h;
-            int.TryParse(t.Set["w"], out w);
-            int.TryParse(t.Set["h"], out h);
+            if (!int.TryParse(t.Set["w"], out w) && t.Name == "platform") w = 2;
+            if (!int.TryParse(t.Set["h"], out h) && t.Name == "platform") h = 2;
             return new Rectangle(t.X, t.Y, Math.Max(1, w), Math.Max(1, h));
         }
+
+        static readonly string[] Switches = { "switch", "button", "lever", "pull-lever", "torch", "eye" };
 
         /// <summary>Puts down a character, sign, switch and so on, with settings to start from.</summary>
         public Core.WorldLayout.PlacedThing PutStory(int area, int room, Point t, string name, Action<Core.WorldLayout.Settings> fill = null)
@@ -570,16 +626,24 @@ namespace MinishMaker.UI
                 throw new InvalidOperationException("A room can have " + Thing.MaxStory + " characters, signs, switches and gates at most.");
             var thing = new Core.WorldLayout.PlacedThing { Room = r.Id, Name = name, X = t.X, Y = t.Y };
             if (old != null && old.Name == name) thing.Set = old.Set.Copy(); // only its look changes
-            if (name == "switch" || name == "button")
+            if (Switches.Contains(name) || name == "rule")
             {
                 var taken = SignalNames().Select(Core.WorldLayout.Same).ToList();
-                if (thing.Set["sets"] == "") thing.Set["sets"] = Enumerable.Range(1, 999).Select(n => name + " " + n).First(n => !taken.Contains(n));
+                if (thing.Set["sets"] == "") thing.Set["sets"] = Enumerable.Range(1, 999).Select(n => name.Replace("pull-", "") + " " + n).First(n => !taken.Contains(n));
             }
             else if (name == "door" && thing.Set["when"] == "")
             {
                 // Most likely it belongs to the switch that was placed just before.
-                var by = world.Things.LastOrDefault(q => q.Room == r.Id && (q.Name == "switch" || q.Name == "button") && q.Set["sets"] != "");
+                var by = world.Things.LastOrDefault(q => q.Room == r.Id && (Switches.Contains(q.Name) || q.Name == "rule") && q.Set["sets"] != "");
                 thing.Set["when"] = by != null ? by.Set["sets"] : world.SetupOf(r.Id)["beaten"];
+            }
+            if (name == "rule" && thing.Set["in1"] == "")
+            {
+                // It starts with the switches of the room that nothing waits for yet.
+                var used = new HashSet<string>();
+                world.Signals((s, q) => { }, (s, q) => used.Add(Core.WorldLayout.Same(s)));
+                var free = world.Things.Where(q => q.Room == r.Id && Switches.Contains(q.Name) && q.Set["sets"] != "" && !used.Contains(Core.WorldLayout.Same(q.Set["sets"]))).Select(q => q.Set["sets"]).Distinct().Take(5).ToList();
+                for (int i = 0; i < free.Count; i++) thing.Set["in" + (i + 1)] = free[i];
             }
             if (fill != null) fill(thing.Set);
             if (name == "person" && thing.Set["id"] == "")
