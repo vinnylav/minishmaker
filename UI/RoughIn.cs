@@ -560,6 +560,7 @@ namespace MinishMaker.UI
         /// <summary>Shows the new tiles if this room is open.</summary>
         public void RoomFilled(int area, int room)
         {
+            if (neighbors.Any(n => n.Room.Area == area && n.Room.Room == room)) FindNeighbors(true);
             if (currentRoom == null || currentArea != area || currentRoom.Index != room) return;
             mapLayers = currentRoom.DrawRoom(currentArea, true, true);
             UpdateViewLayer(viewLayer);

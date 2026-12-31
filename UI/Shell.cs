@@ -41,6 +41,7 @@ namespace MinishMaker.UI
             Font = Theme.Plain;
             menuStrip.Padding = new Padding(4, 3, 0, 1);
             SetUpOriginalMap();
+            SetUpNeighbors();
             SetUpTopBar();
             SetUpRail();
             SetUpOptions();
@@ -388,6 +389,7 @@ namespace MinishMaker.UI
             Tick(ownThingsItem);
             Tick(originalsItem);
             Tick(gridItem);
+            Tick(neighborsItem);
             showPanel.Tick(sketchButton.Text, sketchButton.ToolTipText, () => sketchButton.Checked, on => sketchButton.Checked = on, h => sketchButton.CheckedChanged += h);
             Controls.Remove(sketchBar);
             foreach (var line in sketchBar.Items.OfType<ToolStripSeparator>().ToList()) sketchBar.Items.Remove(line);
@@ -451,6 +453,7 @@ namespace MinishMaker.UI
             original.ShortcutKeyDisplayString = "F6";
             to.Insert(to.IndexOf(originalsItem), original);
             to.Insert(to.IndexOf(originalsItem) + 1, gridItem);
+            to.Insert(to.IndexOf(originalsItem) + 2, neighborsItem);
             to.Add(new ToolStripSeparator());
             darkItem = new ToolStripMenuItem("Dark", null, (s, e) => PickLook(true));
             lightItem = new ToolStripMenuItem("Light", null, (s, e) => PickLook(false));
@@ -485,6 +488,7 @@ namespace MinishMaker.UI
                 ShowWorld(false);
                 placeButton.Checked = false;
                 ForgetSavedSketch();
+                FindNeighbors(true);
                 mapGridBox.Invalidate();
             };
             worldWindow.TextChanged += (s, e) => { if (worldWindow != null) worldTab.Text = worldWindow.Text; };
@@ -534,7 +538,7 @@ namespace MinishMaker.UI
                     worldHost.BringToFront();
                     worldWindow.CameToFront();
                 }
-                else mapGridBox.Invalidate();
+                else { mapGridBox.Invalidate(); FindNeighbors(true); }
             }
             worldTab.Checked = worldOn;
             roomTab.Checked = !worldOn;

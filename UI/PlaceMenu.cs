@@ -272,7 +272,7 @@ namespace MinishMaker.UI
             var panel = mapGridBox.Parent as ScrollableControl;
             float z = mapGridBox.Zoom;
             if (panel != null)
-                panel.AutoScrollPosition = new Point(Math.Max(0, (int)(x * 16 * z) - panel.ClientSize.Width / 2), Math.Max(0, (int)(y * 16 * z) - panel.ClientSize.Height / 2));
+                panel.AutoScrollPosition = new Point(Math.Max(0, (int)((rimLeft + x) * 16 * z) - panel.ClientSize.Width / 2), Math.Max(0, (int)((rimTop + y) * 16 * z) - panel.ClientSize.Height / 2));
         }
 
         // ---- chests
