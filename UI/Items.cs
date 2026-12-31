@@ -7,7 +7,7 @@ using MinishMaker.Core;
 
 namespace MinishMaker.UI
 {
-    /// <summary>What can be filled in for a thing of the Bag and for a recipe. The keys match tools/hack/items.py in the game's source.</summary>
+    /// <summary>What can be filled in for an item and for a recipe. The keys match tools/hack/items.py in the game's source.</summary>
     static class ItemFields
     {
         const string AboutSignals = "A signal is a name you make up. A gate or a character can wait for it.";
@@ -37,21 +37,21 @@ namespace MinishMaker.UI
             var plain = new WorldLayout.Settings();
             yield return new Field { Kind = Field.As.Name, Key = "name", Label = "Name", Length = WorldStory.ItemNameLength, Help = WorldStory.ItemNameLength + " letters fit. Everything that uses the item follows its name." };
             yield return new Field { Kind = Field.As.Own, Key = "picture", Make = wide => { int colors; var pixels = ItemPicture.PixelsOf(item.Key, o, out colors); return new ItemPicture(pixels, colors, wide, pictures) { Change = draw }; } };
-            yield return new Field { Kind = Field.As.Name, Key = "text", Label = "Line on the Bag page", Length = WorldStory.BagLine, Help = "Empty: the line that the list above shows, which says what the item does." };
+            yield return new Field { Kind = Field.As.Name, Key = "text", Label = "Line on the Items page", Length = WorldStory.BagLine, Help = "Empty: the line that the list above shows, which says what the item does." };
 
-            yield return Field.Note("When Link uses it from the Bag. An item that does nothing here is a material.");
+            yield return Field.Note("When Link uses it: he takes it in his hand on the Items page, and presses that button. An item that does nothing here is a material.");
             yield return Field.Pick("hearts", "Gives back hearts", With(HeartSteps.Select(q => Pair(q.ToString(), Hearts(q))), o["hearts"], v => v + " quarters of a heart"), WorldStory.ItemHearts(item.Key, plain).ToString());
             yield return Field.Pick("stamina", "Gives back stamina", With(Field.Pairs("0", "None", "2", "A quarter", "4", "Half", "6", "Three quarters", "8", "All of it"), o["stamina"], v => v + " eighths"), WorldStory.ItemStamina(item.Key, plain).ToString());
             yield return Field.Pick("effect", "And for a while", Field.Pairs("", "Nothing more", "strong", "Link hits harder", "tough", "Link gets hurt less", "brave", "Both of these", "tireless", "Nothing costs stamina"));
             yield return Field.Pick("seconds", "How long that lasts", With(Field.Pairs("15", "15 seconds", "30", "30 seconds", "60", "1 minute", "120", "2 minutes", "180", "3 minutes", "300", "5 minutes", "600", "10 minutes"), o["seconds"], v => v + " seconds"), "60");
-            yield return new Field { Kind = Field.As.Name, Key = "words", Label = "Shows these words", Length = WorldStory.BagLine, Help = "One line on the Bag page, such as for a letter or a map." };
+            yield return new Field { Kind = Field.As.Name, Key = "words", Label = "Shows these words", Length = WorldStory.BagLine, Help = "One line in a message, such as for a letter or a map." };
             yield return Field.Signal("sets", "Using it turns on this signal", AboutSignals);
             yield return Field.Tick("keep", "Link keeps it when he uses it");
 
             yield return Field.Note("How Link gets it. You can also put it on the map, in a big chest, in a shop, or let someone give it.");
             yield return Field.Pick("from", "Enemies leave it behind", Field.Pairs("", "No enemy", "any", "Any enemy").Concat(Thing.All.Where(t => t.Enemy && !t.Lasting).Select(t => Pair(t.Id, t.Name))).ToArray());
             yield return Field.Number("chance", "In how many of 100 fights", 1, 100, "25");
-            yield return Field.Text("found", "Says when Link finds it", "Empty: \"You got ...!\" and the line of the Bag page.");
+            yield return Field.Text("found", "Says when Link finds it", "Empty: \"You got ...!\" and the line of the Items page.");
             yield return new Field { Kind = Field.As.Name, Key = "many", Label = "What several are called", Length = WorldStory.ItemNameLength + 4, Help = "Empty: the name with an s." };
         }
 
@@ -78,7 +78,7 @@ namespace MinishMaker.UI
         };
     }
 
-    /// <summary>The Items tab beside the drawing map: what Link can carry in his Bag, and what the cooking pot makes. They belong to the whole world.</summary>
+    /// <summary>The Items tab beside the drawing map: what Link can carry on his Items page, and what the cooking pot makes. They belong to the whole world.</summary>
     public partial class MainWindow
     {
         const int ItemPage = 4;
@@ -116,7 +116,7 @@ namespace MinishMaker.UI
                 bar.Items.Add(b);
                 return b;
             };
-            itemsButton = button("Items", "What Link can carry in his Bag", () => ShowKind(false));
+            itemsButton = button("Items", "What Link can carry as items", () => ShowKind(false));
             recipesButton = button("Recipes", "What a cooking pot makes", () => ShowKind(true));
             itemsButton.Checked = true;
             bar.Items.Add(new ToolStripSeparator());
@@ -303,7 +303,7 @@ namespace MinishMaker.UI
         {
             Board();
             var key = World.FreeItem();
-            if (key == null) throw new InvalidOperationException("The Bag is full: a world can have " + (WorldLayout.LastItem - WorldLayout.FirstItem + 1) + " items of your own. Remove one first.");
+            if (key == null) throw new InvalidOperationException("There is no more room: a world can have " + (WorldLayout.LastItem - WorldLayout.FirstItem + 1) + " items of your own. Remove one first.");
             var taken = new HashSet<string>(ItemRows().Select(i => WorldLayout.Same(i.Name)));
             Func<string, string> free = name => Enumerable.Range(1, 999).Select(n => { var end = n == 1 ? "" : " " + n; return (name.Length + end.Length > WorldStory.ItemNameLength ? name.Substring(0, WorldStory.ItemNameLength - end.Length).TrimEnd() : name) + end; }).First(n => !taken.Contains(WorldLayout.Same(n)));
             EditDetails("new item " + key, w =>

@@ -10,7 +10,7 @@ namespace MinishMaker.UI
     /// <summary>What can be filled in for a quest and for a trade. The keys match tools/hack/trade.py in the game's source.</summary>
     static class QuestFields
     {
-        /// <summary>What Link can carry in his Bag in this world, under the names it has here.</summary>
+        /// <summary>What Link can carry on his Items page in this world, under the names it has here.</summary>
         public static KeyValuePair<string, string>[] Carried
         {
             get
@@ -23,7 +23,7 @@ namespace MinishMaker.UI
 
         static KeyValuePair<string, string>[] BagThings { get { return Field.Pairs("stick", "Stick").Concat(Carried).ToArray(); } }
 
-        /// <summary>Everything that Link can be given: the game's items, supplies, and things for the Bag.</summary>
+        /// <summary>Everything that Link can be given: the game's items, supplies, food and materials.</summary>
         public static KeyValuePair<string, string>[] Goods { get { return Supplies.Concat(BagThings).ToArray(); } }
 
         static readonly KeyValuePair<string, string>[] Supplies = StoryFields.Items
@@ -43,7 +43,7 @@ namespace MinishMaker.UI
             if (shop) yield return Field.Note("Link walks up to it and presses A. It asks him first, and Link pays if he says yes.");
             else yield return Field.Note("Selling and trading. First comes what they say, then this question.");
             yield return Field.Pick("sells", shop ? "For sale" : "Gives Link", shop ? Goods.Skip(1).ToArray() : Goods, "", shop ? "" : "With \"Nothing\", Link only pays, such as at a toll gate.");
-            yield return Amount("amount", "How many (food and materials)");
+            yield return Amount("amount", "How many (food, materials and sticks)");
             yield return Rupees("price", "Price in rupees");
             yield return Field.Pick("wants", "And Link hands over", Wants);
             yield return Field.Number("count", "How many of those", 1, 99);
@@ -65,7 +65,7 @@ namespace MinishMaker.UI
             yield return Field.Text("yes", "Says when Link accepts");
             yield return Field.Text("no", "Says when Link says no");
             yield return Field.Pick("start", "Gives Link right away", Goods);
-            yield return Amount("startcount", "How many (food and materials)");
+            yield return Amount("startcount", "How many (food, materials and sticks)");
 
             yield return Field.Note("What Link has to do. Pick one or more:");
             yield return Field.Signal("need", "This signal has to be on", signals);
@@ -80,7 +80,7 @@ namespace MinishMaker.UI
             yield return Field.Pick("ender", "Who Link goes back to", Field.Pairs("", "The one who gave it", "self", "Nobody: it ends by itself").Concat(people).ToArray());
             yield return Field.Text("thanks", "Says at the end");
             yield return Field.Pick("item", "Reward", Goods);
-            yield return Amount("amount", "How many (food and materials)");
+            yield return Amount("amount", "How many (food, materials and sticks)");
             yield return Rupees("rupees", "Rupees as well");
 
             yield return Field.Note("On the Quests page of the menu. Leave these empty for the usual words.");

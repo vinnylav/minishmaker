@@ -113,7 +113,7 @@ namespace MinishMaker.Core
         }
 
         /// <summary>
-        /// A thing for the Bag. The key is bag-7 to bag-44 for one of our own, or the name of a ready-made one that was changed. Everything that uses
+        /// A food, material or other thing on the Items page. The key is bag-7 to bag-44 for one of our own, or the name of a ready-made one that was changed. Everything that uses
         /// the item names that key, so its name can change freely. The settings are explained in tools/hack/items.py of the game's source.
         /// </summary>
         public class Item
@@ -126,7 +126,7 @@ namespace MinishMaker.Core
 
         public const int FirstItem = 7, LastItem = 44;
 
-        /// <summary>The number of a key that can have an item line, or 0. The Stick has none, because it isn't carried in the Bag.</summary>
+        /// <summary>The number of a key that can have an item line, or 0. The Stick has none, because it is a weapon.</summary>
         public static int ItemNumber(string key)
         {
             int n;
@@ -142,7 +142,7 @@ namespace MinishMaker.Core
         /// <summary>The item with this key as it is in this world, or null when it is a ready-made one that nobody changed.</summary>
         public Item ItemOf(string key) { return Items.FirstOrDefault(i => i.Key == key); }
 
-        /// <summary>What a thing of the Bag is called in this world, or null if there is no such thing.</summary>
+        /// <summary>What a thing on the Items page is called in this world, or null if there is no such thing.</summary>
         public string ItemCalled(string key)
         {
             string[] ready;
@@ -165,7 +165,7 @@ namespace MinishMaker.Core
             return next == 0 ? null : "bag-" + next;
         }
 
-        /// <summary>Where a thing of the Bag is used: the settings and the key in them.</summary>
+        /// <summary>Where a thing on the Items page is used: the settings and the key in them.</summary>
         public IEnumerable<KeyValuePair<Settings, string>> UsesOf(string key)
         {
             return Things.Select(t => t.Set).Concat(Scenes.SelectMany(s => s.Steps).Select(q => q.Set)).Concat(Quests.Select(q => q.Set)).SelectMany(s => new[] { "item", "sells", "wants", "start" }.Select(k => new KeyValuePair<Settings, string>(s, k)))
