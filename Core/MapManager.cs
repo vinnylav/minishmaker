@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Linq;
 using MinishMaker.Utilities;
 
 namespace MinishMaker.Core
@@ -40,6 +41,23 @@ namespace MinishMaker.Core
         public static MapManager Instance { get; private set; }
 
         public List<Area> MapAreas { get; private set; }
+
+        readonly Dictionary<int, MixedTiles> mixes = new Dictionary<int, MixedTiles>();
+
+        /// <summary>The mixed tiles of an area as they are now, saved or not, or null.</summary>
+        public MixedTiles MixOf(int area)
+        {
+            MixedTiles mix;
+            if (!mixes.TryGetValue(area, out mix))
+                mixes[area] = mix = MixedTiles.PartnerOf(area) < 0 || Project.Instance == null ? null : MixedTiles.Load(Project.Instance.projectPath, area);
+            return mix;
+        }
+
+        public void SetMix(int area, MixedTiles mix)
+        {
+            mixes[area] = mix;
+            foreach (var room in MapAreas.Where(a => a.Index == area).SelectMany(a => a.Rooms)) room.UseMix(area, mix);
+        }
 
         public MapManager()
         {
