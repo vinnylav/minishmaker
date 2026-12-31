@@ -284,6 +284,12 @@ namespace MinishMaker.UI
             return apart;
         }
 
+        /// <summary>
+        /// True for a place of high ground that takes a tile of its own. Among clouds that is also the place beside the top of a rim:
+        /// the rim goes on there with a small piece, where a hill has plain grass.
+        /// </summary>
+        bool HighPlace(int p) { return HighEdge(p) || (p & 1) != 0 && (p >> WallBesideAt & 3) != 0 && Floats; }
+
         /// <summary>The pattern of every place of a room of the game, or 0 where no cliff tile is needed.</summary>
         internal int[] HighPatterns(int[] tiles, int w, Dictionary<int, int> talls = null)
         {
@@ -293,7 +299,7 @@ namespace MinishMaker.UI
             for (int i = 0; i < ps.Length; i++)
             {
                 int p = HighPattern(t, i % w, i / w);
-                if (HighEdge(p)) ps[i] = p;
+                if (HighPlace(p)) ps[i] = p;
             }
             return ps;
         }
