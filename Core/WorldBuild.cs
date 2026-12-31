@@ -411,7 +411,7 @@ namespace MinishMaker.Core
                 BuiltRoom m;
                 if (!Rooms.TryGetValue(key, out m) || t.X < 0 || t.Y < 0 || t.X >= m.W || t.Y >= m.H) { Notes.Add(At(key, t.X, t.Y) + ": " + t.Name + " is left out, because it is outside the rooms."); continue; }
                 bool enemy = WorldTables.Enemies.ContainsKey(t.Name), item = WorldTables.Items.ContainsKey(t.Name);
-                if (!enemy && !item && !WorldTables.Objects.ContainsKey(t.Name) && !WorldTables.Bag.ContainsKey(t.Name)) { Notes.Add(At(key, t.X, t.Y) + ": " + t.Name + " is left out, because the game doesn't know it."); continue; }
+                if (!enemy && !item && !WorldTables.Objects.ContainsKey(t.Name) && !Story.Bag.ContainsKey(t.Name)) { Notes.Add(At(key, t.X, t.Y) + ": " + t.Name + " is left out, because the game doesn't know it."); continue; }
                 int n;
                 count.TryGetValue(key + (enemy ? "E" : "O"), out n);
                 count[key + (enemy ? "E" : "O")] = ++n;
@@ -442,7 +442,7 @@ namespace MinishMaker.Core
                 }
             }
             else if (WorldTables.Objects.TryGetValue(t.Name, out row)) { kind = row[0]; form = row[1]; }
-            else if (WorldTables.Bag.ContainsKey(t.Name)) { kind = 6; form = 4; b = WorldTables.Bag[t.Name]; }
+            else if (WorldTables.Bag.ContainsKey(t.Name) || WorldLayout.ItemNumber(t.Name) != 0) { kind = 6; form = 4; b = WorldLayout.ItemNumber(t.Name); }
             else { form = WorldTables.Items[t.Name]; b = 0x400 | WorldStory.Amount(t.Name); c = (long)flag << 16; }
             var o = new Bytes();
             o.U8((enemy ? 3 : 6) | time << 6, 0xF, kind, form);

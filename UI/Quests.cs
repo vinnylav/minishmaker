@@ -10,15 +10,27 @@ namespace MinishMaker.UI
     /// <summary>What can be filled in for a quest and for a trade. The keys match tools/hack/trade.py in the game's source.</summary>
     static class QuestFields
     {
-        static readonly KeyValuePair<string, string>[] BagThings = Field.Pairs("stick", "Stick", "apple", "Apple", "mushroom", "Mushroom", "meat", "Roasted meat", "wood", "Wood", "stone", "Stone", "herb", "Herb");
+        /// <summary>What Link can carry in his Bag in this world, under the names it has here.</summary>
+        public static KeyValuePair<string, string>[] Carried
+        {
+            get
+            {
+                var w = Thing.World();
+                return WorldTables.Bag.Keys.Where(k => k != "stick").Concat(w == null ? new string[0] : w.Items.Where(i => i.Own && WorldLayout.ItemNumber(i.Key) != 0).Select(i => i.Key))
+                    .Select(k => new KeyValuePair<string, string>(k, Thing.NameOf(k))).ToArray();
+            }
+        }
+
+        static KeyValuePair<string, string>[] BagThings { get { return Field.Pairs("stick", "Stick").Concat(Carried).ToArray(); } }
 
         /// <summary>Everything that Link can be given: the game's items, supplies, and things for the Bag.</summary>
-        public static readonly KeyValuePair<string, string>[] Goods = StoryFields.Items
-            .Concat(Field.Pairs("heart", "Heart", "arrows-10", "10 arrows", "arrows-30", "30 arrows", "red-potion", "Red potion (in a bottle he has)", "blue-potion", "Blue potion (in a bottle he has)",
-                "milk", "Milk (in a bottle he has)", "bottled-fairy", "Fairy (in a bottle he has)"))
-            .Concat(BagThings).ToArray();
+        public static KeyValuePair<string, string>[] Goods { get { return Supplies.Concat(BagThings).ToArray(); } }
 
-        static readonly KeyValuePair<string, string>[] Wants = Field.Pairs("", "Nothing").Concat(BagThings).ToArray();
+        static readonly KeyValuePair<string, string>[] Supplies = StoryFields.Items
+            .Concat(Field.Pairs("heart", "Heart", "arrows-10", "10 arrows", "arrows-30", "30 arrows", "red-potion", "Red potion (in a bottle he has)", "blue-potion", "Blue potion (in a bottle he has)",
+                "milk", "Milk (in a bottle he has)", "bottled-fairy", "Fairy (in a bottle he has)")).ToArray();
+
+        static KeyValuePair<string, string>[] Wants { get { return Field.Pairs("", "Nothing").Concat(BagThings).ToArray(); } }
         static readonly KeyValuePair<string, string>[] Stock = Field.Pairs("", "As many as he likes", "once", "Only once");
         const string AboutAmount = "Only for food and materials. Other things come one at a time.", AboutFill = "{item} and {price} are filled in for you. Empty: the usual question.";
 

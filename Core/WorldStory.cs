@@ -16,7 +16,7 @@ namespace MinishMaker.Core
         public static readonly Dictionary<string, int> Kinds = new Dictionary<string, int>
         {
             { "person", 1 }, { "sign", 2 }, { "switch", 3 }, { "button", 4 }, { "door", 5 }, { "key-door", 5 }, { "boss-door", 5 }, { "big-chest", 6 }, { "spot", 7 },
-            { "fairy", 8 }, { "fairy-fountain", 8 }, { "great-fairy", 9 }, { "shrink", 10 }, { "for-sale", 40 },
+            { "fairy", 8 }, { "fairy-fountain", 8 }, { "great-fairy", 9 }, { "shrink", 10 }, { "for-sale", 40 }, { "cook-pot", 42 },
             { "kinstone", 50 }, { "crest", 53 }, { "light", 70 }, // and 51 and 52, which people bring along
             { "teacher", 60 }, { "figurine", 61 }, { "gallery", 62 }, { "figurine-machine", 63 }, { "game", 64 }, { "game-piece", 65 },
             { "block", 11 }, { "lever", 12 }, { "pull-lever", 13 }, { "torch", 14 }, { "eye", 15 }, { "clone", 16 }, { "minecart", 17 }, { "platform", 18 }, { "rule", 19 }, { "boss", 20 },
@@ -68,6 +68,8 @@ namespace MinishMaker.Core
         public WorldStory(WorldBuild world)
         {
             this.world = world;
+            CompileItems();
+            CompileRecipes();
             CompileThings();
             CompileQuests();
             CompileScenes();
@@ -268,7 +270,7 @@ namespace MinishMaker.Core
                 var where = world.At(key, x, y);
                 int text = Text(o["text"]), after = Text(o["after"]);
                 int sets = Signal(o["sets"]), when = AtTime(Signal(o["when"]), o["there"]), unless = Signal(o["unless"]);
-                int[] gift = t.Name == "great-fairy" ? new[] { 0, 0 } : t.Name == "big-chest" || t.Name == "boss" ? GameItem(where, o["item"]) : BagOrItem(where, o["item"]);
+                int[] gift = t.Name == "great-fairy" ? new[] { 0, 0 } : BagOrItem(where, o["item"]);
                 int item = gift[0], px = x * 16 + 8, py = y * 16 + 8;
                 int[] chest = null;
                 amount = gift[1];
@@ -395,6 +397,9 @@ namespace MinishMaker.Core
                         h = size[1];
                         px = x * 16 + w * 8;
                         py = y * 16 + h * 8;
+                        break;
+                    case "cook-pot":
+                        text = Text(Or(o["text"], "The fire is out."));
                         break;
                     case "crest":
                         var named = Or(o["name"], Or(world.RegionOf(key), "Wind crest"));

@@ -44,6 +44,7 @@ namespace MinishMaker.UI
             page.Controls.Add(thingListPanel);
             thingListPanel.BringToFront(); // laid out last
             offers = Offers().ToList();
+            offered = ItemsNow();
             FillThingTree();
             placeButton.CheckedChanged += (s, e) => { if (!placeButton.Checked) Arm(null); };
         }
@@ -81,6 +82,19 @@ namespace MinishMaker.UI
             yield return new Offer { Group = ways, Name = "Where the game starts", Once = true, Put = t => { Board().StartAt(currentArea, currentRoom.Index, t); statusText.Text = "The game starts here now."; } };
             yield return new Offer { Group = ways, Name = "The hat", Once = true, Put = t => { Board().CapAt(currentArea, currentRoom.Index, t); statusText.Text = "The hat is here. Link starts without it."; } };
             yield return new Offer { Group = ways, Name = "A cutscene that starts here", Once = true, Put = t => NewScene(t) };
+        }
+
+        string offered; // the items that the list was made with
+
+        static string ItemsNow() { var w = Thing.World(); return w == null ? "" : string.Join("\n", w.Items.Select(i => i.Key + " " + i.Name)); }
+
+        /// <summary>The list has the items of this world too, so it follows them.</summary>
+        void RefreshOffers()
+        {
+            if (offered == ItemsNow()) return;
+            offered = ItemsNow();
+            offers = Offers().ToList();
+            FillThingTree();
         }
 
         void FillThingTree()
