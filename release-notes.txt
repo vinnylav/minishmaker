@@ -14,3 +14,4 @@
 - Windows keep their size and place, also after an update, and an update opens every window you had open.
 - World window: "Show entrances (purple)" hides or shows the purple entrances and their lines.
 - Drawing map: "Show sketch" shows your sketch, and rough-in strokes that are not filled yet, over the room you are drawing. Set its strength, put it in front of or behind the tiles, move and scale it, load or remove it. Its strength and place here are separate from the World window.
+- Drawing map: the bottom of the window says what the tile under the mouse does, with or without "Show collision". "Show special floors (letters)" marks dust, spikes, small holes, ice, switches and things that can be cleared, on the drawing map and in the World window.
