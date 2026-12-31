@@ -10,7 +10,10 @@ Download `MinishMaker-World.zip` below, unpack it anywhere and run `MinishMaker.
 - Your own quests, cutscenes, items and cooking recipes
 - Kinstones, wind crests, the ocarina, and day and night
 - "Walk through the world" lists what Link can't reach and where he can get stuck
-- Play (F5) opens your world in your emulator, in the room you are drawing
 - Automatic backups, a dark or light look, and updates from inside the app
+
+**Not included**
+
+Play (F5) needs a game to put your world in: a file named `play-base.bps`, next to `MinishMaker.exe`. That is a game of its own, so it isn't part of this download. Characters, quests, shops, items and most other placed things only show up in such a game. Drawn rooms and chests work with the original Build button, without it.
 
 The full list is in the [README](https://github.com/vinnylav/minishmaker#what-we-changed) and in READ-ME-FIRST.txt in the zip.

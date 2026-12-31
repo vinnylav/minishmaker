@@ -48,7 +48,7 @@ This is a custom fork of [Minish Maker 0.6.1a](https://github.com/minishmaker/mi
 
 **Playing it**
 - Play: opens your world in your emulator, in the room you are drawing or from the start. No other tools needed.
-- It turns your own ROM into the game with a small patch (`Resources/play-base.bps`) and your world's data. No game data is included.
+- Play needs a game to put your world in: a file named `play-base.bps`, next to `MinishMaker.exe`. That is a game of its own, so it isn't part of this repository or the download. Without it, everything but Play works.
 
 **The app**
 - A new look, dark or light, with World and Room as two tabs of one window. The original menus, buttons and editors are all still there.
@@ -57,7 +57,7 @@ This is a custom fork of [Minish Maker 0.6.1a](https://github.com/minishmaker/mi
 - Windows keep their size and place, and an update opens the ones you had open
 - Stays open after most errors and writes a crash report
 
-What you add in the World window, and most things you place, are saved in our own format (`World.txt`). They appear in the game that Play makes. The original Build button still builds drawn rooms and chests the normal way, without them.
+What you add in the World window, and most things you place, are saved in our own format (`World.txt`). They only appear in a game made with Play. The original Build button still builds drawn rooms and chests the normal way, without them.
 
 [READ-ME-FIRST.txt](READ-ME-FIRST.txt) has the details.
 

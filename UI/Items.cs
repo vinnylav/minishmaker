@@ -65,17 +65,6 @@ namespace MinishMaker.UI
             yield return Field.Signal("when", "Only works once this signal is on", AboutSignals + " This way Link can learn a recipe from someone, or from a letter.");
             yield return Field.Signal("sets", "Cooking it turns on this signal", AboutSignals);
         }
-
-        /// <summary>A few dishes to start from.</summary>
-        public static readonly string[][] Dishes =
-        {
-            // name, hearts, stamina, effect, colors, what goes in, picture
-            new[] { "Baked Apple", "6", "", "", "0", "apple", "................|................|.......55.......|......575.......|...111151111....|..11444644411...|.1144466644441..|.1444677644441..|.1446777664431..|.1446676644431..|.1444666444331..|.1344444443321..|..13344433321...|...112222211....|.....11111......|................" },
-            new[] { "Mushroom Skewer", "4", "", "", "4", "mushroom wood", "................|............66..|...........688..|..........688...|.......FFF88....|......F999F.....|.....F99C99F....|.....F9999CF....|...FFFF99FF.....|..F999FFF.......|.F99C99F........|.F9999CF........|..FF99F.........|.688FF..........|.88.............|................" },
-            new[] { "Forest Stew", "12", "", "", "4", "mushroom herb food", "................|......D.....D...|.....D.....D....|......D.....D...|................|...FFFFFFFFFF...|..F9988899889F..|.F988CC8898889F.|.F899889CC8988F.|.6FFFFFFFFFFFF6.|.67777777777776.|..677777777776..|..667777777766..|...6667777666...|.....666666.....|................" },
-            new[] { "Herb Tea", "", "8", "", "2", "herb", "................|......E...E.....|.....E...E......|......E...E.....|................|...FFFFFFFFF....|..F444555444F...|..FF4444444FFFF.|..FEFFFFFFFEF.F.|..FEEEEEEEEDF.F.|..FEEEEEEEDDFFF.|..FEEEEEEEDDF...|...FEEEEEDDF....|....FFFFFFF.....|................|................" },
-            new[] { "Hunter's Roast", "10", "", "strong", "4", "meat herb", "................|................|...........FFF..|..........FDDDF.|......FFFFFDDDF.|....FF99977FFF..|...F9988777F....|..F998877777F...|..F988777776F...|..F987777766F...|..F877777666F...|...F7777666F....|....FF666FF.....|.FFFFFFFFFFFFFF.|..FDDDDDDDDDDF..|...FFFFFFFFFF..." },
-        };
     }
 
     /// <summary>The Items tab beside the drawing map: what Link can carry on his Items page, and what the cooking pot makes. They belong to the whole world.</summary>
@@ -135,10 +124,10 @@ namespace MinishMaker.UI
         /// <summary>The player's own items first, then the ready-made ones, changed or not.</summary>
         List<WorldLayout.Item> ItemRows()
         {
-            return World.Items.Where(i => i.Own).Concat(WorldTables.Bag.Keys.Where(k => k != "stick").Select(k => World.ItemOf(k) ?? new WorldLayout.Item { Key = k })).ToList();
+            return World.Items.Where(i => i.Own).Concat(GamePack.Bag.Keys.Where(k => k != "stick").Select(k => World.ItemOf(k) ?? new WorldLayout.Item { Key = k })).ToList();
         }
 
-        WorldLayout.Item DetailItem { get { return World == null ? null : ItemRows().FirstOrDefault(i => i.Key == itemKey) ?? ItemRows().First(); } }
+        WorldLayout.Item DetailItem { get { return World == null ? null : ItemRows().FirstOrDefault(i => i.Key == itemKey) ?? ItemRows().FirstOrDefault(); } }
         WorldLayout.Settings DetailRecipe { get { return World == null || recipeAt < 0 || recipeAt >= World.Recipes.Count ? null : World.Recipes[recipeAt]; } }
 
         void ShowKind(bool recipes)
@@ -168,7 +157,7 @@ namespace MinishMaker.UI
             itemIcons.Clear();
             recipeAt = Math.Max(0, Math.Min(recipeAt, World.Recipes.Count - 1));
             var item = DetailItem;
-            itemKey = item.Key;
+            itemKey = item == null ? "" : item.Key;
             var rows = recipes ? World.Recipes.Cast<object>().ToArray() : ItemRows().Cast<object>().ToArray();
             int top = itemList.TopIndex, at = recipes ? recipeAt : ItemRows().FindIndex(i => i.Key == itemKey);
             itemList.BeginUpdate();
@@ -179,16 +168,22 @@ namespace MinishMaker.UI
             if (rows.Length > 0) itemList.TopIndex = Math.Max(0, Math.Max(at - fit + 1, Math.Min(at, top)));
             itemList.EndUpdate();
             copyItem.Enabled = rows.Length > 0;
-            removeItem.Enabled = recipes ? rows.Length > 0 : item.Own;
+            removeItem.Enabled = recipes ? rows.Length > 0 : item != null && item.Own;
             recipeUp.Visible = recipeDown.Visible = recipes;
             recipeUp.Enabled = recipeDown.Enabled = rows.Length > 1;
 
-            var starter = Field.Button("Add five dishes to start from", () => TryPlace(AddDishes));
+            var starter = Field.Button("Add some dishes to start from", () => TryPlace(AddDishes));
             bool offer = World.Recipes.Count == 0;
             if (recipes)
             {
-                if (rows.Length == 0) itemFields.Fill(new[] { Field.Note("Link cooks at a cooking pot: place one from \"Cooking\" in the list of things. A recipe says what goes in and what comes out. Things that fit no recipe can't be cooked."), starter }, new WorldLayout.Settings());
+                if (rows.Length == 0) itemFields.Fill(new[] { Field.Note("Link cooks at a cooking pot: place one from \"Cooking\" in the list of things. A recipe says what goes in and what comes out. Things that fit no recipe can't be cooked."), GamePack.Dishes.Count > 0 ? starter : null }.Where(f => f != null), new WorldLayout.Settings());
                 else itemFields.Fill(ItemFields.Recipe(), DetailRecipe);
+                return;
+            }
+            if (item == null)
+            {
+                itemShown = null;
+                itemFields.Fill(new[] { Field.Note("There are no items yet. \"New\" makes one: give it a name, draw it and say what it does.") }, new WorldLayout.Settings());
                 return;
             }
             var show = itemShown = item.Set.Copy();
@@ -394,11 +389,11 @@ namespace MinishMaker.UI
         public void AddDishes()
         {
             FinishItem();
-            if (World.Items.Count(i => i.Own) + ItemFields.Dishes.Length > WorldLayout.LastItem - WorldLayout.FirstItem + 1) throw new InvalidOperationException("There is no room for five more items.");
+            if (World.Items.Count(i => i.Own) + GamePack.Dishes.Count > WorldLayout.LastItem - WorldLayout.FirstItem + 1) throw new InvalidOperationException("There is no room for " + GamePack.Dishes.Count + " more items.");
             string first = null;
             EditDetails("dishes " + strokes++, w =>
             {
-                foreach (var d in ItemFields.Dishes)
+                foreach (var d in GamePack.Dishes)
                 {
                     var item = new WorldLayout.Item { Key = w.FreeItem() };
                     item.Set["name"] = d[0];
@@ -406,7 +401,7 @@ namespace MinishMaker.UI
                     item.Set["stamina"] = d[2];
                     item.Set["effect"] = d[3];
                     item.Set["colors"] = d[4];
-                    item.Set["pixels"] = d[6].Replace("|", "").Replace('.', '0');
+                    item.Set["pixels"] = d[6].Replace('.', '0');
                     w.Items.Add(item);
                     first = first ?? item.Key;
                     var recipe = new WorldLayout.Settings();

@@ -117,6 +117,7 @@
     <Compile Include="Core\WorldItems.cs" />
     <Compile Include="Core\ItemSpots.cs" />
     <Compile Include="UI\ItemSpots.cs" />
+    <Compile Include="Core\GamePack.cs" />
     <Compile Include="Core\WorldFile.cs" />
     <Compile Include="Core\Backups.cs" />
     <Compile Include="Core\CrashReport.cs" />
@@ -335,7 +336,6 @@
     </BootstrapperPackage>
   </ItemGroup>
   <ItemGroup>
-    <EmbeddedResource Include="Resources\play-base.bps" />
     <EmbeddedResource Include="Resources\StandardNames.txt">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </EmbeddedResource>

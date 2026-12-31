@@ -30,10 +30,10 @@ namespace MinishMaker.Core
             bool gives;
             switch (t.Name)
             {
-                case "big-chest": case "teacher": case "figurine": case "kinstone": case "ghost": gives = true; break;
+                case "big-chest": case "teacher": case "figurine": case "kinstone": gives = true; break;
                 case "person": case "sign": case "boss": case "game": gives = Filled(t.Set["item"]); break;
                 case "great-fairy": gives = Filled(t.Set["item"]) && t.Set["item"] != "heal"; break;
-                default: gives = WorldTables.Items.ContainsKey(t.Name); break;
+                default: gives = WorldTables.Items.ContainsKey(t.Name) || GamePack.GivesSword(t.Name); break;
             }
             if (gives) yield return Number;
             if ((t.Name == "person" || t.Name == "for-sale") && Filled(t.Set["sells"])) yield return Second;
@@ -42,7 +42,7 @@ namespace MinishMaker.Core
         /// <summary>Whether this kind of thing can be an item spot, also when it gives nothing yet.</summary>
         public static bool CanBe(string name)
         {
-            return new[] { "big-chest", "teacher", "figurine", "kinstone", "ghost", "person", "sign", "boss", "game", "great-fairy", "for-sale" }.Contains(name) || WorldTables.Items.ContainsKey(name);
+            return new[] { "big-chest", "teacher", "figurine", "kinstone", "person", "sign", "boss", "game", "great-fairy", "for-sale" }.Contains(name) || WorldTables.Items.ContainsKey(name) || GamePack.GivesSword(name);
         }
 
         static bool Filled(string item) { return item != "" && item != "none"; }

@@ -111,7 +111,9 @@ static class LookTest
         var found = typeof(MainWindow).GetMethod("Emulator", Any).Invoke(null, null);
         Console.WriteLine("emulator here: " + (found ?? "none"));
         var asm = typeof(MainWindow).Assembly;
-        using (var patch = asm.GetManifestResourceStream("MinishMaker.Resources.play-base.bps")) Say("the ready-made game is in the program", patch != null && patch.Length > 1000);
+        Say("no game is in the program", !asm.GetManifestResourceNames().Any(n => n.EndsWith(".bps")) && !File.Exists(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "play-base.bps")));
+        try { asm.GetType("MinishMaker.Core.GamePack").GetMethod("Patch").Invoke(null, null); Say("Play says what is missing", false); }
+        catch (TargetInvocationException e) { Say("Play says what is missing: " + e.InnerException.Message, e.InnerException is FileNotFoundException); }
         var made = Activator.CreateInstance(asm.GetType("MinishMaker.Core.WorldFile").GetNestedType("Made"));
         made.GetType().GetField("Game").SetValue(made, new byte[] { 1, 2, 3 });
         var path = (string)Call(main, "WriteGame", made, 0x0306);

@@ -8,7 +8,7 @@ rm -rf dist; mkdir -p "dist/$name"
 cp -r bin/Release/. "dist/$name/"
 cp READ-ME-FIRST.txt LICENCE "dist/$name/"
 [ -f world-window-source.patch ] && cp world-window-source.patch "dist/$name/"
-find "dist/$name" \( -name '*.mdb' -o -name '*.pdb' -o -name '*.gba' -o -name 'UpdateTest*' -o -name tile-panel.txt -o -name window-places.txt -o -name look.txt -o -name crash-report.txt -o -name Settings.cfg \) -delete
+find "dist/$name" \( -name '*.mdb' -o -name '*.pdb' -o -name '*.gba' -o -name 'play-base.*' -o -name 'UpdateTest*' -o -name tile-panel.txt -o -name window-places.txt -o -name look.txt -o -name crash-report.txt -o -name Settings.cfg \) -delete
 echo "$build" > "dist/$name/version.txt"
 cd dist
 if command -v zip >/dev/null; then zip -qr "$name.zip" "$name"; else 7z a -bso0 "$name.zip" "$name"; fi
