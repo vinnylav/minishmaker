@@ -10,7 +10,7 @@ using PlacedRoom = MinishMaker.Core.WorldLayout.PlacedRoom;
 namespace MinishMaker.UI
 {
     /// <summary>What stops Link on each tile of a room, read from the ROM's own tables.</summary>
-    public class Collision
+    public partial class Collision
     {
         [Flags]
         public enum Show { None = 0, Blocked = 1, Water = 2, OneWay = 4, Floor = 8 }
@@ -266,6 +266,25 @@ namespace MinishMaker.UI
 
         static string ClearedBy(int type)
         {
+            int uses = UsesOn(type);
+            if (uses < 0) return "";
+            Func<int, bool> can = use => (uses >> use & 1) != 0;
+            var by = new List<string>();
+            if (can(0)) by.Add("the sword"); else if (can(1)) by.Add("the sword with the Rock Breaker skill");
+            if (can(2)) by.Add("the boomerang");
+            if (can(3)) by.Add("bombs");
+            if (can(4)) by.Add("arrows");
+            if (can(5) || can(14)) by.Add("the Gust Jar");
+            if (can(13) && by.Count > 0) by.Add("the Mole Mitts");
+            string words = by.Count == 0 ? "" : "Cleared by " + (by.Count == 1 ? by[0] : string.Join(", ", by.Take(by.Count - 1)) + " or " + by.Last()) + ".";
+            if (can(6)) words = (words + " Link can lift it.").Trim();
+            if (words == "" && can(13)) words = Dig;
+            return words;
+        }
+
+        /// <summary>One bit for each way to clear a tile, or -1 if it isn't in the game's list.</summary>
+        static int UsesOn(int type)
+        {
             const int Keys = 0x46A4, Entries = 0x47F6;
             var reader = ROM.Instance.reader;
             for (int at = Keys; at < Entries; at += 4)
@@ -275,21 +294,9 @@ namespace MinishMaker.UI
                 if (key == 0) break;
                 if (key != type) continue;
                 var entry = reader.ReadBytes(2, Entries + (pair[2] | pair[3] << 8) * 8);
-                int uses = entry[0] | entry[1] << 8;
-                Func<int, bool> can = use => (uses >> use & 1) != 0;
-                var by = new List<string>();
-                if (can(0)) by.Add("the sword"); else if (can(1)) by.Add("the sword with the Rock Breaker skill");
-                if (can(2)) by.Add("the boomerang");
-                if (can(3)) by.Add("bombs");
-                if (can(4)) by.Add("arrows");
-                if (can(5) || can(14)) by.Add("the Gust Jar");
-                if (can(13) && by.Count > 0) by.Add("the Mole Mitts");
-                string words = by.Count == 0 ? "" : "Cleared by " + (by.Count == 1 ? by[0] : string.Join(", ", by.Take(by.Count - 1)) + " or " + by.Last()) + ".";
-                if (can(6)) words = (words + " Link can lift it.").Trim();
-                if (words == "" && can(13)) words = Dig;
-                return words;
+                return entry[0] | entry[1] << 8;
             }
-            return "";
+            return -1;
         }
 
         /// <summary>Marks the special floors with a letter.</summary>
