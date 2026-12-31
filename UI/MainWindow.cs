@@ -835,7 +835,7 @@ namespace MinishMaker.UI
             if (worldWindow == null)
             {
                 worldWindow = new WorldWindow(this, Project.Instance.projectPath);
-                worldWindow.FormClosed += (s, e) => { worldWindow = null; placeButton.Checked = false; };
+                worldWindow.FormClosed += (s, e) => { worldWindow = null; placeButton.Checked = false; ForgetSavedSketch(); mapGridBox.Invalidate(); };
                 WindowPlaces.Remember(worldWindow, "world");
                 worldWindow.Show(); // not owned by this window, so that either can be in front
             }
@@ -957,7 +957,7 @@ namespace MinishMaker.UI
             if (currentRoom == null)
                 return;
 
-            if (PlaceClick(e) || SelectClick(e.Button))
+            if (PressSketch(e) || PlaceClick(e) || SelectClick(e.Button))
                 return;
 
             if (HoverTile() == null) // the mouse is not on a tile
@@ -986,6 +986,9 @@ namespace MinishMaker.UI
         private void mapGridBox_MouseMove(object sender, MouseEventArgs e)
         {
             if (currentRoom == null)
+                return;
+
+            if (DragSketch(e))
                 return;
 
             var xspot = mapGridBox.HoverIndex % currentRoom.roomSize.X;

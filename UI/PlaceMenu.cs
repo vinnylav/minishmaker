@@ -58,10 +58,11 @@ namespace MinishMaker.UI
             toolStrip.Items.Add(placeButton);
             SetUpOriginals();
             SetUpCollision();
+            SetUpSketch();
             SetUpMoving();
             mapGridBox.Paint += (s, e) =>
             {
-                try { DrawPlaced(e.Graphics); }
+                try { DrawSketch(e.Graphics); DrawPlaced(e.Graphics); }
                 catch (Exception ex) { CrashReport.Write(ex); }
             };
             KeyPreview = true;

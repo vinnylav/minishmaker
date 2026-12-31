@@ -166,6 +166,8 @@ namespace MinishMaker.Core
         public double SketchX, SketchY, SketchTilesPerPixel = 1;
         public int SketchOpacity = 40;
         public bool SketchOnTop;
+        public int MapSketchOpacity = 40; // on the drawing map
+        public int MapSketchPlace; // 0 in front, 1 behind the top layer, 2 behind all tiles
 
         public PlacedRoom Find(string id) { return Rooms.FirstOrDefault(r => r.Id == id); }
         public PlacedRoom StartRoom { get { return Find(StartId); } }
@@ -396,6 +398,7 @@ namespace MinishMaker.Core
             foreach (var t in RoughTiles)
                 sb.Append(string.Format(c, "roughtile|{0}|{1}\n", t.Key, t.Value));
             if (Fills > 0) sb.Append(string.Format(c, "fills|{0}\n", Fills));
+            if (MapSketchOpacity != 40 || MapSketchPlace != 0) sb.Append(string.Format(c, "sketchmap|{0}|{1}\n", MapSketchOpacity, MapSketchPlace));
             if (SketchPath != "")
                 sb.Append(string.Format(c, "sketch|{0:R}|{1:R}|{2:R}|{3}|{4}{5}\n", SketchX, SketchY, SketchTilesPerPixel, SketchOpacity, Clean(SketchPath), SketchOnTop ? "|top" : ""));
             return sb.ToString();
@@ -472,6 +475,9 @@ namespace MinishMaker.Core
                         break;
                     case "cap":
                         w.CapId = p[1]; w.CapX = int.Parse(p[2], c); w.CapY = int.Parse(p[3], c);
+                        break;
+                    case "sketchmap":
+                        w.MapSketchOpacity = int.Parse(p[1], c); w.MapSketchPlace = Math.Max(0, Math.Min(2, int.Parse(p[2], c)));
                         break;
                     case "sketch":
                         w.SketchX = double.Parse(p[1], c); w.SketchY = double.Parse(p[2], c);

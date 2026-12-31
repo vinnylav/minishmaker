@@ -60,6 +60,7 @@ namespace MinishMaker.UI
                 ZoomTo(box, NextZoom(box.Zoom, Math.Sign(delta)), spot);
                 return;
             }
+            if (box == mapGridBox && ScaleSketch(delta, spot)) return;
             var panel = (ScrollableControl)box.Parent;
             bool side = (keys & Keys.Shift) != 0;
             panel.AutoScrollPosition = new Point(Math.Max(0, -panel.AutoScrollPosition.X - (side ? delta : 0)), Math.Max(0, -panel.AutoScrollPosition.Y - (side ? 0 : delta)));
