@@ -10,7 +10,7 @@ namespace MinishMaker.UI
     /// <summary>One thing that can be filled in: what it is called, how it is shown and which setting it changes.</summary>
     class Field
     {
-        public enum As { Text, Name, Pick, Signal, Tick, Number, Place, Note, Button }
+        public enum As { Text, Name, Pick, Signal, Tick, Number, Place, Path, Note, Button }
 
         public string Key = "", Label = "", Help = "", Else = ""; // Else is what an empty setting means
         public As Kind;
@@ -28,6 +28,7 @@ namespace MinishMaker.UI
         public static Field Signal(string key, string label, string help = "") { return new Field { Kind = As.Signal, Key = key, Label = label, Help = help }; }
         public static Field Tick(string key, string label, string help = "") { return new Field { Kind = As.Tick, Key = key, Label = label, Help = help }; }
         public static Field Number(string key, string label, int min, int max) { return new Field { Kind = As.Number, Key = key, Label = label, Min = min, Max = max }; }
+        public static Field Path(string label, string help) { return new Field { Kind = As.Path, Key = "path", Label = label, Help = help }; }
         public static Field Note(string text) { return new Field { Kind = As.Note, Label = text }; }
 
         public static Field Button(string text, Action act) { return new Field { Kind = As.Button, Label = text, Do = act }; }
@@ -47,6 +48,7 @@ namespace MinishMaker.UI
         public Action<string, string> Change;
         public Func<IEnumerable<string>> Signals = () => new string[0];
         public Action<Field> PickPlace;
+        public Action PickPath;
         public Func<WorldLayout.Settings, string> PlaceText;
 
         bool filling;
@@ -137,7 +139,7 @@ namespace MinishMaker.UI
                     break;
                 case Field.As.Number:
                     int n;
-                    if (!int.TryParse(value, out n)) n = f.Min;
+                    if (!int.TryParse(value == "" ? f.Else : value, out n)) n = f.Min;
                     var number = new NumericUpDown { Minimum = f.Min, Maximum = f.Max, Value = Math.Max(f.Min, Math.Min(f.Max, n)) };
                     number.ValueChanged += (s, e) => Tell(f, ((int)number.Value).ToString());
                     Put(number, left, y, 70, 22, f);
@@ -148,6 +150,14 @@ namespace MinishMaker.UI
                     button.Click += (s, e) => PickPlace(f);
                     Put(button, left, y, 112, 25, f);
                     Put(where, left + 118, y, Math.Max(20, Room - 118), 25);
+                    y += 3;
+                    break;
+                case Field.As.Path:
+                    int points = WorldLayout.PathOf(value).Count;
+                    var draw = new Button { Text = points == 0 ? "Click it on the map" : "Click it anew" };
+                    draw.Click += (s, e) => PickPath();
+                    Put(draw, left, y, 112, 25, f);
+                    Put(new Label { Text = points == 0 ? "No path yet" : points == 1 ? "1 stop" : points + " stops", TextAlign = ContentAlignment.MiddleLeft, AutoEllipsis = true }, left + 118, y, Math.Max(20, Room - 118), 25);
                     y += 3;
                     break;
             }
