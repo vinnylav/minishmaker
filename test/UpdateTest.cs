@@ -18,6 +18,8 @@ static class UpdateTest
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindow(string type, string title);
     [DllImport("user32.dll")] static extern bool PostMessage(IntPtr window, uint message, IntPtr w, IntPtr l);
 
+    [DllImport("user32.dll")] static extern bool IsZoomed(IntPtr window);
+
     [STAThread]
     static int Main(string[] args)
     {
@@ -56,14 +58,25 @@ static class UpdateTest
                 }
             }) { IsBackground = true }.Start();
 
-        var click = new System.Windows.Forms.Timer { Interval = 1500 };
-        click.Tick += (s, e) =>
+        // Windows refuses the program's first step if this thread already has a timer, so it is made once the program runs.
+        System.Windows.Forms.Timer click = null;
+        EventHandler press = (s, e) =>
         {
             click.Stop();
             var main = Application.OpenForms.Cast<Form>().First(f => f is MainWindow);
+            main.Bounds = new System.Drawing.Rectangle(40, 30, 800, 520);
+            main.WindowState = FormWindowState.Maximized;
             typeof(MainWindow).GetMethod("UpdateApp", Any).Invoke(main, null);
         };
-        click.Start();
+        EventHandler idle = null;
+        idle = (s, e) =>
+        {
+            Application.Idle -= idle;
+            click = new System.Windows.Forms.Timer { Interval = 1500 };
+            click.Tick += press;
+            click.Start();
+        };
+        Application.Idle += idle;
         typeof(MainWindow).Assembly.GetType("MinishMaker.Program").GetMethod("Main", Any).Invoke(null, new object[] { new string[0] });
 
         // The new program is starting now. It must be a separate, living process, with the new files and yours in place.
@@ -72,12 +85,15 @@ static class UpdateTest
         Action<string, bool> say = (what, good) => { ok &= good; Console.WriteLine((good ? "ok   " : "FAIL ") + what); };
         say("new build number", File.ReadAllText(Path.Combine(here, "version.txt")).Trim() == newest);
         say("your panel layout is kept", File.ReadAllText(Path.Combine(here, "tile-panel.txt")).StartsWith("0|0|328|175"));
+        var places = Path.Combine(here, "window-places.txt");
+        var place = File.Exists(places) ? File.ReadAllText(places).Trim() : "none";
+        say("window place is written down: " + place, place == "main|40|30|800|520|1" || Environment.OSVersion.Platform != PlatformID.Win32NT);
         say("nothing half-unpacked is left", !Directory.Exists(Path.Combine(here, "update-new")));
         if (Environment.OSVersion.Platform == PlatformID.Win32NT)
         {
             var again = Process.GetProcessesByName("MinishMaker");
             say("it opened again", again.Length == 1);
-            foreach (var p in again) { say("with a window: " + p.MainWindowTitle, p.MainWindowHandle != IntPtr.Zero); p.Kill(); }
+            foreach (var p in again) { say("with a window: " + p.MainWindowTitle, p.MainWindowHandle != IntPtr.Zero); say("maximized again", IsZoomed(p.MainWindowHandle)); p.Kill(); }
         }
         var crash = Path.Combine(here, "crash-report.txt");
         say("no crash report", !File.Exists(crash));
