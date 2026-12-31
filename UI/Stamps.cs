@@ -18,6 +18,8 @@ namespace MinishMaker.UI
     class Stamp
     {
         public const string FileName = "Stamps.txt";
+        /// <summary>In place of a tile: the room keeps what it has there.</summary>
+        public const int Nothing = 0xFFFF;
 
         public string Name;
         public int Area, W, H;
@@ -78,7 +80,7 @@ namespace MinishMaker.UI
         public void Describe(Room room)
         {
             for (int l = 0; l < 2; l++)
-                Looks[l] = Tiles[l] == null ? new Dictionary<int, string>() : Tiles[l].Distinct().ToDictionary(t => t, t => SignIn(room, l + 1, t));
+                Looks[l] = Tiles[l] == null ? new Dictionary<int, string>() : Tiles[l].Distinct().Where(t => t != Nothing).ToDictionary(t => t, t => SignIn(room, l + 1, t));
             using (var full = Draw(room))
             {
                 float k = Math.Min(1, Picture / (float)Math.Max(full.Width, full.Height));
@@ -105,7 +107,7 @@ namespace MinishMaker.UI
                 foreach (int l in new[] { 1, 0 })
                 {
                     if (Tiles[l] == null) continue;
-                    foreach (var same in Enumerable.Range(0, W * H).GroupBy(i => Tiles[l][i]))
+                    foreach (var same in Enumerable.Range(0, W * H).Where(i => Tiles[l][i] != Nothing).GroupBy(i => Tiles[l][i]))
                         using (var b = room.TilePicture(l + 1, same.Key))
                             if (b != null) foreach (int i in same) g.DrawImage(b, new Rectangle(i % W * 16, i / W * 16, 16, 16));
                 }
@@ -128,18 +130,27 @@ namespace MinishMaker.UI
 
         // ---- the file
 
-        static string FilePath { get { return Project.Instance == null || Project.Instance.projectPath == null ? null : Path.Combine(Project.Instance.projectPath, FileName); } }
+        /// <summary>The file in a project's folder, or without one in the open project.</summary>
+        static string FilePath(string folder)
+        {
+            if (folder == null && Project.Instance != null) folder = Project.Instance.projectPath;
+            return folder == null ? null : Path.Combine(folder, FileName);
+        }
 
         /// <summary>The stamps of this project, oldest first.</summary>
-        public static List<Stamp> Load() { return Lines().Select(Parse).Where(s => s != null).ToList(); }
+        public static List<Stamp> Load(string folder = null) { return Lines(folder).Select(Parse).Where(s => s != null).ToList(); }
 
-        static string[] Lines() { return FilePath == null || !File.Exists(FilePath) ? new string[0] : File.ReadAllLines(FilePath); }
+        static string[] Lines(string folder)
+        {
+            string file = FilePath(folder);
+            return file == null || !File.Exists(file) ? new string[0] : File.ReadAllLines(file);
+        }
 
         /// <summary>Lines that can't be read are kept as they are, and the old file stays until the new one is complete.</summary>
-        public static void Save(IEnumerable<Stamp> stamps)
+        public static void Save(IEnumerable<Stamp> stamps, string folder = null)
         {
-            var lines = Lines().Where(l => l.Trim() != "" && Parse(l) == null).Concat(stamps.Select(s => s.ToString())).ToArray();
-            string file = FilePath, part = file + ".new";
+            var lines = Lines(folder).Where(l => l.Trim() != "" && Parse(l) == null).Concat(stamps.Select(s => s.ToString())).ToArray();
+            string file = FilePath(folder), part = file + ".new";
             File.WriteAllLines(part, lines);
             if (File.Exists(file)) File.Replace(part, file, null); else File.Move(part, file);
         }
@@ -148,7 +159,7 @@ namespace MinishMaker.UI
         public int Ground()
         {
             if (Tiles[1] == null) return -1;
-            return Tiles[1].Where((t, i) => i % W == 0 || i % W == W - 1 || i < W || i >= W * (H - 1)).GroupBy(t => t).OrderByDescending(g => g.Count()).First().Key;
+            return Tiles[1].Where((t, i) => t != Nothing && (i % W == 0 || i % W == W - 1 || i < W || i >= W * (H - 1))).GroupBy(t => t).OrderByDescending(g => g.Count()).Select(g => g.Key).DefaultIfEmpty(-1).First();
         }
     }
 
@@ -198,6 +209,7 @@ namespace MinishMaker.UI
             stampList.Resize += (s, e) => stampList.Invalidate();
             stampList.KeyDown += (s, e) => { if (e.KeyCode == Keys.Delete) AskDeleteStamp(); };
             var menu = new ContextMenuStrip();
+            menu.Items.Add("Edit...", null, (s, e) => TryPlace(EditStamp));
             var rename = menu.Items.Add("Rename...", null, (s, e) => AskRenameStamp());
             menu.Items.Add("Copy to my stamps", null, (s, e) => CopyStamp());
             var delete = menu.Items.Add("Delete...", null, (s, e) => AskDeleteStamp());
@@ -208,6 +220,7 @@ namespace MinishMaker.UI
                 if (e.Button == MouseButtons.Right && at >= 0 && at < stampList.Items.Count) stampList.SelectedIndex = at;
             };
             stampList.ContextMenuStrip = menu;
+            stampList.DoubleClick += (s, e) => { if (PickedStamp != null) TryPlace(EditStamp); };
             stampHint = new Label { Dock = DockStyle.Top, Height = 44, Padding = new Padding(6, 4, 6, 4), TextAlign = ContentAlignment.MiddleLeft };
             stampPanel = new Panel { Dock = DockStyle.Fill, Visible = false };
             stampPanel.Controls.Add(stampList);
@@ -280,7 +293,7 @@ namespace MinishMaker.UI
             stampList.EndUpdate();
             fillingStamps = false;
             stampHint.Text = gameStamps ? "Pick a stamp, then click the map. The ones that look right in this room come first."
-                : all.Count == 0 ? "No stamps yet. Use Select, then \"Save as stamp\"." : "Pick a stamp, then click the map. Right-click one to rename or delete it.";
+                : all.Count == 0 ? "No stamps yet. Use Select, then \"Save as stamp\"." : "Pick a stamp, then click the map. Right-click one to edit, rename or delete it.";
             var again = pick == null ? null : all.FirstOrDefault(s => s.Name == pick);
             if (again != null) stampList.SelectedItem = again;
         }
@@ -455,9 +468,9 @@ namespace MinishMaker.UI
         }
 
         /// <summary>Two stamps never have the same name, so that each can be told apart.</summary>
-        static string FreeName(string name, string own)
+        static string FreeName(string name, string own, string folder = null)
         {
-            var taken = new HashSet<string>(Stamp.Load().Select(s => s.Name).Where(n => n != own));
+            var taken = new HashSet<string>(Stamp.Load(folder).Select(s => s.Name).Where(n => n != own));
             string free = name;
             for (int n = 2; taken.Contains(free); n++) free = name + " " + n;
             return free;

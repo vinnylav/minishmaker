@@ -130,7 +130,8 @@ namespace MinishMaker.UI
         string OpenWindows()
         {
             var names = new[] { worldWindow != null ? "world" : null, WorldShowing ? "worldtab" : null, chestEditor != null ? "chests" : null, metatileEditor != null ? "metatiles" : null,
-                areaEditor != null ? "areas" : null, warpEditor != null ? "warps" : null, objectPlacementEditor != null ? "objects" : null };
+                areaEditor != null ? "areas" : null, warpEditor != null ? "warps" : null, objectPlacementEditor != null ? "objects" : null,
+                stampWindow != null && stampWindow.SavedName != null ? "stamp=" + Uri.EscapeDataString(stampWindow.SavedName) : null };
             return string.Join(",", names.Where(n => n != null));
         }
 
@@ -142,6 +143,11 @@ namespace MinishMaker.UI
             if (names.Contains("areas")) OpenAreaEditor();
             if (names.Contains("warps")) OpenWarpEditor();
             if (names.Contains("objects")) OpenObjectPlacementEditor();
+            foreach (var n in names.Where(n => n.StartsWith("stamp=")))
+            {
+                var stamp = Stamp.Load().FirstOrDefault(s => s.Name == Uri.UnescapeDataString(n.Substring(6)));
+                if (stamp != null) OpenStampEditor(stamp, false);
+            }
             Activate(); // the update was asked for from this window, so it was in front
         }
 
