@@ -29,6 +29,8 @@ There is no release to download yet. You need your own ROM. No game data is incl
 - Chests, enemies, objects, items, entrances and bombable walls. Drag to move them.
 - Characters and signs with your own words, switches, gates, hidden spots and fairies
 - Signals that join things together, such as a switch that opens a gate
+- Shops with prices, and characters who sell or trade
+- Your own quests, on the Quests page of the game's menu
 - Cutscenes, and music and light for each room
 
 **Playing it**

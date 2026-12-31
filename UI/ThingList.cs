@@ -60,10 +60,11 @@ namespace MinishMaker.UI
                     var way = w;
                     yield return new Offer
                     {
-                        Group = q.Group.StartsWith("a sign") ? "Signs, switches and gates" : q.Group.StartsWith("a kinstone") ? "Kinstones and wind crests" : "Fairies and shrink spots",
+                        Group = q.Group.StartsWith("a sign") ? "Signs, switches and gates" : q.Group.StartsWith("a kinstone") ? "Kinstones and wind crests" : q.Id == "for-sale" ? "Shops" : "Fairies and shrink spots",
                         Name = way.Key, Put = t => PutStory(t, id, way.Value)
                     };
                 }
+            yield return new Offer { Group = "Shops", Name = "Character who sells or trades", Put = t => PutStory(t, "person", s => { s["look"] = "stockwell"; if (!WorldLayout.Trades(s)) { s["sells"] = "apple"; s["price"] = "10"; } }) };
             foreach (var q in Thing.All)
             {
                 var thing = q;
