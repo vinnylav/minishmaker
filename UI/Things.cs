@@ -176,6 +176,8 @@ namespace MinishMaker.UI
             if (thing.Id == "ghost") world.Things.RemoveAll(q => q.Name == "ghost"); // there is only one: a new spot moves him
             var put = new Core.WorldLayout.PlacedThing { Room = r.Id, Name = thing.Id, X = t.X, Y = t.Y };
             put.Set["there"] = there;
+            if (old != null && Core.ItemSpots.CanBe(old.Name) && Core.ItemSpots.CanBe(thing.Id)) // it stays the same item spot, with something else in it
+                foreach (var k in new[] { Core.ItemSpots.Number, Core.ItemSpots.Never }) put.Set[k] = old.Set[k];
             world.Things.Add(put);
             Changed();
         }

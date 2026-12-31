@@ -161,6 +161,7 @@ namespace MinishMaker.UI
             var giver = World.Person(quest.Set["giver"]);
             if (giver != null) fields.Insert(1, Field.Button("Show " + giver.Set["id"] + " on the map", () => TryPlace(() => ShowPerson(giver))));
             fields.Add(Field.Note("Other things can wait for this quest: use the signals \"" + WorldLayout.Accepted(quest.Name) + "\" and \"" + WorldLayout.Done(quest.Name) + "\" anywhere."));
+            fields.AddRange(SpotFields(quest.Set));
             questFields.Fill(fields, quest.Set);
         }
 

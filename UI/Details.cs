@@ -187,7 +187,7 @@ namespace MinishMaker.UI
                 detailTitle.Text = mark == null ? "Nothing picked" : fields != null ? Thing.NameOf(thing) : mark.Name;
                 ShowThingList(mark == null);
                 if (mark == null) thingFields.Fill(new[] { Field.Note("Click a tile to put something there. Click anything that is marked on the map to see and change its properties here.") }, new WorldLayout.Settings());
-                else thingFields.Fill((fields ?? mark.Fields).Concat(thing != null && thing.Name == "person" ? PersonExtras(thing) : new Field[0]).Concat(ButtonsOf(mark, detailTile.Value)), fields != null ? thing.Set : mark.Values);
+                else thingFields.Fill((fields ?? mark.Fields).Concat(thing != null && thing.Name == "person" ? PersonExtras(thing) : new Field[0]).Concat(fields != null && ItemSpots.CanBe(thing.Name) ? SpotFields(thing.Set) : new Field[0]).Concat(ButtonsOf(mark, detailTile.Value)), fields != null ? thing.Set : mark.Values);
             }
             else if (detailTabs.SelectedIndex == 1) roomFields.Fill(StoryFields.RoomOf(World.Dungeons()).Concat(new[] { Field.Button("Day and night in the whole world...", () => { worldWindow.AskTime(this); ShowDetails(); }) }), World.SetupOf(detailRoom));
             else if (detailTabs.SelectedIndex == QuestPage) ShowQuest();
@@ -252,7 +252,7 @@ namespace MinishMaker.UI
             foreach (var b in needStep) b.Enabled = step != null;
             if (scene == null) stepFields.Fill(new[] { Field.Note("A cutscene is a list of steps that play one after the other. Press \"New\" to make one in this room.") }, new WorldLayout.Settings());
             else if (step == null) stepFields.Fill(StoryFields.Start, scene.Set);
-            else stepFields.Fill(StoryFields.OfStep(step.What, WhoIsHere(), ScenesHere()), step.Set);
+            else stepFields.Fill(StoryFields.OfStep(step.What, WhoIsHere(), ScenesHere()).Concat(step.What == "item" ? SpotFields(step.Set) : new Field[0]), step.Set);
             mapGridBox.Invalidate();
         }
 
@@ -595,6 +595,7 @@ namespace MinishMaker.UI
             if (name != lastEdit) Remember();
             lastEdit = name;
             act(world);
+            ItemSpots.GiveNumbers(world);
             dirty = true;
             Text = "World (not saved)";
             // Looking for mistakes takes a moment in a large world, so it waits until the typing stops.

@@ -275,6 +275,8 @@ namespace MinishMaker.Core
         public Dictionary<Point, char> Rough = new Dictionary<Point, char>();
         /// <summary>The tile that an area uses for a stroke. The key is the area and the stroke, such as 06R.</summary>
         public SortedDictionary<string, int> RoughTiles = new SortedDictionary<string, int>(StringComparer.Ordinal);
+        public int NextSpot = 1; // the number that the next item spot gets, see ItemSpots.cs
+        public bool NewSpots; // some got their number just now, and the file doesn't have it yet
         public int Fills; // how many times strokes were turned into tiles, so that undo knows when to put rooms back
         public HashSet<string> Closed = new HashSet<string>();
         public string StartId = "";
@@ -644,6 +646,7 @@ namespace MinishMaker.Core
                 sb.Append(string.Format(c, "rough|{0}|{1}|{2}|{3}\n", r.Key, r.Value.X, r.Value.Y, r.Value.Width));
             foreach (var t in RoughTiles)
                 sb.Append(string.Format(c, "roughtile|{0}|{1}\n", t.Key, t.Value));
+            if (NextSpot > 1) sb.Append(string.Format(c, "spots|{0}\n", NextSpot));
             if (Fills > 0) sb.Append(string.Format(c, "fills|{0}\n", Fills));
             if (MapSketchOpacity != 40 || MapSketchPlace != 0) sb.Append(string.Format(c, "sketchmap|{0}|{1}\n", MapSketchOpacity, MapSketchPlace));
             if (SketchPath != "")
@@ -729,6 +732,9 @@ namespace MinishMaker.Core
                     case "roughtile":
                         w.RoughTiles[p[1]] = int.Parse(p[2], c);
                         break;
+                    case "spots":
+                        w.NextSpot = Math.Max(w.NextSpot, int.Parse(p[1], c));
+                        break;
                     case "fills":
                         w.Fills = int.Parse(p[1], c);
                         break;
@@ -751,7 +757,9 @@ namespace MinishMaker.Core
         public static WorldLayout Load(string projectPath)
         {
             var path = Path.Combine(projectPath, FileName);
-            return File.Exists(path) ? Parse(File.ReadAllText(path)) : new WorldLayout();
+            var world = File.Exists(path) ? Parse(File.ReadAllText(path)) : new WorldLayout();
+            world.NewSpots = ItemSpots.GiveNumbers(world); // worlds from before there were any get them here
+            return world;
         }
 
         public void Save(string projectPath)
@@ -761,6 +769,7 @@ namespace MinishMaker.Core
             File.WriteAllText(path + ".new", ToString());
             if (File.Exists(path)) File.Delete(path);
             File.Move(path + ".new", path);
+            NewSpots = false;
         }
     }
 }

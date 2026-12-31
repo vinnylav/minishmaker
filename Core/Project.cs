@@ -418,7 +418,7 @@ namespace MinishMaker.Core
         public bool IsChanged(int area, int room, DataType type)
         {
             return pendingRomChanges.Any(c => c.changeType == type && c.areaId == area && c.roomId == room)
-                || File.Exists(projectPath + "/Areas/Area " + StringUtil.AsStringHex2(area) + "/Room " + StringUtil.AsStringHex2(room) + "/" + type + "Dat.bin");
+                || File.Exists(FileOf(area, room, type));
         }
 
         /// <summary>Goes up with every change, so that others can tell when what they know is old.</summary>
@@ -431,6 +431,37 @@ namespace MinishMaker.Core
             {
                 pendingRomChanges.Add(change);
             }
+        }
+
+        ChestSpots chestSpots;
+        /// <summary>The numbers of the chests as item spots.</summary>
+        public ChestSpots ChestSpots { get { return chestSpots ?? (chestSpots = new ChestSpots(projectPath)); } }
+
+        public string FileOf(int area, int room, DataType type)
+        {
+            return projectPath + "/Areas/Area " + StringUtil.AsStringHex2(area) + "/Room " + StringUtil.AsStringHex2(room) + "/" + type + "Dat.bin";
+        }
+
+        /// <summary>The rooms where this was changed and not saved yet, by area and room.</summary>
+        public IEnumerable<KeyValuePair<int, int>> PendingRooms(DataType type) { return pendingRomChanges.Where(c => c.changeType == type).Select(c => new KeyValuePair<int, int>(c.areaId, c.roomId)); }
+
+        /// <summary>The rooms that have a file for this.</summary>
+        public IEnumerable<KeyValuePair<int, int>> SavedRooms(DataType type)
+        {
+            var areas = projectPath + "/Areas";
+            if (!Directory.Exists(areas)) yield break;
+            foreach (var file in Directory.GetFiles(areas, type + "Dat.bin", SearchOption.AllDirectories))
+            {
+                var parts = file.Split('/', '\\');
+                int area, room;
+                if (parts.Length > 2 && Index(parts[parts.Length - 3], "Area ", out area) && Index(parts[parts.Length - 2], "Room ", out room)) yield return new KeyValuePair<int, int>(area, room);
+            }
+        }
+
+        static bool Index(string folder, string kind, out int index)
+        {
+            index = 0;
+            return folder.StartsWith(kind) && int.TryParse(folder.Substring(kind.Length), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out index);
         }
 
         public void StartSave()
@@ -446,6 +477,7 @@ namespace MinishMaker.Core
                 SaveChange(data);
                 pendingRomChanges.RemoveAt(0);
             }
+            ChestSpots.Save();
         }
 
         public void EndSave()
@@ -457,6 +489,8 @@ namespace MinishMaker.Core
         public IEnumerable<KeyValuePair<string, byte[]>> Unsaved()
         {
             yield return new KeyValuePair<string, byte[]>(projectName + ".mmproj", Encoding.UTF8.GetBytes(FileText()));
+            var spots = ChestSpots.ToString();
+            if (spots != "") yield return new KeyValuePair<string, byte[]>(ChestSpots.FileName, Encoding.UTF8.GetBytes(spots));
             foreach (var change in pendingRomChanges)
             {
                 byte[] data;

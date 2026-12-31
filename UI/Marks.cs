@@ -124,7 +124,12 @@ namespace MinishMaker.UI
             mark.Values["kind"] = thing.Name;
             mark.Fields.Add(StoryFields.There);
             mark.Values["there"] = thing.Set["there"];
-            mark.Change = (key, value) => board.PutThing(area, room, new Point(thing.X, thing.Y), Thing.Find(key == "kind" ? value : thing.Name), key == "there" ? value : thing.Set["there"]);
+            if (ItemSpots.CanBe(thing.Name))
+            {
+                mark.Fields.AddRange(SpotFields(thing.Set));
+                mark.Values[ItemSpots.Never] = thing.Set[ItemSpots.Never];
+            }
+            mark.Change = (key, value) => { if (key == ItemSpots.Never) EditDetails("never " + thing.X + "," + thing.Y, w => thing.Set[key] = value); else board.PutThing(area, room, new Point(thing.X, thing.Y), Thing.Find(key == "kind" ? value : thing.Name), key == "there" ? value : thing.Set["there"]); };
             return mark;
         }
 
@@ -145,7 +150,19 @@ namespace MinishMaker.UI
                 Fields = { Field.Pick("item", "Holds", items.ToArray()) }
             };
             mark.Values["item"] = holds.ToString();
-            mark.Change = (key, value) => PutChest(t, (ItemType)Enum.Parse(typeof(ItemType), value));
+            int place = t.Y << 6 | t.X;
+            if (ChestsInGame)
+            {
+                mark.Fields.AddRange(SpotFields(ChestNumbers.NumberAt(HereId, place)));
+                mark.Values[ItemSpots.Never] = ChestNumbers.NeverAt(HereId, place) ? "1" : "";
+            }
+            mark.Change = (key, value) =>
+            {
+                if (key != ItemSpots.Never) { PutChest(t, (ItemType)Enum.Parse(typeof(ItemType), value)); return; }
+                MatchChests();
+                ChestNumbers.SetNever(HereId, place, value == "1");
+                Board().Touch();
+            };
             return mark;
         }
 
@@ -203,8 +220,15 @@ namespace MinishMaker.UI
                 mark.Fields.Add(Field.Pick("kind", "Change it into", new[] { new KeyValuePair<string, string>("", "Leave it as it is") }.Concat(KindsOf(o.Kind == 'E')).ToArray()));
                 if (o.Kind == 'O') mark.Fields.Add(Field.Note("Some objects only work together with others of their room, or at a certain point of the original story."));
             }
+            if (isIn && o.Kind == 'O' && o.Data.objectId == 0 && o.Data.flag2 != 0) // an item that Link takes once
+            {
+                var now = World == null ? null : World.PeekOwn(id, o.List, o.Slot);
+                mark.Fields.AddRange(SpotFields(now == null ? new WorldLayout.Settings() : now));
+                mark.Values[ItemSpots.Never] = now == null ? "" : now[ItemSpots.Never];
+            }
             mark.Change = (key, value) =>
             {
+                if (key == ItemSpots.Never) { edit("never", s => s[key] = value); return; }
                 if (key == "in") { put(value == "1"); return; }
                 if (value == "") return;
                 var place = Inside(at);
@@ -401,6 +425,9 @@ namespace MinishMaker.UI
 
     public partial class WorldWindow
     {
+        /// <summary>Something outside the board changed that is saved with it.</summary>
+        public void Touch() { dirty = true; }
+
         public int UndoSteps { get { return undo.Count; } }
 
         public string RoomName(Spot s) { return NameOf(new WorldLayout.PlacedRoom { Area = s.Area, Room = s.Room }); }
