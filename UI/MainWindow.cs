@@ -441,6 +441,7 @@ namespace MinishMaker.UI
             selectedTileData = -1;
             selectedLayer = 2;
             LoadMaps();
+            StampsForRoom();
             roomTab.Text = "Room";
             ShowWorld(false);
         }
@@ -1090,6 +1091,7 @@ namespace MinishMaker.UI
             mapGridBox.Image = OverlayImage(mapLayers[1], mapLayers[0]);
             tileMaps = room.DrawTilesetImages(16, currentArea);
             NewTileLists();
+            StampsForRoom();
 
             mapGridBox.Selectable = true;
             mapGridBox.SelectedIndex = -1;

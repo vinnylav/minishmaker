@@ -65,13 +65,14 @@ namespace MinishMaker.UI
             SetUpCopyPaste();
             SetUpClimb();
             SetUpAutoTiles();
+            SetUpStamps();
         }
 
         void SetBrush(int size)
         {
             brush = size;
             brushButton.Text = "Brush: " + size;
-            bucketButton.Checked = selectButton.Checked = placeButton.Checked = false;
+            bucketButton.Checked = selectButton.Checked = placeButton.Checked = stampButton.Checked = false;
             StopPasting();
             SyncTools();
         }
@@ -111,7 +112,7 @@ namespace MinishMaker.UI
         void DrawBrush(Graphics g)
         {
             int at = mapGridBox.HoverIndex;
-            if (currentRoom == null || at < 0 || Math.Max(brush, SmallestAutoBrush) == 1 || bucketButton.Checked || placeButton.Checked || selectButton.Checked || pasting || Linking) return;
+            if (currentRoom == null || at < 0 || Math.Max(brush, SmallestAutoBrush) == 1 || bucketButton.Checked || placeButton.Checked || selectButton.Checked || stampButton.Checked || pasting || Linking) return;
             var b = BrushAt(new Point(at % currentRoom.roomSize.X, at / currentRoom.roomSize.X));
             g.DrawRectangle(Pens.Black, b.X * 16, b.Y * 16, b.Width * 16 - 1, b.Height * 16 - 1);
             g.DrawRectangle(Pens.White, b.X * 16 + 1, b.Y * 16 + 1, b.Width * 16 - 3, b.Height * 16 - 3);

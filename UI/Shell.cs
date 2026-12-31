@@ -19,7 +19,7 @@ namespace MinishMaker.UI
         ToolStripLabel toolName, sizeLabel, placeHint, wallLabel;
         ToolStripButton bucketEdges;
         readonly ToolStripButton[] wallButtons = new ToolStripButton[4];
-        readonly List<ToolStripButton> sizeButtons = new List<ToolStripButton>(), selectOptions = new List<ToolStripButton>(), autoOptions = new List<ToolStripButton>();
+        readonly List<ToolStripButton> sizeButtons = new List<ToolStripButton>(), selectOptions = new List<ToolStripButton>(), autoOptions = new List<ToolStripButton>(), stampOptions = new List<ToolStripButton>();
         readonly ToolStripButton[] fillWays = new ToolStripButton[2], layerButtons = new ToolStripButton[3];
         readonly List<ToolStrip> sideTabs = new List<ToolStrip>();
         ShowPanel showPanel;
@@ -33,7 +33,7 @@ namespace MinishMaker.UI
         bool FillsEverywhere { get { return fillEverywhere != ((ModifierKeys & Keys.Shift) != 0); } }
 
         /// <summary>The tools of the drawing map, in the order of the strip. Only one is on at a time, and with none of them on, the brush draws.</summary>
-        IEnumerable<ToolStripButton> Tools() { return new[] { autoButton, bucketButton, selectButton, climbButton, placeButton }; }
+        IEnumerable<ToolStripButton> Tools() { return new[] { autoButton, bucketButton, selectButton, stampButton, climbButton, placeButton }; }
 
         void SetUpShell()
         {
@@ -116,6 +116,7 @@ namespace MinishMaker.UI
             AddTool(rail, autoButton, "auto");
             AddTool(rail, bucketButton, "bucket");
             AddTool(rail, selectButton, "select");
+            AddTool(rail, stampButton, "stamp");
             AddTool(rail, climbButton, "climb");
             AddTool(rail, placeButton, "place");
             foreach (var t in Tools()) t.CheckedChanged += (s, e) => SyncTools();
@@ -179,6 +180,18 @@ namespace MinishMaker.UI
             selectOptions.Add(option("Delete", "Del", DeleteSelection));
             selectOptions.Add(option("Whole room", "Ctrl + A", SelectAll));
             selectOptions.Add(option("Learn from this", "Auto edges learns the edges, corners and middle of the selected patch.\nPut the box around a finished patch, with some ground around it.", LearnFromSelection));
+            selectOptions.Add(saveStampButton = option("Save as stamp", "Keeps the selected piece under a name, to put into any room that has the same tiles.\nIt saves the layers that show.", AskSaveStamp));
+            stampOptions.Add(groundButton = option("Leave out its ground", "On: the commonest ground tile around the stamp is left out, and the ground of the room stays there.\nOff: the whole box is placed.", null));
+            groundButton.Checked = Theme.Setting("stampground") == "1";
+            groundButton.Click += (s, e) =>
+            {
+                groundButton.Checked = !groundButton.Checked;
+                Theme.Keep("stampground", groundButton.Checked ? "1" : "0");
+                if (pasting && PickedStamp != null) HoldStamp(PickedStamp);
+            };
+            stampOptions.Add(option("New stamp", "Turns on Select: drag a box around something, then press \"Save as stamp\"", () => { selectButton.Checked = true; statusText.Text = "Drag a box around something, then press \"Save as stamp\"."; }));
+            stampOptions.Add(option("Rename", "Gives the picked stamp another name", AskRenameStamp));
+            stampOptions.Add(option("Delete", "Deletes the picked stamp from the list", AskDeleteStamp));
             autoOptions.Add(option("Teach it", "Shows Auto edges how you want it: select a patch that you finished by hand", StartTeaching));
             autoOptions.Add(option("Forget the last lesson", "Takes back the last \"Learn from this\". What is drawn stays.", ForgetLastLesson));
             placeHint = new ToolStripLabel("Pick a thing on the right, then click the map. With nothing picked, a click opens the menu.");
@@ -235,6 +248,7 @@ namespace MinishMaker.UI
             }
             foreach (var b in selectOptions) b.Visible = tool == selectButton;
             foreach (var b in autoOptions) b.Visible = tool == autoButton;
+            foreach (var b in stampOptions) b.Visible = tool == stampButton;
             placeHint.Visible = tool == placeButton;
             optionBar.ResumeLayout(true);
         }
@@ -265,13 +279,15 @@ namespace MinishMaker.UI
                 panel.Controls.Add(strip);
                 panel.Controls.SetChildIndex(strip, panel.Controls.Count - 1); // the outermost, so at the very top
             }
+            tilePanel.Controls.Add(stampPanel);
+            stampPanel.BringToFront(); // laid out last, so it takes the place of the tile lists
             detailTabs.SelectedIndexChanged += (s, e) => SyncSide();
             SetUpTileOptions();
         }
 
         void PickSide(int page)
         {
-            if (page < 0) { placeButton.Checked = false; return; }
+            if (page < 0) { placeButton.Checked = stampButton.Checked = false; return; }
             if (currentRoom == null) { statusText.Text = "Open a room first: double-click one in the list."; return; }
             placeButton.Checked = true;
             detailTabs.SelectedIndex = page;

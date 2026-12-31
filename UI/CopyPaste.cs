@@ -17,6 +17,14 @@ namespace MinishMaker.UI
         {
             public int W, H, Area;
             public int[][] Tiles = new int[2][];
+            /// <summary>A ground tile that is left out, so that the ground of the room stays, or -1.</summary>
+            public int Ground = -1;
+
+            public bool Skips(int layer, int i)
+            {
+                if (Ground < 0 || Tiles[1] == null || Tiles[1][i] != Ground) return false;
+                return layer == 2 || Tiles[0][i] == 0;
+            }
         }
 
         ToolStripButton selectButton;
@@ -24,7 +32,7 @@ namespace MinishMaker.UI
         Room selectionRoom;
         Point selectFrom;
         bool selecting;
-        Piece copied;
+        Piece copied, held; // held is what a click pastes: the copied piece or a stamp
         bool pasting;
         Bitmap pastePicture;
         Room pastePictureRoom;
@@ -99,7 +107,7 @@ namespace MinishMaker.UI
 
         void TellSelection()
         {
-            if (HasSelection) statusText.Text = "Selected " + selection.Width + " by " + selection.Height + " tiles. Ctrl + C copies, Ctrl + X cuts, Del deletes.";
+            if (HasSelection) statusText.Text = "Selected " + selection.Width + " by " + selection.Height + " tiles. Ctrl + C copies, Ctrl + X cuts, Del deletes. \"Save as stamp\" keeps it for later.";
         }
 
         /// <summary>True if this press of the mouse selects or pastes, so that it must not draw or pick a tile.</summary>
@@ -112,6 +120,11 @@ namespace MinishMaker.UI
             {
                 if (button == MouseButtons.Left) PasteAt(PasteCorner(tile));
                 else { StopPasting(); statusText.Text = "Stopped pasting."; }
+                return true;
+            }
+            if (stampButton.Checked)
+            {
+                statusText.Text = "Pick a stamp in the list first. To draw, press Brush.";
                 return true;
             }
             if (!selectButton.Checked || button != MouseButtons.Left) return false;
@@ -131,7 +144,7 @@ namespace MinishMaker.UI
                 selection = Rectangle.FromLTRB(Math.Min(tile.X, selectFrom.X), Math.Min(tile.Y, selectFrom.Y), Math.Max(tile.X, selectFrom.X) + 1, Math.Max(tile.Y, selectFrom.Y) + 1);
                 mapGridBox.Invalidate();
             }
-            return selecting || pasting || selectButton.Checked;
+            return selecting || pasting || selectButton.Checked || stampButton.Checked;
         }
 
         void SelectAll()
@@ -163,14 +176,19 @@ namespace MinishMaker.UI
             return false;
         }
 
+        /// <summary>The tiles of a box, from the layers that show.</summary>
+        Piece PieceOf(Rectangle box)
+        {
+            var piece = new Piece { W = box.Width, H = box.Height, Area = currentArea };
+            foreach (int layer in ShownLayers())
+                piece.Tiles[layer - 1] = PointsOf(box).Select(p => currentRoom.GetTileData(layer, (p.Y * currentRoom.roomSize.X + p.X) * 2)).ToArray();
+            return piece;
+        }
+
         bool CopySelection()
         {
             if (!NeedSelection()) return false;
-            var piece = new Piece { W = selection.Width, H = selection.Height, Area = currentArea };
-            foreach (int layer in ShownLayers())
-                piece.Tiles[layer - 1] = PointsOf(selection).Select(p => currentRoom.GetTileData(layer, (p.Y * currentRoom.roomSize.X + p.X) * 2)).ToArray();
-            copied = piece;
-            pastePicture = null;
+            var piece = copied = PieceOf(selection);
             statusText.Text = "Copied " + piece.W + " by " + piece.H + " tiles. Ctrl + V pastes them.";
             return true;
         }
@@ -217,7 +235,9 @@ namespace MinishMaker.UI
         {
             if (currentRoom == null) return;
             if (copied == null) { statusText.Text = "Nothing is copied yet. Select tiles and press Ctrl + C."; return; }
-            placeButton.Checked = bucketButton.Checked = selectButton.Checked = false;
+            placeButton.Checked = bucketButton.Checked = selectButton.Checked = stampButton.Checked = false;
+            held = copied;
+            pastePicture = null;
             pasting = true;
             statusText.Text = copied.Area == currentArea
                 ? "Click to paste, as often as you like. Right-click or Esc stops."
@@ -228,11 +248,12 @@ namespace MinishMaker.UI
         void StopPasting()
         {
             pasting = false;
+            if (stampList != null) stampList.ClearSelected();
             mapGridBox.Invalidate();
         }
 
         /// <summary>The top left tile of a piece that is held by its middle.</summary>
-        Point PasteCorner(Point tile) { return new Point(tile.X - (copied.W - 1) / 2, tile.Y - (copied.H - 1) / 2); }
+        Point PasteCorner(Point tile) { return new Point(tile.X - (held.W - 1) / 2, tile.Y - (held.H - 1) / 2); }
 
         void PasteAt(Point corner)
         {
@@ -240,35 +261,43 @@ namespace MinishMaker.UI
             var cells = new List<Stroke.Cell>();
             for (int layer = 1; layer <= 2; layer++)
             {
-                var tiles = copied.Tiles[layer - 1];
+                var tiles = held.Tiles[layer - 1];
                 if (tiles == null || !HasLayer(layer)) continue;
                 for (int i = 0; i < tiles.Length; i++)
                 {
-                    int x = corner.X + i % copied.W, y = corner.Y + i / copied.W;
+                    if (held.Skips(layer, i)) continue;
+                    int x = corner.X + i % held.W, y = corner.Y + i / held.W;
                     if (x >= 0 && y >= 0 && x < w && y < h) cells.Add(new Stroke.Cell { Layer = layer, At = y * w + x, New = tiles[i] });
                 }
             }
             ChangeOnce(cells);
-            statusText.Text = "Pasted. Click again for another, or right-click to stop. Ctrl + Z takes it back.";
+            statusText.Text = cells.Count == 0 ? "Nothing was placed: this room has none of the layers of this piece here."
+                : (stampButton.Checked ? "Placed." : "Pasted.") + " Click again for another, or right-click to stop. Ctrl + Z takes it back.";
         }
 
         /// <summary>The piece as it will look in this room.</summary>
         Bitmap PastePicture()
         {
             if (pastePicture != null && pastePictureRoom == currentRoom) return pastePicture;
-            var picture = new Bitmap(copied.W * 16, copied.H * 16, PixelFormat.Format32bppArgb);
+            if (pastePicture != null) pastePicture.Dispose();
+            pastePictureRoom = currentRoom;
+            return pastePicture = PictureOf(held);
+        }
+
+        Bitmap PictureOf(Piece piece)
+        {
+            var picture = new Bitmap(piece.W * 16, piece.H * 16, PixelFormat.Format32bppArgb);
             using (var g = Graphics.FromImage(picture))
                 foreach (int layer in new[] { 2, 1 })
                 {
-                    var tiles = copied.Tiles[layer - 1];
+                    var tiles = piece.Tiles[layer - 1];
                     if (tiles == null || !HasLayer(layer)) continue;
                     var looks = new Dictionary<int, Bitmap>();
                     for (int i = 0; i < tiles.Length; i++)
-                        g.DrawImage(Look(looks, layer, tiles[i]), new Rectangle(i % copied.W * 16, i / copied.W * 16, 16, 16));
+                        if (!piece.Skips(layer, i)) g.DrawImage(Look(looks, layer, tiles[i]), new Rectangle(i % piece.W * 16, i / piece.W * 16, 16, 16));
                     foreach (var b in looks.Values) b.Dispose();
                 }
-            pastePictureRoom = currentRoom;
-            return pastePicture = picture;
+            return picture;
         }
 
         /// <summary>The picture of one tile, drawn once for each list.</summary>
@@ -288,7 +317,7 @@ namespace MinishMaker.UI
             if (pasting && at >= 0)
             {
                 var corner = PasteCorner(new Point(at % currentRoom.roomSize.X, at / currentRoom.roomSize.X));
-                var box = new Rectangle(corner.X * 16, corner.Y * 16, copied.W * 16, copied.H * 16);
+                var box = new Rectangle(corner.X * 16, corner.Y * 16, held.W * 16, held.H * 16);
                 try { g.DrawImage(PastePicture(), box); }
                 catch (Exception ex) { CrashReport.Write(ex); }
                 Outline(g, box);
