@@ -50,3 +50,5 @@
 - Minigames: a character who offers a game, with targets to hit, flags to touch, pufflings to catch and enemies to beat. Set the price, the time, a first prize and a reward for later wins.
 - 36 more enemies, such as Keaton, Armos, Lakitu, golden enemies and red and black darknuts. Wisps, sparks and charging blocks can't be beaten, so they don't count for "Beating every enemy".
 - Fixed: Link froze when he talked to a character without words.
+- Auto edges never puts down a tile that shows pink in the room you are in. Rooms of one area can load different pictures for the same tiles, and it now learns for each kind of room by itself.
+- Edit > "Clean Up Pink Tiles In This Room" replaces every pink tile with the ground around it: pink in water becomes water again, with its banks. Ctrl + Z takes it back.
