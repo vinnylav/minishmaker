@@ -48,7 +48,7 @@ namespace MinishMaker.UI
         /// <summary>Takes the lists of a newly opened room.</summary>
         void NewTileLists()
         {
-            for (int i = 0; i < 2; i++) standIns[i] = StandIns(i + 1, tileMaps[i]);
+            for (int i = 0; i < 2; i++) standIns[i] = StandIns(currentRoom, i + 1, tileMaps[i], out clearTiles[i], out pinkTiles[i]);
             LayOutTiles();
         }
 
@@ -121,20 +121,20 @@ namespace MinishMaker.UI
         /// Finds the blanks. A tile is only left out if another one that is shown behaves the same:
         /// a tile with no picture, the filler that the game has in its unused places, and plain fillers that repeat many times.
         /// </summary>
-        int[] StandIns(int layer, Bitmap picture)
+        static int[] StandIns(Room room, int layer, Bitmap picture, out bool[] clearOnes, out bool[] pinkOnes)
         {
             var stand = new int[ListTiles];
             var looks = new byte[ListTiles][];
             var types = new int[ListTiles];
             var repeats = new Dictionary<string, int>();
             var fillers = new Dictionary<int, int>();
-            var clear = clearTiles[layer - 1] = Clear(picture);
-            var pink = pinkTiles[layer - 1] = Pink(picture, layer);
+            var clear = clearOnes = Clear(picture);
+            var pink = pinkOnes = Pink(room, picture, layer);
             Func<int, bool> plain = t => Enumerable.Range(2, 6).All(b => looks[t][b] == looks[t][b % 2]);
             Func<int, string> same = t => types[t] + ":" + BitConverter.ToString(looks[t]);
             for (int t = 0; t < ListTiles; t++)
             {
-                byte[] type = null, look = currentRoom.GetMetaTileData(ref type, t, layer);
+                byte[] type = null, look = room.GetMetaTileData(ref type, t, layer);
                 stand[t] = -1;
                 if (look == null || look.Length < 8 || type == null || type.Length < 2) continue;
                 stand[t] = t;
@@ -180,7 +180,7 @@ namespace MinishMaker.UI
         }
 
         /// <summary>Which tiles show pink here: the ones whose colors this room does not load.</summary>
-        bool[] Pink(Bitmap picture, int layer)
+        static bool[] Pink(Room room, Bitmap picture, int layer)
         {
             var data = picture.LockBits(new Rectangle(Point.Empty, picture.Size), ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
             try
@@ -188,7 +188,7 @@ namespace MinishMaker.UI
                 int wide = picture.Width;
                 var pixels = new int[wide * picture.Height];
                 for (int y = 0; y < picture.Height; y++) Marshal.Copy(new IntPtr(data.Scan0.ToInt64() + (long)y * data.Stride), pixels, y * wide, wide);
-                return PinkTiles.Of(currentRoom, layer, ListTiles, (t, i) => pixels[(t / TilesPerRow * 16 + i / 16) * wide + t % TilesPerRow * 16 + i % 16]);
+                return PinkTiles.Of(room, layer, ListTiles, (t, i) => pixels[(t / TilesPerRow * 16 + i / 16) * wide + t % TilesPerRow * 16 + i % 16]);
             }
             finally { picture.UnlockBits(data); }
         }
