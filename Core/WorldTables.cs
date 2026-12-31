@@ -11,7 +11,8 @@ namespace MinishMaker.Core
             { "sword", 1 }, { "shield", 13 }, { "bombs", 8 }, { "bow", 9 }, { "boomerang", 11 }, { "gust-jar", 17 }, { "glider", 20 },
             { "lantern", 15 }, { "cane", 18 }, { "mole-mitts", 19 }, { "boots", 21 }, { "flippers", 70 }, { "bracelets", 69 }, { "bottle", 32 },
             { "bomb-bag", 101 }, { "quiver", 102 }, { "wallet", 100 }, { "small-key", 83 }, { "heart-piece", 99 }, { "heart-container", 98 },
-            { "rupee-1", 84 }, { "rupee-5", 85 }, { "rupee-20", 86 }, { "rupee-50", 87 }, { "rupee-100", 88 }, { "rupee-200", 89 },
+            { "rupee-1", 84 }, { "rupee-5", 85 }, { "rupee-20", 86 }, { "rupee-50", 87 }, { "rupee-100", 88 }, { "rupee-200", 89 }, { "heart", 95 },
+            { "arrows-10", 110 }, { "arrows-30", 111 }, { "red-potion", 36 }, { "blue-potion", 37 }, { "milk", 34 }, { "bottled-fairy", 40 },
         };
 
         public static readonly Dictionary<string, int> FairyGifts = new Dictionary<string, int>
@@ -58,6 +59,26 @@ namespace MinishMaker.Core
         public static readonly Dictionary<string, int> Bag = new Dictionary<string, int>
         {
             { "stick", 0 }, { "apple", 1 }, { "mushroom", 2 }, { "meat", 3 }, { "wood", 4 }, { "stone", 5 }, { "herb", 6 },
+        };
+
+        // what one is called, and several
+        public static readonly Dictionary<string, string[]> Names = new Dictionary<string, string[]>
+        {
+            { "sword", new[] { "Sword", "" } }, { "shield", new[] { "Shield", "" } }, { "bombs", new[] { "Bombs", "" } },
+            { "bow", new[] { "Bow", "" } }, { "boomerang", new[] { "Boomerang", "" } }, { "gust-jar", new[] { "Gust Jar", "" } },
+            { "glider", new[] { "Glider", "" } }, { "lantern", new[] { "Lantern", "" } }, { "cane", new[] { "Cane of Pacci", "" } },
+            { "mole-mitts", new[] { "Mole Mitts", "" } }, { "boots", new[] { "Pegasus Boots", "" } }, { "flippers", new[] { "Flippers", "" } },
+            { "bracelets", new[] { "Power Bracelets", "" } }, { "bottle", new[] { "Empty Bottle", "" } },
+            { "bomb-bag", new[] { "Bigger Bomb Bag", "" } }, { "quiver", new[] { "Bigger Quiver", "" } }, { "wallet", new[] { "Bigger Wallet", "" } },
+            { "small-key", new[] { "Small Key", "" } }, { "heart-piece", new[] { "Piece of Heart", "" } },
+            { "heart-container", new[] { "Heart Container", "" } }, { "rupee-1", new[] { "1 Rupee", "" } }, { "rupee-5", new[] { "5 Rupees", "" } },
+            { "rupee-20", new[] { "20 Rupees", "" } }, { "rupee-50", new[] { "50 Rupees", "" } }, { "rupee-100", new[] { "100 Rupees", "" } },
+            { "rupee-200", new[] { "200 Rupees", "" } }, { "heart", new[] { "Heart", "" } }, { "arrows-10", new[] { "10 Arrows", "" } },
+            { "arrows-30", new[] { "30 Arrows", "" } }, { "red-potion", new[] { "Red Potion", "" } }, { "blue-potion", new[] { "Blue Potion", "" } },
+            { "milk", new[] { "Milk", "" } }, { "bottled-fairy", new[] { "Fairy", "" } }, { "stick", new[] { "Stick", "Sticks" } },
+            { "apple", new[] { "Apple", "Apples" } }, { "mushroom", new[] { "Mushroom", "Mushrooms" } },
+            { "meat", new[] { "Roasted Meat", "Roasted Meat" } }, { "wood", new[] { "Wood", "Wood" } }, { "stone", new[] { "Stone", "Stones" } },
+            { "herb", new[] { "Herb", "Herbs" } },
         };
 
         public static readonly Dictionary<string, int> Looks = new Dictionary<string, int>
