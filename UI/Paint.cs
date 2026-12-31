@@ -203,7 +203,7 @@ namespace MinishMaker.UI
         {
             if (tile < 0 || !HasLayer(layer)) return 0;
             int w = currentRoom.roomSize.X;
-            return Change(tiles.Select(p => new Stroke.Cell { Layer = layer, At = p.Y * w + p.X, New = tile }));
+            return Change(WithGround(tiles.Select(p => new Stroke.Cell { Layer = layer, At = p.Y * w + p.X, New = tile })));
         }
 
         int Change(IEnumerable<Stroke.Cell> cells)

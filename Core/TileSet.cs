@@ -48,7 +48,7 @@ namespace MinishMaker.Core
         public TileSet(byte[] data)
         {
             byte[] tilesetData = new byte[0x10000];
-            Array.Copy(tilesetData, data, data.Length);
+            Array.Copy(data, tilesetData, data.Length);
             this.tilesetData = tilesetData;
         }
 

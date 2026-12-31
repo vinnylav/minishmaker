@@ -23,7 +23,7 @@ namespace MinishMaker.Core
         /// <summary>Tells apart the pictures and colors that rooms load for their tiles. Rooms of one area can differ in this.</summary>
         public long TileKey
         {
-            get { return metadata == null ? -1 : (long)(metadata.tileSetOffset & 0xFFFFF) | (long)metadata.GetPaletteSetID() << 20; }
+            get { return metadata == null ? -1 : (long)(metadata.tileSetOffset & 0xFFFFF) | (long)metadata.GetPaletteSetID() << 20 | (Mix == null ? 0 : 1L << 44); }
         }
 
         public Point roomSize
@@ -104,6 +104,32 @@ namespace MinishMaker.Core
             picture = metadata.GetPicture();
 
             Loaded = true; //do not load data a 2nd time for this room
+            if (!fromRom) UseMix(areaIndex, MapManager.Instance == null ? null : MapManager.Instance.MixOf(areaIndex));
+        }
+
+        /// <summary>The tiles of two areas together, if this room has them. Null for the ordinary ones.</summary>
+        public MixedTiles Mix { get; private set; }
+
+        /// <summary>Loads other tiles under what is drawn, or with null the area's own again.</summary>
+        public void UseMix(int areaIndex, MixedTiles mix)
+        {
+            if (!Loaded || mix == null && Mix == null || picture != null) return;
+            Mix = mix;
+            byte[] none1 = new byte[0x2000], none2 = new byte[0x2000];
+            tset = mix == null ? metadata.GetTileSet() : new TileSet(mix.Picture);
+            pset = mix == null ? metadata.GetPaletteSet() : new PaletteSet(metadata.GetPaletteSetID(), mix);
+            if (mix == null) { metadata.GetBG2Data(ref none2, ref bg2MetaTiles); metadata.GetBG1Data(ref none1, ref bg1MetaTiles); return; }
+            if (bg2Exists) bg2MetaTiles = new MetaTileSet(mix, false);
+            if (bg1Exists) bg1MetaTiles = new MetaTileSet(mix, true);
+        }
+
+        /// <summary>The room with its area's own tiles, whatever is mixed in, to make a mix from.</summary>
+        public static Room Unmixed(int areaIndex, int roomIndex)
+        {
+            var room = new Room(roomIndex);
+            room.LoadRoom(areaIndex);
+            room.UseMix(areaIndex, null);
+            return room;
         }
 
         public Bitmap[] DrawRoom(int areaIndex, bool showBg1, bool showBg2)
