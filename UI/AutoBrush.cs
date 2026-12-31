@@ -20,6 +20,10 @@ namespace MinishMaker.UI
         int autoStart;
         bool autoRemove;
         bool bucketAuto; // the paint bucket has its own switch for automatic edges
+        bool thin;       // draws a strip one tile wide, through the corners of the tiles, where the picked tile has a whole set
+        ToolStripButton thinOption;
+        readonly HashSet<int> autoCorners = new HashSet<int>(); // corners of tiles that a thin stroke went through, in a grid one wider than the room
+        Point lastCorner;
         int wallHeight;  // how tall the wall under a hill is drawn, or 0 for what the area usually has
 
         /// <summary>True if what is drawn now gets automatic edges: with the Auto edges tool, or with the bucket if its switch is on.</summary>
@@ -66,6 +70,7 @@ namespace MinishMaker.UI
             {
                 auto = AutoTiles.For(currentArea, currentRoom);
                 family = auto.Of(selectedTileData);
+                auto.Pick(family, selectedTileData);
                 if (family != null && family.Raised) family.Tall = wallHeight > 0 ? wallHeight : family.UsualTall;
             }
             finally { Cursor = was; }
@@ -110,7 +115,8 @@ namespace MinishMaker.UI
             else if (currentRoom == null || selectedTileData < 0) statusText.Text = "Pick a path, water or cliff tile, then draw. Its edges follow.";
             else if (PickedFamily(out auto, out family)) statusText.Text = family == null ? "Plain ground: it clears paths and water away, and their edges follow."
                 : bucket ? family.Name + ": click to fill, and the edges follow. Turn \"Auto edges\" off above to fill with the tile as it is."
-                : family.Name + ": draw, and the edges follow. Shift takes it away." + (family.Raised ? " A hill is at least " + SmallestAutoBrush + " by " + SmallestAutoBrush + " tiles." : "");
+                : family.Name + ": draw, and the edges follow. Shift takes it away." + (family.Raised ? " A hill is at least " + SmallestAutoBrush + " by " + SmallestAutoBrush + " tiles." : "")
+                    + (AutoTiles.ByCorners(family) ? (thin ? " Thin is on: the strip is one tile wide and runs between the tiles." : " \"Thin\" above draws a strip one tile wide.") : "");
             else statusText.Text = selectedLayer == 1 ? "Top tiles have no automatic edges, so this draws the tile as it is." : "No edges are known for this tile, so it is drawn as it is.";
             mapGridBox.Invalidate();
         }
@@ -143,21 +149,75 @@ namespace MinishMaker.UI
             autoFrom = before[1];
             autoStart = tile.Y * currentRoom.roomSize.X + tile.X;
             autoPlaces.Clear();
-            if (!bucketButton.Checked) { AutoLine(tile, tile); return true; }
+            autoCorners.Clear();
+            if (!bucketButton.Checked)
+            {
+                if (ThinNow) { lastCorner = CornerNear(tile); AutoThin(lastCorner, lastCorner); }
+                else AutoLine(tile, tile);
+                return true;
+            }
             int count = AutoDraw(Matching(tile, FillsEverywhere));
             EndStroke();
             statusText.Text = count == 0 ? "That is already filled." : "Filled, with edges. " + count + (count == 1 ? " tile" : " tiles") + " changed. Ctrl + Z takes it back.";
             return true;
         }
 
-        void AutoLine(Point from, Point to) { AutoDraw(LineOf(from, to)); }
+        void AutoLine(Point from, Point to)
+        {
+            if (ThinNow && autoTrees == null) { var c = CornerNear(to); AutoThin(lastCorner, c); lastCorner = c; }
+            else AutoDraw(LineOf(from, to));
+        }
+
+        /// <summary>True while a stroke is a thin strip: the Thin switch is on and the picked tile has a whole set to draw one with.</summary>
+        bool ThinNow { get { return thin && autoButton.Checked && !bucketButton.Checked && AutoTiles.ByCorners(autoFamily); } }
+
+        /// <summary>The corner of a tile that the mouse is nearest to, counted in tiles from the top left of the room.</summary>
+        Point CornerNear(Point tile)
+        {
+            var mouse = mapGridBox.PointToClient(Cursor.Position);
+            float zoom = mapGridBox.Zoom > 0 ? mapGridBox.Zoom : 1;
+            double x = mouse.X / zoom / 16.0 - tile.X, y = mouse.Y / zoom / 16.0 - tile.Y;
+            return new Point(tile.X + (x >= .5 ? 1 : 0), tile.Y + (y >= .5 ? 1 : 0));
+        }
+
+        /// <summary>For tests: a whole thin stroke between two corners, as the mouse would draw it.</summary>
+        internal int AutoThinTest(Point from, Point to)
+        {
+            EndStroke();
+            BeginStroke();
+            AutoTiles auto;
+            if (!PickedFamily(out auto, out autoFamily)) return -1;
+            autoTiles = auto;
+            autoTrees = null;
+            autoRemove = false;
+            autoFrom = before[1];
+            autoPlaces.Clear();
+            autoCorners.Clear();
+            int changed = AutoThin(from, to);
+            EndStroke();
+            return changed;
+        }
+
+        /// <summary>A thin stroke from one corner to another, one step at a time and never slanted, so that it stays one strip.</summary>
+        internal int AutoThin(Point from, Point to)
+        {
+            int vw = currentRoom.roomSize.X + 1, had = autoCorners.Count;
+            var at = from;
+            autoCorners.Add(at.Y * vw + at.X);
+            while (at != to)
+            {
+                if (Math.Abs(to.X - at.X) >= Math.Abs(to.Y - at.Y)) at.X += Math.Sign(to.X - at.X); else at.Y += Math.Sign(to.Y - at.Y);
+                autoCorners.Add(at.Y * vw + at.X);
+            }
+            return autoCorners.Count == had ? 0 : AutoDraw(new Point[0], true);
+        }
 
         /// <summary>Works out the whole stroke again from the ground that it began on, so that the order of drawing does not matter.</summary>
-        int AutoDraw(IEnumerable<Point> tiles)
+        int AutoDraw(IEnumerable<Point> tiles, bool more = false)
         {
             int w = currentRoom.roomSize.X, had = autoPlaces.Count;
             foreach (var t in tiles) autoPlaces.Add(t.Y * w + t.X);
-            if (autoPlaces.Count == had) return 0;
+            if (autoPlaces.Count == had && !more) return 0;
             if (autoTrees != null)
             {
                 int[] up, down;
@@ -179,8 +239,8 @@ namespace MinishMaker.UI
             else
             {
                 now = autoFrom;
-                if (!autoFamily.Raised && !autoRemove) now = autoTiles.Clear(now, w, autoPlaces.Where(i => autoTiles.Of(now[i]) != autoFamily).ToList());
-                now = autoTiles.Draw(autoFamily, now, w, autoPlaces, autoRemove, autoStart);
+                if (!autoFamily.Raised && !autoRemove) now = autoTiles.Clear(now, w, autoPlaces.Where(i => autoTiles.Of(now[i]) != autoFamily && !autoTiles.LiesOn(autoFamily, now[i])).ToList());
+                now = autoTiles.Draw(autoFamily, now, w, autoPlaces, autoRemove, autoStart, autoCorners);
             }
             return Change(Enumerable.Range(0, now.Length).Where(i => now[i] != currentRoom.GetTileData(2, i * 2)).Select(i => new Stroke.Cell { Layer = 2, At = i, New = now[i] }).ToList());
         }

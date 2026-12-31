@@ -148,6 +148,7 @@
     <Compile Include="UI\AutoBrush.cs" />
     <Compile Include="UI\AutoHills.cs" />
     <Compile Include="UI\AutoTrees.cs" />
+    <Compile Include="UI\AutoCorners.cs" />
     <Compile Include="UI\Menus.cs" />
     <Compile Include="UI\PinkTiles.cs" />
     <Compile Include="UI\PinkCleanup.cs" />
