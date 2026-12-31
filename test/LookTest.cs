@@ -70,6 +70,32 @@ static class LookTest
         return 0;
     }
 
+    /// <summary>What the Play button does around the game itself, which needs the ROM: it finds a program, writes the file, opens it and closes it again.</summary>
+    static void Play()
+    {
+        var found = typeof(MainWindow).GetMethod("Emulator", Any).Invoke(null, null);
+        Console.WriteLine("emulator here: " + (found ?? "none"));
+        var asm = typeof(MainWindow).Assembly;
+        using (var patch = asm.GetManifestResourceStream("MinishMaker.Resources.play-base.bps")) Say("the ready-made game is in the program", patch != null && patch.Length > 1000);
+        var made = Activator.CreateInstance(asm.GetType("MinishMaker.Core.WorldFile").GetNestedType("Made"));
+        made.GetType().GetField("Game").SetValue(made, new byte[] { 1, 2, 3 });
+        var path = (string)Call(main, "WriteGame", made, 0x0306);
+        Say("one room has its own file: " + path, File.ReadAllBytes(path).Length == 3 && Path.GetFileName(path) == "Room.gba");
+        Say("the whole game has another", Path.GetFileName((string)Call(main, "WriteGame", made, -1)) == "Whole game.gba");
+        bool windows = Environment.OSVersion.Platform == PlatformID.Win32NT;
+        if (windows)
+            using (File.Open(path, FileMode.Open, FileAccess.Read, FileShare.Read))
+                Say("a file that is still open is left alone", Path.GetFileName((string)Call(main, "WriteGame", made, 0x0306)) == "Room 2.gba");
+        var program = windows ? Path.Combine(Environment.SystemDirectory, "notepad.exe") : "/usr/bin/tail";
+        Call(main, "Open", program, path);
+        var opened = (System.Diagnostics.Process)Get(main, "playing");
+        int id = opened.Id;
+        Call(main, "CloseLastGame");
+        bool gone;
+        try { gone = System.Diagnostics.Process.GetProcessById(id).HasExited; } catch (ArgumentException) { gone = true; }
+        Say("the program from the last Play is closed", gone && Get(main, "playing") == null);
+    }
+
     static void Run(string[] args)
     {
         shots = Path.GetFullPath(args[0]);
@@ -162,6 +188,7 @@ static class LookTest
             }
             catch (Exception e) { Say(name + ": " + e, false); }
         }
+        Play();
         var crash = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "crash-report.txt");
         Say("no crash report", !File.Exists(crash));
         if (File.Exists(crash)) Console.WriteLine(File.ReadAllText(crash));

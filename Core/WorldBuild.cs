@@ -1,0 +1,581 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Drawing;
+
+namespace MinishMaker.Core
+{
+    /// <summary>A room as it goes into the game. The ground layer is Bg2.</summary>
+    class BuiltRoom
+    {
+        public int Area, Room, W, H;
+        public int[] Bg1, Bg2;
+        public byte[] Picture; // for the tiny Minish houses, which are not made of tiles: what blocks Link
+        public bool OwnChests;
+        public List<int[]> Chests = new List<int[]>(); // kind, flag, item, amount, place, more
+        public List<int[]> Exits = new List<int[]>();  // the rows of the game's Transition
+        public List<int[]> Walls = new List<int[]>();  // x, y, layer, flag, the way to the front (dx, dy), whether the front is open
+        public List<int[]> Climb = new List<int[]>();  // layer, x, y, height, whether there is ground at the top
+        public List<KeyValuePair<WorldLayout.PlacedThing, int>> Things = new List<KeyValuePair<WorldLayout.PlacedThing, int>>(); // and their flags
+        public int Key { get { return Area << 8 | Room; } }
+    }
+
+    /// <summary>
+    /// Turns the saved rooms of a project and its World board into what the game needs: which edges can be crossed, where entrances come out,
+    /// which flags chests and walls get. It does the same as tools/hack/minishmaker.py and world.py in the game's source, so change both.
+    /// </summary>
+    class WorldBuild
+    {
+        const int None = int.MinValue; // a place on the board can be below 0
+        const int EntityTable = 0xD50FC, TileCollision = 0xB3E80, TileActs = 0xB37A0, AreaInfo = 0x127D30;
+        internal const int RoomHeaders = 0x11E214, RoomMaps = 0x107988, MapData = 0x324AE4, AreaTiles = 0x10309C;
+        const int Water = 0x30, MostEnemies = 12, MostObjects = 30, Roam = 5;
+
+        // The middle tile of a wall that a bomb opens, and the way to its front. The game knows them by their tile type.
+        static readonly Dictionary<int, Point> BombWalls = new Dictionary<int, Point>
+        {
+            { 175, new Point(0, 1) }, { 255, new Point(0, 1) }, { 191, new Point(0, 1) }, { 261, new Point(0, 1) }, { 236, new Point(-1, 0) },
+            { 277, new Point(-1, 0) }, { 204, new Point(0, -1) }, { 264, new Point(0, -1) }, { 223, new Point(1, 0) }, { 272, new Point(1, 0) },
+        };
+        // Local flags that the game or our other rooms use from the start.
+        static readonly int[] UsedFlags = { 0x3B, 0x3E, 0x6D, 0x80, 0x81, 0x82, 0x83, 0x84, 0x8B, 0x8D, 0x9F };
+
+        public readonly WorldLayout Layout;
+        public readonly List<string> Notes = new List<string>();
+        /// <summary>By area and room (see KeyOf), in the order in which they were found.</summary>
+        public readonly Dictionary<int, BuiltRoom> Rooms = new Dictionary<int, BuiltRoom>();
+        public readonly List<int> Order = new List<int>();
+        public readonly List<int[]> Joins = new List<int[]>(), Doors = new List<int[]>(), Rings = new List<int[]>();
+        public int[] Cap; // area, room, x, y in pixels
+        public WorldStory Story;
+        public BuiltRoom StartRoom;
+        public Point Start; // the tile
+        public int Pool = -1; // the room whose deep water a new game starts in
+
+        readonly byte[] rom;
+        readonly Func<int, string> name;
+        readonly Dictionary<int, HashSet<int>> usedFlags = new Dictionary<int, HashSet<int>>();
+        readonly Dictionary<int, int[]> types = new Dictionary<int, int[]>();
+
+        public static int KeyOf(string id)
+        {
+            var p = id.Split('-');
+            return Convert.ToInt32(p[0], 16) << 8 | Convert.ToInt32(p[1], 16);
+        }
+
+        public static string IdOf(int key) { return (key >> 8).ToString("X2") + "-" + (key & 0xFF).ToString("X2"); }
+
+        /// <summary>Reads the project from its folder. Layout is changed on the way, so pass one that nothing else uses.
+        /// Play is the room to start in, or -1 for the start on the World board. Spot is where in it, or null to pick a place.</summary>
+        public WorldBuild(string folder, WorldLayout layout, byte[] rom, Func<int, string> name, int play = -1, Point? spot = null)
+        {
+            Layout = layout;
+            this.rom = rom;
+            this.name = name;
+            var areas = Path.Combine(folder, "Areas");
+            if (Directory.Exists(areas))
+                foreach (var a in Directory.GetDirectories(areas, "Area *").OrderBy(p => p, StringComparer.Ordinal))
+                    foreach (var r in Directory.GetDirectories(a, "Room *").OrderBy(p => p, StringComparer.Ordinal))
+                    {
+                        int key;
+                        try { key = KeyOf(a.Substring(a.Length - 2) + "-" + r.Substring(r.Length - 2)); }
+                        catch (FormatException) { continue; }
+                        if (new[] { "bg1Data", "bg2Data", "roomMetaData" }.Any(n => File.Exists(Path.Combine(r, n + "Dat.bin")))) Add(key, r);
+                    }
+            foreach (var r in layout.Rooms)
+            {
+                int key = KeyOf(r.Id);
+                if (!Rooms.ContainsKey(key)) Add(key, null);
+            }
+            if (play >= 0 && !Rooms.ContainsKey(play)) Add(play, null);
+            PickStart(play, spot);
+            foreach (var m in Rooms.Values) m.Exits.RemoveAll(t => !Rooms.ContainsKey(t[6] << 8 | t[7]));
+
+            Story = new WorldStory(this);
+            FindWalls();
+            Story.FinishChests();
+            PlaceThings();
+            ClimbWalls();
+            Link();
+        }
+
+        public string NameOf(int key) { return name(key); }
+        public string At(int key, int x, int y) { return name(key) + ", column " + (x + 1) + ", row " + (y + 1); }
+
+        // ---- reading the ROM
+
+        internal static uint U32(byte[] d, int at) { return BitConverter.ToUInt32(d, at); }
+        internal static int U16(byte[] d, int at) { return BitConverter.ToUInt16(d, at); }
+        int Address(int at) { return (int)(U32(rom, at) - 0x8000000); }
+
+        internal static byte[] Unpack(byte[] d, int at)
+        {
+            if (at < 0 || at + 4 > d.Length || d[at] != 0x10) throw new InvalidDataException("Some map data is damaged.");
+            var o = new byte[d[at + 1] | d[at + 2] << 8 | d[at + 3] << 16];
+            int n = 0;
+            for (at += 4; n < o.Length;)
+            {
+                int flags = d[at++];
+                for (int bit = 7; bit >= 0 && n < o.Length; bit--)
+                {
+                    if ((flags >> bit & 1) == 0) { o[n++] = d[at++]; continue; }
+                    int a = d[at], back = ((a & 15) << 8 | d[at + 1]) + 1;
+                    at += 2;
+                    for (int i = (a >> 4) + 3; i > 0 && n < o.Length; i--, n++) o[n] = o[n - back];
+                }
+            }
+            return o;
+        }
+
+        /// <summary>Goes through a list of the game's map data: source, destination and size.</summary>
+        internal static IEnumerable<uint[]> Entries(byte[] rom, int at)
+        {
+            while (true)
+            {
+                uint src = U32(rom, at);
+                yield return new[] { src & 0x7FFFFFFF, U32(rom, at + 4), U32(rom, at + 8) };
+                if (src >> 31 == 0) yield break;
+                at += 12;
+            }
+        }
+
+        internal static byte[] Data(byte[] rom, uint[] entry)
+        {
+            int at = MapData + (int)entry[0];
+            if (entry[2] >> 31 == 1) return Unpack(rom, at);
+            var o = new byte[entry[2]];
+            Buffer.BlockCopy(rom, at, o, 0, o.Length);
+            return o;
+        }
+
+        Size SizeInRom(int key)
+        {
+            int at = Address(RoomHeaders + (key >> 8) * 4) + (key & 0xFF) * 10 + 4;
+            return new Size(U16(rom, at), U16(rom, at + 2));
+        }
+
+        /// <summary>The ground, the top layer and what blocks, where the original room has them.</summary>
+        byte[][] Original(int key)
+        {
+            var found = new byte[3][];
+            foreach (var e in Entries(rom, Address(Address(RoomMaps + (key >> 8) * 4) + (key & 0xFF) * 4)))
+            {
+                int which = e[1] == 0x02025EB4 ? 0 : e[1] == 0x0200B654 ? 1 : e[1] == 0x02027EB4 ? 2 : -1;
+                if (which >= 0) found[which] = Data(rom, e);
+            }
+            return found;
+        }
+
+        /// <summary>The type of each tile of an area, or null. Layer 2 is the ground, 1 the top.</summary>
+        int[] Types(int area, int layer)
+        {
+            int[] found;
+            int key = area << 2 | layer;
+            if (types.TryGetValue(key, out found)) return found;
+            foreach (var e in Entries(rom, Address(AreaTiles + area * 4)))
+                if (e[1] == (layer == 2 ? 0x0202AEB4 : 0x02010654))
+                {
+                    var raw = Data(rom, e);
+                    found = Enumerable.Range(0, raw.Length / 2).Select(i => U16(raw, i * 2)).ToArray();
+                    break;
+                }
+            return types[key] = found;
+        }
+
+        /// <summary>0 is open ground, 15 is solid, and most others block a part of the tile.</summary>
+        int Blocks(int type) { return type < 0x800 ? rom[TileCollision + type] : 15; }
+
+        /// <summary>What a tile does to someone who walks there. A tile that the area doesn't have is solid.</summary>
+        int BlocksTile(int area, int layer, int tile) { var t = Types(area, layer); return t != null && tile < t.Length ? Blocks(t[tile]) : 15; }
+
+        internal byte[] OriginalEntity(int key, int list, int number)
+        {
+            int at = Address(Address(Address(EntityTable + (key >> 8) * 4) + (key & 0xFF) * 4) + list * 4) + number * 16;
+            return rom.Skip(at).Take(16).ToArray();
+        }
+
+        // ---- the rooms
+
+        void Add(int key, string folder)
+        {
+            BuiltRoom m = null;
+            try { m = ReadRoom(key, folder); }
+            catch (Exception e) when (e is InvalidDataException || e is IndexOutOfRangeException || e is ArgumentException) { Notes.Add(name(key) + ": left out, because its map can't be read."); }
+            if (m == null) return;
+            Rooms[key] = m;
+            Order.Add(key);
+        }
+
+        static int[] Grid(byte[] raw, int w, int h)
+        {
+            if (raw == null || raw.Length < w * h * 2) return null;
+            var g = new int[w * h];
+            for (int i = 0; i < g.Length; i++) if ((g[i] = U16(raw, i * 2)) >= 0x800) return null; // not made of tiles
+            return g;
+        }
+
+        BuiltRoom ReadRoom(int key, string folder)
+        {
+            Func<string, byte[]> saved = n =>
+            {
+                var path = folder == null ? null : Path.Combine(folder, n + "Dat.bin");
+                return path != null && File.Exists(path) ? File.ReadAllBytes(path) : null;
+            };
+            var meta = saved("roomMetaData");
+            var original = Original(key);
+            var inRom = SizeInRom(key);
+            var size = meta != null && meta.Length >= 10 ? new Size(U16(meta, 4), U16(meta, 6)) : inRom;
+            var m = new BuiltRoom { Area = key >> 8, Room = key & 0xFF, W = size.Width / 16, H = size.Height / 16 };
+            byte[] ground = saved("bg2Data"), top = saved("bg1Data");
+            if (original[2] != null) // the house of a Minish is one picture, so only things can be put in it
+            {
+                if (ground != null || top != null || size != inRom)
+                {
+                    Notes.Add(name(key) + ": this room is one big picture, so what was drawn in it is left out.");
+                    m.W = inRom.Width / 16;
+                    m.H = inRom.Height / 16;
+                }
+                m.Picture = original[2].Take(m.W * m.H).ToArray();
+                m.Bg1 = new int[m.W * m.H];
+                m.Bg2 = new int[m.W * m.H];
+            }
+            else
+            {
+                m.Bg2 = Grid(ground != null ? Unpack(ground, 0) : original[0], m.W, m.H);
+                m.Bg1 = Grid(top != null ? Unpack(top, 0) : original[1], m.W, m.H);
+                if (m.Bg2 == null)
+                {
+                    Notes.Add(name(key) + (folder == null ? ": left out, because the game builds this room in a special way."
+                        : ": left out, because the ground does not match the room's size. Open it, draw a tile and try again."));
+                    return null;
+                }
+                if (m.Bg1 == null) m.Bg1 = new int[m.W * m.H];
+            }
+            if (m.W < 1 || m.H < 1 || m.W > 64 || m.H > 64)
+            {
+                Notes.Add(name(key) + ": left out, because a room can be at most 64 by 64 tiles.");
+                return null;
+            }
+            var chests = saved("chestData") ?? new byte[0];
+            m.OwnChests = chests.Length > 0;
+            for (int i = 0; i + 8 <= chests.Length && chests[i] != 0; i += 8)
+                if (chests[i] == 2 || chests[i] == 3)
+                    m.Chests.Add(new[] { chests[i], chests[i + 1], chests[i + 2], chests[i + 3], U16(chests, i + 4), U16(chests, i + 6) });
+            var warps = saved("warpData") ?? new byte[0];
+            for (int i = 0; i + 20 <= warps.Length && U16(warps, i) != 0xFFFF; i += 20)
+                m.Exits.Add(new[] { U16(warps, i), U16(warps, i + 2), U16(warps, i + 4), U16(warps, i + 6), U16(warps, i + 8) }
+                    .Concat(warps.Skip(i + 10).Take(6).Select(b => (int)b)).Concat(new[] { U16(warps, i + 16), warps[i + 18], warps[i + 19] }).ToArray());
+            return m;
+        }
+
+        /// <summary>The layer that Link walks on. Many dungeon rooms have an empty ground layer and walls on the top one.</summary>
+        int Floor(BuiltRoom m)
+        {
+            var under = Types(m.Area, 2);
+            if (under == null || m.Bg2.Any(t => BlocksTile(m.Area, 2, t) != 0)) return 2;
+            return Types(m.Area, 1) != null && m.Bg1.Any(t => BlocksTile(m.Area, 1, t) != 0) ? 1 : 2;
+        }
+
+        readonly Dictionary<int, int> floors = new Dictionary<int, int>();
+
+        bool Open(int key, int x, int y)
+        {
+            BuiltRoom m;
+            if (!Rooms.TryGetValue(key, out m) || x < 0 || y < 0 || x >= m.W || y >= m.H) return false;
+            if (m.Picture != null) return m.Picture[y * m.W + x] == 0;
+            int floor;
+            if (!floors.TryGetValue(key, out floor)) floors[key] = floor = Floor(m);
+            return Types(m.Area, floor) == null || BlocksTile(m.Area, floor, (floor == 2 ? m.Bg2 : m.Bg1)[y * m.W + x]) == 0;
+        }
+
+        void PickStart(int play, Point? spot)
+        {
+            int board = Layout.StartRoom != null ? KeyOf(Layout.StartId) : -1;
+            int key = play >= 0 ? play : board;
+            if (key < 0) throw new InvalidOperationException("There is no start yet. Right-click a room on the World board and choose \"Start the game here\".");
+            if (!Rooms.TryGetValue(key, out StartRoom)) throw new InvalidOperationException(Notes.LastOrDefault(n => n.StartsWith(name(key))) ?? name(key) + " can't be built.");
+            var m = StartRoom;
+            bool own = key == board && spot == null;
+            var s = spot ?? (own ? new Point(Layout.StartX, Layout.StartY) : new Point(m.W / 2, m.H / 2));
+            if (own && m.Picture == null && s.X > 0 && s.Y > 0 && s.X < m.W - 1 && s.Y < m.H - 1)
+            {
+                int floor = Floor(m), tile = (floor == 2 ? m.Bg2 : m.Bg1)[s.Y * m.W + s.X];
+                if (BlocksTile(m.Area, floor, tile) == Water) { Pool = key; Start = s; return; } // Link swims there, and hops out over the edge
+            }
+            var near = new List<int[]>();
+            for (int y = 1; y < m.H - 1; y++)
+                for (int x = 1; x < m.W - 1; x++)
+                    if (Open(key, x, y)) near.Add(new[] { Math.Abs(x - s.X) + Math.Abs(y - s.Y), x, y });
+            var best = Least(near);
+            if (best == null) Notes.Add(name(key) + ": there is no open ground, so Link may be stuck.");
+            else
+            {
+                if (best[0] > 0 && (own || spot != null)) Notes.Add("The start is on a blocked tile, so Link starts " + best[0] + (best[0] == 1 ? " tile" : " tiles") + " away.");
+                s = new Point(best[1], best[2]);
+            }
+            Start = s;
+        }
+
+        /// <summary>The row that comes first, comparing number by number.</summary>
+        static int[] Least(IEnumerable<int[]> rows)
+        {
+            int[] best = null;
+            foreach (var r in rows)
+            {
+                int i = 0;
+                if (best != null) while (i < r.Length && r[i] == best[i]) i++;
+                if (best == null || i < r.Length && r[i] < best[i]) best = r;
+            }
+            return best;
+        }
+
+        // ---- flags: what the game remembers about chests, walls and things that were taken
+
+        /// <summary>Areas share banks of flags.</summary>
+        HashSet<int> Flags(int area)
+        {
+            int bank = rom[AreaInfo + area * 4 + 2];
+            HashSet<int> used;
+            if (!usedFlags.TryGetValue(bank, out used)) usedFlags[bank] = used = new HashSet<int>(UsedFlags);
+            return used;
+        }
+
+        static int FreeFlag(HashSet<int> used)
+        {
+            for (int f = 0x10; f < 0xC0; f++) if (used.Add(f)) return f;
+            return -1;
+        }
+
+        void FindWalls()
+        {
+            foreach (var m in Rooms.Values) Flags(m.Area).UnionWith(m.Chests.Select(c => c[1]));
+            var seen = new HashSet<int>();
+            var sorted = Rooms.Values.OrderBy(m => m.Key).ToList();
+            foreach (var m in sorted)
+                foreach (var c in m.Chests) // number 0 means "pick one", and two chests must not share a number
+                {
+                    int bank = rom[AreaInfo + m.Area * 4 + 2] << 8;
+                    if (c[1] == 0 || seen.Contains(bank | c[1])) c[1] = FreeFlag(Flags(m.Area));
+                    if (c[1] < 0) throw new InvalidOperationException(name(m.Key) + ": there are too many chests in this part of the game.");
+                    seen.Add(bank | c[1]);
+                }
+            foreach (var m in sorted)
+                for (int number = 1; number <= 2; number++)
+                {
+                    int layer = number == 1 ? 2 : 1;
+                    var kinds = Types(m.Area, layer) ?? new int[0];
+                    var g = layer == 2 ? m.Bg2 : m.Bg1;
+                    for (int y = 1; y < m.H - 1; y++)
+                        for (int x = 1; x < m.W - 1; x++)
+                        {
+                            Point d;
+                            int t = g[y * m.W + x];
+                            if (t >= kinds.Length || !BombWalls.TryGetValue(kinds[t], out d)) continue;
+                            int flag = m.Walls.Count < 12 ? FreeFlag(Flags(m.Area)) : -1;
+                            if (flag < 0) { Notes.Add(At(m.Key, x, y) + ": this wall can't be bombed, because there are too many."); continue; }
+                            int front = BlocksTile(m.Area, layer, g[(y + d.Y) * m.W + x + d.X]);
+                            m.Walls.Add(new[] { x, y, number, flag, d.X, d.Y, front != 15 && front != 255 ? 1 : 0 });
+                        }
+                }
+        }
+
+        void PlaceThings()
+        {
+            Story.FlagItems(key => Flags(key >> 8), used => Math.Max(0, FreeFlag(used)));
+            var count = new Dictionary<string, int>();
+            foreach (var t in Layout.Things.Where(t => !WorldStory.Kinds.ContainsKey(t.Name)))
+            {
+                int key = KeyOf(t.Room);
+                BuiltRoom m;
+                if (!Rooms.TryGetValue(key, out m) || t.X < 0 || t.Y < 0 || t.X >= m.W || t.Y >= m.H) { Notes.Add(At(key, t.X, t.Y) + ": " + t.Name + " is left out, because it is outside the rooms."); continue; }
+                bool enemy = WorldTables.Enemies.ContainsKey(t.Name), item = WorldTables.Items.ContainsKey(t.Name);
+                if (!enemy && !item && !WorldTables.Objects.ContainsKey(t.Name) && !WorldTables.Bag.ContainsKey(t.Name)) { Notes.Add(At(key, t.X, t.Y) + ": " + t.Name + " is left out, because the game doesn't know it."); continue; }
+                int n;
+                count.TryGetValue(key + (enemy ? "E" : "O"), out n);
+                count[key + (enemy ? "E" : "O")] = ++n;
+                if (n > (enemy ? MostEnemies : MostObjects)) { Notes.Add(At(key, t.X, t.Y) + ": " + t.Name + " is left out, because the room is full."); continue; }
+                int flag = item ? FreeFlag(Flags(m.Area)) : 0;
+                if (flag < 0) { Notes.Add(At(key, t.X, t.Y) + ": " + t.Name + " is left out, because this part of the game has too many things to remember."); continue; }
+                m.Things.Add(new KeyValuePair<WorldLayout.PlacedThing, int>(t, flag));
+            }
+        }
+
+        /// <summary>The 16 bytes of an enemy or object, as the game keeps them.</summary>
+        public static byte[] Entity(BuiltRoom m, WorldLayout.PlacedThing t, int flag, out bool enemy)
+        {
+            int kind = 0, form = 0;
+            long b = 0, c = 0;
+            int[] row;
+            enemy = WorldTables.Enemies.TryGetValue(t.Name, out row);
+            if (enemy)
+            {
+                kind = row[0];
+                form = row[1];
+                if (row[2] == 1)
+                {
+                    int left = Math.Max(t.X - Roam, 1), top = Math.Max(t.Y - Roam, 1);
+                    int wide = Math.Min(t.X + Roam, m.W - 2) - left + 1, high = Math.Min(t.Y + Roam, m.H - 2) - top + 1;
+                    b = (long)high * 2 << 24 | (long)wide * 2 << 16;
+                    c = (long)top * 16 << 16 | (long)left * 16;
+                }
+            }
+            else if (WorldTables.Objects.TryGetValue(t.Name, out row)) { kind = row[0]; form = row[1]; }
+            else if (WorldTables.Bag.ContainsKey(t.Name)) { kind = 6; form = 4; b = WorldTables.Bag[t.Name]; }
+            else { form = WorldTables.Items[t.Name]; b = 0x400; c = (long)flag << 16; }
+            var o = new Bytes();
+            o.U8(enemy ? 3 : 6, 0xF, kind, form);
+            o.U32((uint)b);
+            o.U16(t.X * 16 + 8, t.Y * 16 + 8);
+            o.U32((uint)c);
+            return o.ToArray();
+        }
+
+        void ClimbWalls()
+        {
+            foreach (var climb in Layout.Climb)
+            {
+                BuiltRoom m;
+                int key = KeyOf(climb.Key), stuck = 0;
+                if (!Rooms.TryGetValue(key, out m)) continue;
+                int floor = Floor(m);
+                var marked = new HashSet<Point>(climb.Value.Where(t => t.X >= 0 && t.Y >= 0 && t.X < m.W && t.Y < m.H));
+                foreach (var t in marked.Where(t => !marked.Contains(new Point(t.X, t.Y - 1))).OrderBy(t => t.X).ThenBy(t => t.Y))
+                {
+                    int n = 1;
+                    while (marked.Contains(new Point(t.X, t.Y + n))) n++;
+                    bool top = t.Y > 0 && BlocksTile(m.Area, floor, (floor == 2 ? m.Bg2 : m.Bg1)[(t.Y - 1) * m.W + t.X]) == 0;
+                    if (!top) stuck++;
+                    m.Climb.Add(new[] { floor == 2 ? 1 : 2, t.X, t.Y, n, top ? 1 : 0 });
+                }
+                if (stuck > 0) Notes.Add(name(key) + ": " + stuck + " climbable columns have no open ground at the top, so Link can only climb back down.");
+            }
+        }
+
+        // ---- crossing between rooms
+
+        void Link()
+        {
+            foreach (var r in Layout.Rooms)
+            {
+                BuiltRoom m;
+                if (!Rooms.TryGetValue(KeyOf(r.Id), out m)) continue;
+                r.W = m.W;
+                r.H = m.H;
+            }
+            FindJoins();
+            FindDoors();
+            if (Layout.CapRoom == null) return;
+            int key = KeyOf(Layout.CapId);
+            var spot = Nearest(key, Layout.CapX, Layout.CapY);
+            if (spot == null) { Notes.Add("The hat is left out, because there is no open ground there. Link starts with it."); return; }
+            Cap = new[] { key >> 8, key & 0xFF, spot.Value.X * 16 + 8, spot.Value.Y * 16 + 8 };
+        }
+
+        /// <summary>The tile itself, or open ground up to three tiles away: the game's own doors are solid tiles.</summary>
+        Point? Nearest(int key, int x, int y)
+        {
+            var near = new List<int[]>();
+            for (int i = -3; i <= 3; i++)
+                for (int j = -3; j <= 3; j++)
+                    if (Math.Abs(i) + Math.Abs(j) <= 3 && Open(key, x + i, y + j)) near.Add(new[] { Math.Abs(i) + Math.Abs(j), j < 0 ? 1 : 0, Math.Abs(i), x + i, y + j });
+            var best = Least(near);
+            return best == null ? (Point?)null : new Point(best[3], best[4]);
+        }
+
+        /// <summary>One end of an entrance: its tile, and where Link comes out if that is not the tile itself.</summary>
+        class End { public Point At; public Point? Front; public int Face; }
+
+        End EndOf(int number, int key, int x, int y, bool ring)
+        {
+            var wall = ring || Open(key, x, y) ? null : Least(Rooms[key].Walls.Where(q => Math.Abs(q[0] - x) <= 1 && Math.Abs(q[1] - y) <= 1)
+                .Select(q => new[] { Math.Abs(q[0] - x) + Math.Abs(q[1] - y) }.Concat(q).ToArray()));
+            if (wall != null) // the way in stays on the wall, and Link comes out in front of it
+            {
+                int wx = wall[1], wy = wall[2], dx = wall[5], dy = wall[6];
+                var front = wall[7] == 1 ? new Point(wx + dx, wy + dy) : Nearest(key, wx + dx, wy + dy);
+                if (front != null) return new End { At = new Point(wx, wy), Front = front, Face = dy == 1 ? 4 : dy == -1 ? 0 : dx == -1 ? 6 : 2 };
+            }
+            var spot = Nearest(key, x, y);
+            if (spot == null) { Notes.Add("Entrance " + number + " is left out, because there is no open ground near its end in " + name(key) + "."); return null; }
+            return new End { At = spot.Value };
+        }
+
+        void FindDoors()
+        {
+            var taken = new HashSet<string>();
+            for (int i = 0; i < Layout.Doors.Count; i++)
+            {
+                var d = Layout.Doors[i];
+                int a = KeyOf(d.From), b = KeyOf(d.To);
+                if (!Rooms.ContainsKey(a) || !Rooms.ContainsKey(b)) { Notes.Add("Entrance " + (i + 1) + " is left out, because one of its rooms is not in the game."); continue; }
+                End from = EndOf(i + 1, a, d.FromX, d.FromY, d.Ring), to = EndOf(i + 1, b, d.ToX, d.ToY, d.Ring);
+                if (from == null || to == null) continue;
+                Way(taken, d, i + 1, a, from, b, to);
+                if (d.TwoWay) Way(taken, d, i + 1, b, to, a, from);
+            }
+        }
+
+        void Way(HashSet<string> taken, WorldLayout.Door d, int number, int k, End from, int to, End end)
+        {
+            if (!taken.Add(k + " " + from.At.X + " " + from.At.Y)) { Notes.Add("Entrance " + number + " is left out in " + name(k) + ", because another entrance is on the same tile."); return; }
+            int x = from.At.X * 16 + 8, y = from.At.Y * 16 + 8, tx = end.At.X, ty = end.At.Y;
+            if (d.Ring)
+            {
+                Rings.Add(new[] { k >> 8, k & 0xFF, x, y, to >> 8, to & 0xFF, tx * 16 + 8, ty * 16 + 8 });
+                if (!d.TwoWay) Rings.Add(new[] { to >> 8, to & 0xFF, tx * 16 + 8, ty * 16 + 8, 0, 0, 0, 0 }); // the far end only sets Link down
+                return;
+            }
+            var m = Rooms[to];
+            int face = 4;
+            var edge = Least(new[] { new[] { ty, 4 }, new[] { m.H - 1 - ty, 0 }, new[] { m.W - 1 - tx, 6 }, new[] { tx, 2 } });
+            if (end.Front != null) { tx = end.Front.Value.X; ty = end.Front.Value.Y; face = end.Face; }
+            else if (edge[0] <= 2) face = Open(to, tx, ty) ? edge[1] : 4; // beside the edge, look into the room
+            else // face the way out: down, up, left or right
+                foreach (var w in new[] { new[] { 4, 0, 1 }, new[] { 0, 0, -1 }, new[] { 6, -1, 0 }, new[] { 2, 1, 0 } })
+                    if (Open(to, tx + w[1], ty + w[2])) { face = w[0]; break; }
+            Doors.Add(new[] { k >> 8, k & 0xFF, to >> 8, to & 0xFF, x, y, tx * 16 + 8, ty * 16 + 8, face });
+        }
+
+        /// <summary>The parts of each shared edge that are open ground on both sides.</summary>
+        void FindJoins()
+        {
+            var placed = Layout.Rooms.Where(r => Rooms.ContainsKey(KeyOf(r.Id))).ToList();
+            foreach (var a in placed)
+                foreach (var b in placed)
+                {
+                    if (a == b) continue;
+                    bool east = a.X + a.W == b.X, south = !east && a.Y + a.H == b.Y;
+                    if (!east && !south || Layout.Closed.Contains(WorldLayout.PairKey(a, b))) continue;
+                    int lo = east ? Math.Max(a.Y, b.Y) : Math.Max(a.X, b.X), hi = east ? Math.Min(a.Y + a.H, b.Y + b.H) : Math.Min(a.X + a.W, b.X + b.W);
+                    int a0 = east ? a.Y : a.X, b0 = east ? b.Y : b.X, back = (east ? a.W : a.H) * 16 - 8, ka = KeyOf(a.Id), kb = KeyOf(b.Id);
+                    if (hi <= lo) continue;
+                    bool any = false;
+                    for (int i = lo, from = None; i <= hi; i++)
+                    {
+                        bool open = i < hi && (east ? Open(ka, a.W - 1, i - a0) && Open(kb, 0, i - b0) : Open(ka, i - a0, a.H - 1) && Open(kb, i - b0, 0));
+                        if (open && from == None) from = i;
+                        if (open || from == None) continue;
+                        Joins.Add(new[] { ka >> 8, ka & 0xFF, east ? 1 : 2, kb >> 8, kb & 0xFF, (from - a0) * 16, (i - a0) * 16, (a0 - b0) * 16, 8 });
+                        Joins.Add(new[] { kb >> 8, kb & 0xFF, east ? 3 : 0, ka >> 8, ka & 0xFF, (from - b0) * 16, (i - b0) * 16, (b0 - a0) * 16, back });
+                        from = None;
+                        any = true;
+                    }
+                    if (!any) Notes.Add(name(ka) + " and " + name(kb) + " touch, but no spot is open ground on both sides, so you can't cross.");
+                }
+        }
+    }
+
+    /// <summary>Puts numbers in a row the way the game reads them.</summary>
+    class Bytes
+    {
+        readonly MemoryStream s = new MemoryStream();
+        public int Length { get { return (int)s.Length; } }
+        public void U8(params int[] v) { foreach (int n in v) s.WriteByte((byte)n); }
+        public void U16(params int[] v) { foreach (int n in v) { s.WriteByte((byte)n); s.WriteByte((byte)(n >> 8)); } }
+        public void U32(params uint[] v) { foreach (uint n in v) s.Write(BitConverter.GetBytes(n), 0, 4); }
+        public void Raw(byte[] v) { s.Write(v, 0, v.Length); }
+        public void Align(int n = 4) { while (s.Length % n != 0) s.WriteByte(0); }
+        public byte[] ToArray() { return s.ToArray(); }
+    }
+}
