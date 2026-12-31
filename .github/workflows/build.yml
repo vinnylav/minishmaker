@@ -51,6 +51,16 @@ jobs:
           if ($LASTEXITCODE) { exit 1 }
           & play\PlayTest.exe | Out-Host
           exit $LASTEXITCODE
+      - name: Make backups and go back to them
+        shell: pwsh
+        timeout-minutes: 3
+        run: |
+          Copy-Item -Recurse bin/Release backup
+          $csc = Join-Path (Split-Path (Get-Command msbuild).Source) "Roslyn\csc.exe"
+          & $csc /nologo /out:backup\BackupTest.exe /r:backup\MinishMaker.exe /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll test\BackupTest.cs
+          if ($LASTEXITCODE) { exit 1 }
+          & backup\BackupTest.exe backup\project | Out-Host
+          exit $LASTEXITCODE
       - name: Open every window
         shell: pwsh
         timeout-minutes: 3

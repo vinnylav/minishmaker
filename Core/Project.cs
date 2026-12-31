@@ -108,6 +108,12 @@ namespace MinishMaker.Core
 
         public void CreateProjectFile()
         {
+            File.WriteAllText(projectPath + "/" + projectName + ".mmproj", FileText());
+        }
+
+        /// <summary>What the project file holds: its name and the names of the rooms.</summary>
+        public string FileText()
+        {
             var sb = new StringBuilder();
             sb.AppendLine("projectName=" + projectName);
             sb.AppendLine("baseROM=" + "baserom.gba");
@@ -121,7 +127,7 @@ namespace MinishMaker.Core
                 sb.AppendLine("roomName=" + area + "," + room + "," + name);
             }
 
-            File.WriteAllText(projectPath + "/" + projectName + ".mmproj", sb.ToString());
+            return sb.ToString();
         }
         public Project(string projectFile)
         {
@@ -442,6 +448,19 @@ namespace MinishMaker.Core
         public void EndSave()
         {
             mainWriter.Dispose();
+        }
+
+        /// <summary>The files that saving would write now, by their place in the project. It writes nothing.</summary>
+        public IEnumerable<KeyValuePair<string, byte[]>> Unsaved()
+        {
+            yield return new KeyValuePair<string, byte[]>(projectName + ".mmproj", Encoding.UTF8.GetBytes(FileText()));
+            foreach (var change in pendingRomChanges)
+            {
+                byte[] data;
+                var start = "Areas" + change.GetFolderLocation() + "/" + change.changeType;
+                yield return new KeyValuePair<string, byte[]>(start + ".event", Encoding.UTF8.GetBytes(change.GetEAString(out data)));
+                if (data != null) yield return new KeyValuePair<string, byte[]>(start + "Dat.bin", data);
+            }
         }
 
         public void SaveChange(Change change)
