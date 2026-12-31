@@ -184,6 +184,12 @@ namespace MinishMaker.UI
 
         private void GridBox_Paint(object sender, PaintEventArgs e)
         {
+            DrawMarks(e);
+        }
+
+        /// <summary>Draws the picked tile, the highlights and the box under the mouse. For whatever is painted over the picture later, so that they stay on top.</summary>
+        public void DrawMarks(PaintEventArgs e)
+        {
             if (canSelect)
             {
                 if (!allowMultiSelection)

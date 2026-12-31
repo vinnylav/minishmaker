@@ -125,6 +125,7 @@
     <Compile Include="UI\SketchOnMap.cs" />
     <Compile Include="UI\TilePicker.cs" />
     <Compile Include="UI\TileLayout.cs" />
+    <Compile Include="UI\ShowPanel.cs" />
     <Compile Include="UI\AutoTiles.cs" />
     <Compile Include="UI\Shell.cs" />
     <Compile Include="UI\Theme.cs" />

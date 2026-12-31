@@ -74,7 +74,7 @@ namespace MinishMaker.UI
             if (m.Msg != MouseWheelMessage || (ActiveForm != this && (tileWindow == null || ActiveForm != tileWindow))) return false;
             int turn = (short)((m.WParam.ToInt64() >> 16) & 0xFFFF);
             if (WorldShowing && ActiveForm == this && worldWindow.Wheel(turn)) return true;
-            if (showPanel.Visible && showPanel.ClientRectangle.Contains(showPanel.PointToClient(Cursor.Position))) return false;
+            if (!WorldShowing && ActiveForm == this && showPanel.Wheel(turn)) return true;
             foreach (var box in new[] { topTileGridBox, bottomTileGridBox, mapGridBox })
             {
                 if (WorldShowing && box.FindForm() == this) continue; // it lies under the board
