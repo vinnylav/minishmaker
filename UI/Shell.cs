@@ -178,6 +178,8 @@ namespace MinishMaker.UI
                 wallButtons[i] = option(tall.ToString(), "The wall under a hill is drawn " + tall + (tall == 1 ? " tile" : " tiles") + " tall.", null);
                 wallButtons[i].Click += (s, e) => { wallHeight = tall; TellAuto(); };
             }
+            thinOption = option("Thin", "On: draws a strip one tile wide. It runs between the tiles, through their corners, as the narrow paths and brooks of the game do.\nOff: what you draw on is filled whole, and the edge goes around it.", null);
+            thinOption.Click += (s, e) => { thin = !thin; TellAuto(); };
             selectOptions.Add(cutOption = option("Cut", "Ctrl + X", CutSelection));
             selectOptions.Add(option("Copy", "Ctrl + C", () => CopySelection()));
             selectOptions.Add(option("Paste", "Ctrl + V", StartPasting));
@@ -247,6 +249,8 @@ namespace MinishMaker.UI
             AutoTiles auto = null;
             AutoTiles.Family family = null;
             bool hill = tool == autoButton && PickedFamily(out auto, out family) && family != null && family.Raised;
+            thinOption.Visible = tool == autoButton && AutoTiles.ByCorners(family);
+            thinOption.Checked = thin;
             wallLabel.Visible = hill;
             for (int i = 0; i < wallButtons.Length; i++)
             {

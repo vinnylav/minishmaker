@@ -29,6 +29,7 @@ namespace MinishMaker.UI
             internal Learned Learned;
             internal int[] Details = new int[0];     // what lies in the middle of a patch that was learned, each as often as it does there
             internal List<AutoLesson> Lessons;
+            internal Corners Corners;   // set if its tiles are read from the tile pictures, corner by corner
             /// <summary>For high ground: how many rows its wall has, and how many it usually has in this area.</summary>
             public int Tall = 2, UsualTall = 2;
         }
@@ -96,6 +97,7 @@ namespace MinishMaker.UI
                 if (first.GetMetaTileData(ref type, t, 2) == null || type == null || type.Length < 2) { sorts[t] = Other; continue; }
                 Collision.Raw(type[0] | type[1] << 8, out block, out act);
                 acts[t] = act;
+                blocks[t] = block;
                 sorts[t] = act == 16 ? Wet : act >= 42 && act <= 45 || act >= 76 && act <= 79 ? Cliff
                     : act == 0 && block >= 15 ? Solid : block == 0 && (act == 0 || act == 9 || act == 10 || act == 12) ? Ground : Other;
             }
@@ -240,6 +242,9 @@ namespace MinishMaker.UI
             Family f;
             if (families.TryGetValue(tile, out f)) return f;
             f = lessons.Any(l => !l.IsHill && l.Fill == tile) ? Make(tile) : null;
+            if (f != null) return families[tile] = f;
+            // A whole set in the tile pictures comes before what the rooms happen to show.
+            f = CornerFamily(tile);
             if (f != null) return families[tile] = f;
             f = made.FirstOrDefault(m => m.Member[tile]) ?? (sorts[tile] == Ground ? made.FirstOrDefault(m => m.Soft && m.Ring[tile]) : null);
             if (f == null) f = Make(tile);
@@ -785,8 +790,9 @@ namespace MinishMaker.UI
         // ---- drawing
 
         /// <summary>The tiles of a layer after ground was added at some places, or taken away. Only places whose surroundings changed get new tiles.</summary>
-        public int[] Draw(Family f, int[] tiles, int w, ICollection<int> places, bool remove, int start = -1)
+        public int[] Draw(Family f, int[] tiles, int w, ICollection<int> places, bool remove, int start = -1, ICollection<int> corners = null)
         {
+            if (f.Corners != null) return DrawCorners(f, tiles, w, places, remove, corners);
             int h = tiles.Length / w;
             var view = View(f);
             var old = MaskOf(f, tiles, w);
