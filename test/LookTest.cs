@@ -23,9 +23,32 @@ static class LookTest
     static object Call(object o, string name, params object[] a) { return o.GetType().GetMethods(Any).First(m => m.Name == name && m.GetParameters().Length == a.Length).Invoke(o, a); }
     static void Pump() { for (int i = 0; i < 12; i++) { Application.DoEvents(); System.Threading.Thread.Sleep(15); } }
 
+    static IEnumerable<Control> All(Control c) { return new[] { c }.Concat(c.Controls.Cast<Control>().Where(k => k.Visible).SelectMany(All)); }
+
+    /// <summary>Everything that shows has room for its words.</summary>
+    static void Fits(string name)
+    {
+        var cut = new List<string>();
+        foreach (var form in Application.OpenForms.Cast<Form>().Where(f => f.Visible && f.TopLevel).ToList())
+            foreach (var c in All(form))
+            {
+                var strip = c as ToolStrip;
+                if (strip != null)
+                    foreach (var i in strip.Items.Cast<ToolStripItem>().Where(i => i.Available && i.Text != "" && i.DisplayStyle != ToolStripItemDisplayStyle.Image)) // the original icons have no words
+                    {
+                        if (i.IsOnOverflow) cut.Add(i.Text + " does not fit on its bar");
+                        else if (TextRenderer.MeasureText(i.Text, i.Font).Width - 6 > i.Width) cut.Add(i.Text + " is wider than its button");
+                        else if (i.Placement == ToolStripItemPlacement.None) cut.Add(i.Text + " is left out");
+                    }
+                else if ((c is CheckBox || c is Button) && c.PreferredSize.Width - 8 > c.Width) cut.Add(c.Text + " is cut off");
+            }
+        Say(name + ": everything fits" + (cut.Count == 0 ? "" : ", except " + string.Join("; ", cut)), cut.Count == 0);
+    }
+
     static void Shot(string name)
     {
         Pump();
+        Fits(name);
         try
         {
             var all = Screen.PrimaryScreen.Bounds;
