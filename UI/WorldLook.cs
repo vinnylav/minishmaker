@@ -44,6 +44,9 @@ namespace MinishMaker.UI
             item(topBar.Items, "Undo", "Ctrl+Z", () => Step(undo, redo));
             item(topBar.Items, "Redo", "Ctrl+Y", () => Step(redo, undo));
             item(topBar.Items, "Pack to send", "Makes a zip with your rooms and this board, without the ROM", Pack);
+            item(topBar.Items, "Original map", "Shows every room as the original game has it, and back (F6)", main.FlipOriginal);
+            originalTool = (ToolStripButton)topBar.Items[topBar.Items.Count - 1];
+            originalTool.Checked = main.OriginalOn;
             showTool = Icons.On(new ToolStripButton("Show") { Alignment = ToolStripItemAlignment.Right, ToolTipText = "Picks what shows on the board" }, "show");
             showTool.Click += (s, e) => ToggleShow();
             topBar.Items.Add(showTool);

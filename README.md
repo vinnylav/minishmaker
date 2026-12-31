@@ -17,6 +17,7 @@ There is no release to download yet. You need your own ROM. No game data is incl
 
 **Drawing map**
 - Brush sizes, paint bucket, select, copy, cut, paste, undo and redo
+- Original map: flip to how the original game has the room, and select, copy or pick tiles from it
 - Stamps: save a piece of a room under a name and place it in any room that has the same tiles
 - Auto edges: draw a path, water or cliffs, and the edges and corners follow
 - Teach Auto edges your own edges from a patch that you drew by hand, hills included

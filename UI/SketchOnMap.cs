@@ -230,7 +230,7 @@ namespace MinishMaker.UI
             var room = SketchRoom(world);
             if (room == null) return;
             int strength = world.MapSketchOpacity;
-            var all = RectangleF.Intersect(g.VisibleClipBounds, new RectangleF(0, 0, currentRoom.roomSize.X * 16, currentRoom.roomSize.Y * 16));
+            var all = RectangleF.Intersect(g.VisibleClipBounds, new RectangleF(0, 0, SeenRoom.roomSize.X * 16, SeenRoom.roomSize.Y * 16));
             if (all.Width <= 0 || all.Height <= 0) return;
 
             if (picture != null)
@@ -251,12 +251,12 @@ namespace MinishMaker.UI
                     }
                     g.InterpolationMode = was;
                     var over = world.MapSketchPlace == 0 || (world.MapSketchPlace == 1 && viewLayer == ViewLayer.Bottom) ? null
-                        : viewLayer == ViewLayer.Top ? mapLayers[0] : viewLayer == ViewLayer.Bottom ? mapLayers[1] : null;
+                        : viewLayer == ViewLayer.Top ? SeenLayers[0] : viewLayer == ViewLayer.Bottom ? SeenLayers[1] : null;
                     if (over != null) g.DrawImage(over, to, to, GraphicsUnit.Pixel);
                     else if (world.MapSketchPlace > 0 && viewLayer == ViewLayer.Both)
                     {
-                        if (world.MapSketchPlace == 2) g.DrawImage(mapLayers[1], to, to, GraphicsUnit.Pixel);
-                        g.DrawImage(mapLayers[0], to, to, GraphicsUnit.Pixel);
+                        if (world.MapSketchPlace == 2) g.DrawImage(SeenLayers[1], to, to, GraphicsUnit.Pixel);
+                        g.DrawImage(SeenLayers[0], to, to, GraphicsUnit.Pixel);
                     }
                 }
             }

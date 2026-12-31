@@ -226,6 +226,14 @@ namespace MinishMaker.UI
             {
                 int at = mapGridBox.HoverIndex;
                 if (Linking || placePick != null || e.Button != MouseButtons.None || currentRoom == null || at < 0) return;
+                if (ShowsOriginal)
+                {
+                    var t = HoverTile();
+                    var near = t == null || !originalsItem.Checked ? new string[0] : Original.In(originalRoom).Where(o => o.X / 16 == t.Value.X && o.Y / 16 == t.Value.Y).Select(o => o.Name).Distinct().ToArray();
+                    if (near.Length > 0) statusText.Text = "In the original game: " + string.Join(", ", near) + ".";
+                    else if (statusText.Text.StartsWith("In the original game: ")) statusText.Text = "";
+                    return;
+                }
                 var here = OriginalsAt(new Point(at % currentRoom.roomSize.X, at / currentRoom.roomSize.X));
                 if (here.Count > 0) statusText.Text = "In the original game: " + string.Join(", ", here.Select(o => o.Name + (o.IsIn(World, HereId) ? " (in your game too)" : " (not in your game)")).Distinct()) + ". Right-click for more.";
                 else if (statusText.Text.StartsWith("In the original game: ")) statusText.Text = "";
@@ -287,10 +295,10 @@ namespace MinishMaker.UI
             {
                 PointF a = at(r.X, r.Y), b = at(r.X + r.W, r.Y + r.H);
                 if (b.X < 0 || b.Y < 0 || a.X > board.Width || a.Y > board.Height) continue;
-                foreach (var o in Original.Shown(OriginalsIn(r), world, r.Id))
+                foreach (var o in main.OriginalOn ? OriginalsIn(r) : Original.Shown(OriginalsIn(r), world, r.Id))
                 {
-                    var p = o.PlaceIn(world, r.Id);
-                    if (p.X < r.W * 16 && p.Y < r.H * 16) o.Draw(g, at(r.X + p.X / 16.0, r.Y + p.Y / 16.0), z >= 8 ? 7 : 3, o.IsIn(world, r.Id));
+                    var p = main.OriginalOn ? new Point(o.X, o.Y) : o.PlaceIn(world, r.Id);
+                    if (p.X < r.W * 16 && p.Y < r.H * 16) o.Draw(g, at(r.X + p.X / 16.0, r.Y + p.Y / 16.0), z >= 8 ? 7 : 3, main.OriginalOn || o.IsIn(world, r.Id));
                 }
             }
         }
