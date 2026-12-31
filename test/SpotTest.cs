@@ -14,14 +14,14 @@ static class SpotTest
         Directory.CreateDirectory(folder);
         var file = Path.Combine(folder, WorldLayout.FileName);
         File.WriteAllText(file, string.Join("\n", "romods-world|1", "room|03-01|0|0|40|40|x",
-            "thing|03-01|bow|3|4", "thing|03-01|octorok|5|5", "thing|03-01|person|6|6|id=Ann|item=glider|sells=apple", "thing|03-01|person|7|6|id=Bob",
-            "thing|03-01|great-fairy|9|9|item=heal", "thing|03-01|apple|2|2", "thing|03-01|kinstone|8|8", "own|03-01|1|4+1|in=1", "own|03-01|1|4|in=1",
-            "scene|S|03-01", "step|item|item=bow", "step|wait|time=1", "quest|Q|item=shield|start=apple") + "\n");
+            "thing|03-01|bow|3|4", "thing|03-01|octorok|5|5", "thing|03-01|person|6|6|id=Ann|item=glider|sells=bag-7", "thing|03-01|person|7|6|id=Bob",
+            "thing|03-01|great-fairy|9|9|item=heal", "thing|03-01|bag-7|2|2", "thing|03-01|kinstone|8|8", "own|03-01|1|4+1|in=1", "own|03-01|1|4|in=1",
+            "scene|S|03-01", "step|item|item=bow", "step|wait|time=1", "quest|Q|item=shield|start=bag-7") + "\n");
         var w = WorldLayout.Load(folder);
         var spots = w.ToString();
         Func<string, string[]> of = name => w.Things.Where(t => t.Name == name).Select(t => t.Set["spot"] + "/" + t.Set["spot2"]).ToArray();
         Say("an old world gets numbers: " + string.Join(" ", w.Things.Select(t => t.Name + " " + t.Set["spot"] + "/" + t.Set["spot2"])),
-            of("bow")[0] == "1/" && of("person")[0] == "2/3" && of("person")[1] == "/" && of("kinstone")[0] == "4/" && of("octorok")[0] == "/" && of("great-fairy")[0] == "/" && of("apple")[0] == "/");
+            of("bow")[0] == "1/" && of("person")[0] == "2/3" && of("person")[1] == "/" && of("kinstone")[0] == "4/" && of("octorok")[0] == "/" && of("great-fairy")[0] == "/" && of("bag-7")[0] == "/");
         Say("so do quests, cutscenes and copies of originals", w.Quests[0].Set["spot"] == "5" && w.Quests[0].Set["spot2"] == "6" && w.Scenes[0].Steps[0].Set["spot"] == "7" && w.Scenes[0].Steps[1].Set["spot"] == ""
             && w.Own["03-01|1|4+1"]["spot"] == "8" && w.Own["03-01|1|4"]["spot"] == "" && w.NextSpot == 9);
         Say("it knows that the file doesn't have them yet", w.NewSpots);

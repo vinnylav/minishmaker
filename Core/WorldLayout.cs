@@ -131,7 +131,7 @@ namespace MinishMaker.Core
         public static int ItemNumber(string key)
         {
             int n;
-            if (WorldTables.Bag.TryGetValue(key, out n)) return n;
+            if (GamePack.Bag.TryGetValue(key, out n)) return n;
             return key.StartsWith("bag-") && int.TryParse(key.Substring(4), NumberStyles.None, CultureInfo.InvariantCulture, out n) && n >= FirstItem && n <= LastItem && key == "bag-" + n ? n : 0;
         }
 
@@ -148,7 +148,7 @@ namespace MinishMaker.Core
         {
             string[] ready;
             var item = ItemOf(key);
-            return item != null ? item.Name : WorldTables.Ready.TryGetValue(key, out ready) ? ready[0] : null;
+            return item != null ? item.Name : GamePack.Ready.TryGetValue(key, out ready) ? ready[0] : null;
         }
 
         public bool IsFood(string key)

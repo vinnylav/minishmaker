@@ -116,7 +116,7 @@ namespace MinishMaker.UI
                     board.MoveThing(thing, to);
                 }
             };
-            if (thing.Name != "ghost") // there is one of him
+            if (!GamePack.Objects.ContainsKey(thing.Name)) // there is one of each
                 mark.Duplicate = to =>
                 {
                     if (board.ThingAt(area, room, to) != null) throw new InvalidOperationException("Something else is already on that tile.");

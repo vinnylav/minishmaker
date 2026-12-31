@@ -18,6 +18,7 @@ namespace MinishMaker.UI
         public const int Side = 16;
         static readonly string[] SetNames = { "Reds and yellows", "Greens and purples", "Browns and grays" };
         static readonly string Empty = new string('0', Side * Side);
+        static readonly string Box = string.Concat(Enumerable.Range(0, Side * Side).Select(i => { int e = Math.Min(Math.Min(i % Side, Side - 1 - i % Side), Math.Min(i / Side, Side - 1 - i / Side)); return e < 3 ? "0" : e == 3 ? "F" : "D"; }));
 
         /// <summary>Called after each stroke, with the picture and its set of colors. An empty picture is "".</summary>
         public Action<string, int> Change;
@@ -188,7 +189,7 @@ namespace MinishMaker.UI
                 seen[i] = x < 0 || y < 0 || x >= b.Width || y >= b.Height ? Color.Transparent : b.GetPixel(x, y);
             }
             var solid = seen.Where(c => c.A >= 128).ToList();
-            set = WorldTables.ItemColors.Keys.OrderBy(k => { var all = Colors(k); return solid.Sum(c => (double)Far(c, all[Nearest(c, all)])); }).First();
+            set = WorldStory.ItemColorSets.OrderBy(k => { var all = Colors(k); return solid.Sum(c => (double)Far(c, all[Nearest(c, all)])); }).First();
             var colors = Colors(set);
             dots = seen.Select(c => c.A < 128 ? '0' : Digit(Nearest(c, colors))).ToArray();
             Tell();
@@ -236,9 +237,12 @@ namespace MinishMaker.UI
 
         static Color[] Colors(int set)
         {
-            string line;
-            if (!WorldTables.ItemColors.TryGetValue(set, out line)) line = WorldTables.ItemColors[4];
-            return line.Split(' ').Select(c => Color.FromArgb(255, Color.FromArgb(int.Parse(c, NumberStyles.HexNumber)))).ToArray();
+            if (!WorldStory.ItemColorSets.Contains(set)) set = 4;
+            var rom = ROM.Instance;
+            if (rom == null || rom.version != RegionVersion.US) return Enumerable.Range(0, 16).Select(i => Color.FromArgb(i * 17, i * 17, i * 17)).ToArray(); // Play needs the US version anyway
+            const int palettes = 0x5A2E80; // the game's own colors for objects
+            return Enumerable.Range(0, 16).Select(i => rom.romData[palettes + set * 32 + i * 2] | rom.romData[palettes + set * 32 + i * 2 + 1] << 8)
+                .Select(c => Color.FromArgb((c & 31) << 3, (c >> 5 & 31) << 3, (c >> 10 & 31) << 3)).ToArray();
         }
 
         static int Far(Color a, Color b) { int r = a.R - b.R, g = a.G - b.G, l = a.B - b.B; return 3 * r * r + 4 * g * g + 2 * l * l; }
@@ -249,12 +253,12 @@ namespace MinishMaker.UI
         {
             if (WorldLayout.IsPicture(o["pixels"]))
             {
-                if (!int.TryParse(o["colors"], out colors) || !WorldTables.ItemColors.ContainsKey(colors)) colors = 4;
+                if (!int.TryParse(o["colors"], out colors) || !WorldStory.ItemColorSets.Contains(colors)) colors = 4;
                 return o["pixels"];
             }
-            if (!WorldTables.ReadyColors.TryGetValue(key, out colors)) colors = 4;
+            if (!GamePack.Colors.TryGetValue(key, out colors)) colors = 4;
             string pixels;
-            return WorldTables.ReadyPictures.TryGetValue(key, out pixels) ? pixels : "";
+            return GamePack.Pictures.TryGetValue(key, out pixels) ? pixels : "";
         }
 
         static Bitmap Picture(string pixels, int set)
@@ -270,9 +274,9 @@ namespace MinishMaker.UI
         public static Bitmap Icon(string key, WorldLayout.Settings o)
         {
             int colors;
-            // One without a picture shows as a stone in the game.
+            // One without a picture shows as a stone in the game, and as a plain box here if that isn't known.
             var pixels = PixelsOf(key, o, out colors);
-            return pixels != "" ? Picture(pixels, colors) : Picture(WorldTables.ReadyPictures["stone"], WorldTables.ReadyColors["stone"]);
+            return pixels != "" ? Picture(pixels, colors) : GamePack.Pictures.ContainsKey("stone") ? Picture(GamePack.Pictures["stone"], GamePack.Colors["stone"]) : Picture(Box, 4);
         }
     }
 }

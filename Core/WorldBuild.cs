@@ -476,7 +476,7 @@ namespace MinishMaker.Core
                 }
             }
             else if (WorldTables.Objects.TryGetValue(t.Name, out row)) { kind = row[0]; form = row[1]; }
-            else if (WorldTables.Bag.ContainsKey(t.Name) || WorldLayout.ItemNumber(t.Name) != 0) { kind = 6; form = 4; b = WorldLayout.ItemNumber(t.Name); }
+            else if (GamePack.Bag.ContainsKey(t.Name) || WorldLayout.ItemNumber(t.Name) != 0) { kind = 6; form = 4; b = WorldLayout.ItemNumber(t.Name); }
             else { form = WorldTables.Items[t.Name]; b = 0x400 | WorldStory.Amount(t.Name); c = (long)flag << 16; }
             var o = new Bytes();
             o.U8((enemy ? 3 : 6) | time << 6, 0xF, kind, form);

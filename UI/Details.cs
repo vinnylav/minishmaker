@@ -693,7 +693,7 @@ namespace MinishMaker.UI
                 var free = world.Things.Where(q => q.Room == r.Id && Switches.Contains(q.Name) && q.Set["sets"] != "" && !used.Contains(Core.WorldLayout.Same(q.Set["sets"]))).Select(q => q.Set["sets"]).Distinct().Take(5).ToList();
                 for (int i = 0; i < free.Count; i++) thing.Set["in" + (i + 1)] = free[i];
             }
-            if (name == "for-sale" && thing.Set["sells"] == "") { thing.Set["sells"] = "apple"; thing.Set["price"] = "10"; }
+            if (name == "for-sale" && thing.Set["sells"] == "") { thing.Set["sells"] = QuestFields.First; thing.Set["price"] = "10"; }
             if (fill != null) fill(thing.Set);
             if (WorldStory.People.Contains(name) && thing.Set["look"] == "") thing.Set["look"] = name == "teacher" ? "swordsman" : name == "game" ? "tingle" : "";
             if (WorldStory.People.Contains(name) && thing.Set["id"] == "")

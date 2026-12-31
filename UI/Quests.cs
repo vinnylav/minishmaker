@@ -16,12 +16,15 @@ namespace MinishMaker.UI
             get
             {
                 var w = Thing.World();
-                return WorldTables.Bag.Keys.Where(k => k != "stick").Concat(w == null ? new string[0] : w.Items.Where(i => i.Own && WorldLayout.ItemNumber(i.Key) != 0).Select(i => i.Key))
+                return GamePack.Bag.Keys.Where(k => k != "stick").Concat(w == null ? new string[0] : w.Items.Where(i => i.Own && WorldLayout.ItemNumber(i.Key) != 0).Select(i => i.Key))
                     .Select(k => new KeyValuePair<string, string>(k, Thing.NameOf(k))).ToArray();
             }
         }
 
-        static KeyValuePair<string, string>[] BagThings { get { return Field.Pairs("stick", "Stick").Concat(Carried).ToArray(); } }
+        static KeyValuePair<string, string>[] BagThings { get { return GamePack.Bag.ContainsKey("stick") ? Field.Pairs("stick", "Stick").Concat(Carried).ToArray() : Carried; } }
+
+        /// <summary>What a new shop or trader has until something else is picked.</summary>
+        public static string First { get { return GamePack.Bag.ContainsKey("apple") ? "apple" : "heart"; } }
 
         /// <summary>Everything that Link can be given: the game's items, supplies, food and materials.</summary>
         public static KeyValuePair<string, string>[] Goods { get { return Supplies.Concat(BagThings).ToArray(); } }
@@ -272,7 +275,7 @@ namespace MinishMaker.UI
             }
             else yield return Field.Button("Let them sell or trade something", () => TryPlace(() =>
             {
-                EditDetails("trade " + detailTile, w => { person.Set["sells"] = "apple"; person.Set["price"] = "10"; });
+                EditDetails("trade " + detailTile, w => { person.Set["sells"] = QuestFields.First; person.Set["price"] = "10"; });
                 ShowDetails();
             }));
             var who = WorldLayout.WhoIs(person);

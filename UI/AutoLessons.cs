@@ -26,7 +26,7 @@ namespace MinishMaker.UI
         /// <summary>What each tile looks like without its colors, so that the lesson only counts in areas that have the same tiles.</summary>
         public Dictionary<int, string> Looks = new Dictionary<int, string>();
 
-        // Drawn by Vinny: dark grass in South Hyrule Field and the areas that share its tiles.
+        // Drawn by hand: dark grass in South Hyrule Field and the areas that share its tiles.
         static readonly string[] BuiltIn = {
             "learned|FF|110|12|77B,77B,77B,77C,77C,77C,77C,77C,77C,77C,77C,77C,77C,77C,105,116,116,116,116,116,116,108,77C,77C,77C,77C,115,110,110,192,110,110,192,119,108,77C,77C,105,11A,169,110,110,110,110,110,110,138,77C,77C,115,110,110,110,193,110,169,169,110,148,77C,77C,135,110,193,110,110,110,110,110,110,118,77C,77C,145,169,110,169,110,110,162,110,110,138,77C,77C,115,110,110,110,192,110,110,192,110,148,77C,77C,135,110,110,193,110,110,110,169,110,118,77C,77C,155,10A,110,110,110,110,193,110,110,138,77C,77C,77C,155,156,10A,110,110,110,109,156,158,77C,77B,77B,77B,77B,155,156,156,146,158,77B,77B,100,77B,77B,77B,77B,77B,77B,77B,77B,77B,100,100,100|..............++++++++....+oooooo++..++ooooooo+..+oooooooo+..+oooooooo+..+oooooooo+..+oooooooo+..+oooooooo+..++ooooooo+...+++ooo+++.....+++++...............|105:C7B63757,108:E524CE1B,109:4CDB2C30,10A:967CCB7A,110:087462C5,115:C4F94BD4,116:2C1DBB70,118:E3A18DCE,119:DACE9CE8,11A:8EDA4004,135:9BB5D68E,138:14C953F4,145:2784F872,146:8A88467B,148:C033AD5C,155:010360C7,156:5585C755,158:29270F8D,162:BB48A87F,169:AF7B82FD,192:C8E2E2A3,193:4FD9A297"
         };
