@@ -214,7 +214,7 @@ namespace MinishMaker.UI
             return bar;
         }
 
-        static Bitmap Swatch(Color c)
+        internal static Bitmap Swatch(Color c)
         {
             var b = new Bitmap(16, 16);
             using (var g = Graphics.FromImage(b))
@@ -284,17 +284,19 @@ namespace MinishMaker.UI
             if (roughBefore == null) roughFrom = to;
         }
 
-        void RoughLine(Point from, Point to)
+        void RoughLine(Point from, Point to) { RoughLine(from, to, roughKind, roughSize, t => true); }
+
+        internal void RoughLine(Point from, Point to, char kind, int size, Func<Point, bool> where)
         {
             int steps = Math.Max(1, Math.Max(Math.Abs(to.X - from.X), Math.Abs(to.Y - from.Y)));
             for (int i = 0; i <= steps; i++)
-                foreach (var t in RoughAt(new Point(from.X + (int)Math.Round((to.X - from.X) * i / (double)steps), from.Y + (int)Math.Round((to.Y - from.Y) * i / (double)steps))))
-                    if (roughKind == 'E') world.Rough.Remove(t); else world.Rough[t] = roughKind;
-            roughRuns = null;
+                foreach (var t in RoughAt(new Point(from.X + (int)Math.Round((to.X - from.X) * i / (double)steps), from.Y + (int)Math.Round((to.Y - from.Y) * i / (double)steps)), size).Where(where))
+                    if (kind == 'E') world.Rough.Remove(t); else world.Rough[t] = kind;
+            ForgetRoughRuns();
         }
 
         /// <summary>The tiles under the brush: round when it is wide, or the room under the mouse.</summary>
-        IEnumerable<Point> RoughAt(Point c)
+        IEnumerable<Point> RoughAt(Point c, int roughSize)
         {
             if (roughSize == WholeRoom)
             {
@@ -360,16 +362,19 @@ namespace MinishMaker.UI
         }
 
         /// <summary>Fills the rooms under the strokes, and says what happened.</summary>
-        public string FillRooms()
+        public string FillRooms() { return FillRooms(Enumerable.Reverse(world.Rooms).Where(Visible), null); } // the room on top wins where two overlap
+
+        /// <summary>The same for some of the rooms, the first one first, and only for the strokes that `where` lets through.</summary>
+        internal string FillRooms(IEnumerable<PlacedRoom> into, Func<Point, bool> where)
         {
-            if (world.Rough.Count == 0) return "Paint some strokes first: pick Road, Water, Cliff, Ground or Forest, and drag on the board.";
+            if (!world.Rough.Keys.Any(where ?? (t => true))) return "Paint some strokes first: pick Road, Water, Cliff, Ground or Forest, and drag on the " + (where == null ? "board." : "map.");
             var state = world.ToString();
             var cells = new List<Filled>();
             var done = new List<Point>();
             var rooms = new HashSet<string>();
             var missing = new SortedSet<string>();
             var covered = new HashSet<Point>();
-            foreach (var r in Enumerable.Reverse(world.Rooms).Where(Visible)) // the room on top wins where two overlap
+            foreach (var r in into)
             {
                 var under = new List<KeyValuePair<Point, char>>();
                 for (int y = r.Y; y < r.Y + r.H; y++)
@@ -377,7 +382,7 @@ namespace MinishMaker.UI
                     {
                         var p = new Point(x, y);
                         char kind;
-                        if (world.Rough.TryGetValue(p, out kind) && covered.Add(p)) under.Add(new KeyValuePair<Point, char>(p, kind));
+                        if (world.Rough.TryGetValue(p, out kind) && (where == null || where(p)) && covered.Add(p)) under.Add(new KeyValuePair<Point, char>(p, kind));
                     }
                 if (under.Count == 0) continue;
                 var room = Loaded(r.Area, r.Room);
@@ -414,7 +419,7 @@ namespace MinishMaker.UI
             Changed();
             int waiting = world.Rough.Count;
             return "Filled " + done.Count + " tiles in " + rooms.Count + (rooms.Count == 1 ? " room." : " rooms.") + left
-                + (waiting > 0 && missing.Count == 0 ? " The other strokes wait until a room lies under them." : "") + " Undo takes it back.";
+                + (waiting > 0 && missing.Count == 0 && where == null ? " The other strokes wait until a room lies under them." : "") + " Undo takes it back.";
         }
 
         /// <summary>Fills the strokes that this area has edges for, and returns the ones that are left.</summary>
