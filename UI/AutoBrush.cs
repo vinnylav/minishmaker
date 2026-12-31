@@ -15,6 +15,8 @@ namespace MinishMaker.UI
         AutoTiles.Family autoFamily; // null for plain ground, which clears paths and water away
         readonly HashSet<int> autoPlaces = new HashSet<int>();
         int[] autoFrom; // the ground when the stroke began
+        AutoTrees autoTrees; // set while a stroke plants trees
+        int[] autoFromTop;   // the top layer when the stroke began
         int autoStart;
         bool autoRemove;
         bool bucketAuto; // the paint bucket has its own switch for automatic edges
@@ -70,6 +72,18 @@ namespace MinishMaker.UI
             return family != null || selectedTileData == auto.Plain;
         }
 
+        /// <summary>True if the picked tile is part of a tree, so that drawing with it plants trees.</summary>
+        bool PickedTrees(out AutoTrees trees)
+        {
+            trees = null;
+            if (!AutoOn || currentRoom == null || selectedTileData <= 0 || selectedLayer != 1 && selectedLayer != 2 || !HasLayer(1) || !HasLayer(2) || currentRoom.TopIsPicture) return false;
+            var was = Cursor;
+            Cursor = Cursors.WaitCursor; // the first time in an area, it reads the trees of its rooms
+            try { trees = AutoTrees.For(currentArea, currentRoom); }
+            finally { Cursor = was; }
+            return trees.IsTree(selectedLayer, selectedTileData);
+        }
+
         /// <summary>High ground needs room for its rim and its wall.</summary>
         int SmallestAutoBrush
         {
@@ -90,7 +104,10 @@ namespace MinishMaker.UI
             if (!AutoOn) { statusText.Text = bucket ? "Click to fill touching tiles that match. Shift + click replaces that tile in the whole room." : "Drawing is on."; return; }
             AutoTiles auto;
             AutoTiles.Family family;
-            if (currentRoom == null || selectedTileData < 0) statusText.Text = "Pick a path, water or cliff tile, then draw. Its edges follow.";
+            AutoTrees trees;
+            if (PickedTrees(out trees)) statusText.Text = bucket ? "Trees: click to plant them on all touching ground of that kind. Turn \"Auto edges\" off above to fill with the tile as it is."
+                : "Trees: a click plants one, and drawing grows a forest in rows. They only go where the ground is free. Shift takes trees away.";
+            else if (currentRoom == null || selectedTileData < 0) statusText.Text = "Pick a path, water or cliff tile, then draw. Its edges follow.";
             else if (PickedFamily(out auto, out family)) statusText.Text = family == null ? "Plain ground: it clears paths and water away, and their edges follow."
                 : bucket ? family.Name + ": click to fill, and the edges follow. Turn \"Auto edges\" off above to fill with the tile as it is."
                 : family.Name + ": draw, and the edges follow. Shift takes it away." + (family.Raised ? " A hill is at least " + SmallestAutoBrush + " by " + SmallestAutoBrush + " tiles." : "");
@@ -102,7 +119,24 @@ namespace MinishMaker.UI
         bool StartAuto(Point tile)
         {
             autoTiles = null;
+            autoTrees = null;
             AutoTiles auto;
+            AutoTrees trees;
+            if (!climbButton.Checked && PickedTrees(out trees))
+            {
+                autoTrees = trees;
+                autoTiles = AutoTiles.For(currentArea, currentRoom);
+                autoRemove = (ModifierKeys & Keys.Shift) != 0 && !bucketButton.Checked;
+                autoFromTop = before[0];
+                autoFrom = before[1];
+                autoStart = tile.Y * currentRoom.roomSize.X + tile.X;
+                autoPlaces.Clear();
+                if (!bucketButton.Checked) { AutoLine(tile, tile); return true; }
+                int planted = AutoDraw(Matching(tile, FillsEverywhere, 2)); // the ground under the click says where
+                EndStroke();
+                statusText.Text = planted == 0 ? "No tree fits there." : "Trees planted. " + planted + (planted == 1 ? " tile" : " tiles") + " changed. Ctrl + Z takes it back.";
+                return true;
+            }
             if (climbButton.Checked || !PickedFamily(out auto, out autoFamily)) return false;
             autoTiles = auto;
             autoRemove = (ModifierKeys & Keys.Shift) != 0 && !bucketButton.Checked;
@@ -124,6 +158,18 @@ namespace MinishMaker.UI
             int w = currentRoom.roomSize.X, had = autoPlaces.Count;
             foreach (var t in tiles) autoPlaces.Add(t.Y * w + t.X);
             if (autoPlaces.Count == had) return 0;
+            if (autoTrees != null)
+            {
+                int[] up, down;
+                autoTrees.Draw(autoFromTop, autoFrom, w, autoPlaces, autoRemove, autoStart, out up, out down);
+                var cells = new List<Stroke.Cell>();
+                for (int i = 0; i < up.Length; i++)
+                {
+                    if (up[i] != currentRoom.GetTileData(1, i * 2)) cells.Add(new Stroke.Cell { Layer = 1, At = i, New = up[i] });
+                    if (down[i] != currentRoom.GetTileData(2, i * 2)) cells.Add(new Stroke.Cell { Layer = 2, At = i, New = down[i] });
+                }
+                return Change(cells);
+            }
             int[] now;
             if (autoFamily == null)
             {
