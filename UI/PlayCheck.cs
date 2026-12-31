@@ -114,7 +114,7 @@ namespace MinishMaker.UI
             {
                 Ground = Collision.GroundOf(room, r.Area, ClimbIn(r.Area, r.Room)),
                 Drawn = changed(DataType.bg1Data) || changed(DataType.bg2Data),
-                Enemies = world.Things.Any(t => t.Room == r.Id && Thing.Find(t.Name) != null && Thing.Find(t.Name).Enemy),
+                Enemies = world.Things.Any(t => t.Room == r.Id && Thing.Find(t.Name) != null && Thing.Find(t.Name).Enemy && !Thing.Find(t.Name).Lasting),
                 KeyRing = KeyRingOf(r.Area)
             };
             if (keep || changed(DataType.chestData))

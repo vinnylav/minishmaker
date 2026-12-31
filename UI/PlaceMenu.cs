@@ -26,6 +26,8 @@ namespace MinishMaker.UI
                 ItemType.PegasusBoots, ItemType.GripRing, ItemType.PowerBracelets, ItemType.Flippers, ItemType.SmithSword, ItemType.RedSword, ItemType.BlueSword, ItemType.FourSword, ItemType.Shield,
                 ItemType.RemoteBombs, ItemType.LanternOff, ItemType.Ocarina, ItemType.BottleEmpty),
             Group("Keys", ItemType.SmallKey),
+            Group("Sword skills", ItemType.SpinAttack, ItemType.RollAttack, ItemType.DashAttack, ItemType.RockBreaker, ItemType.SwordBeam, ItemType.PerilBeam, ItemType.GreatSpin,
+                ItemType.DownThrust, ItemType.FastSpin, ItemType.FastSplit, ItemType.LongSpin),
         };
 
         static KeyValuePair<string, ItemType[]> Group(string name, params ItemType[] items) { return new KeyValuePair<string, ItemType[]>(name, items); }
@@ -197,6 +199,9 @@ namespace MinishMaker.UI
                     foreach (var w in Thing.Ways(q)) { var id = q.Id; var way = w; add(top.DropDownItems, way.Key, () => PutStory(t, id, way.Value)); }
                 menu.Items.Add(top);
             }
+            var pieces = new ToolStripMenuItem("Put a minigame piece here");
+            foreach (var q in Thing.Pieces) { var piece = q; add(pieces.DropDownItems, q.Value, () => PutStory(t, "game-piece", s => s["piece"] = piece.Key)); }
+            menu.Items.Add(pieces);
             add(menu.Items, "Start a cutscene here", () => NewScene(t));
             foreach (bool enemy in new[] { true, false })
             {
@@ -214,7 +219,7 @@ namespace MinishMaker.UI
                 }
                 menu.Items.Add(top);
             }
-            if (thing != null) add(menu.Items, "Remove " + (thing.Set["id"] != "" ? thing.Set["id"] : "the " + Thing.NameOf(thing.Name).ToLower()), () => board.RemoveThing(thing));
+            if (thing != null) add(menu.Items, "Remove " + (thing.Set["id"] != "" ? thing.Set["id"] : "the " + Thing.NameOf(thing).ToLower()), () => board.RemoveThing(thing));
 
             foreach (var link in board.LinksAt(area, room, t))
             {

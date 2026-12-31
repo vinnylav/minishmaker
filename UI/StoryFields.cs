@@ -14,7 +14,7 @@ namespace MinishMaker.UI
             "heart-container", "Heart container", "sword", "Sword", "white-sword-1", "White Sword (1 copy of Link)", "white-sword-2", "White Sword (2 copies)", "four-sword", "Four Sword (3 copies)", "shield", "Shield", "bombs", "Bombs", "bomb-bag", "Bigger bomb bag",
             "bow", "Bow", "quiver", "Bigger quiver", "boomerang", "Boomerang", "gust-jar", "Gust jar", "glider", "Glider", "lantern", "Lantern",
             "cane", "Cane of Pacci", "mole-mitts", "Mole mitts", "boots", "Pegasus boots", "flippers", "Flippers", "bracelets", "Power bracelets",
-            "bottle", "Empty bottle", "wallet", "Bigger wallet", "ocarina", "Ocarina of Wind").Concat(Pieces("kinstone-", "Kinstone: ")).ToArray();
+            "bottle", "Empty bottle", "wallet", "Bigger wallet", "ocarina", "Ocarina of Wind", "shells-30", "Mysterious shells (30)").Concat(Pieces("kinstone-", "Kinstone: ")).Concat(Skills("Sword skill: ")).ToArray();
 
         /// <summary>The kinstone pieces. Two pieces fit only if they have the same name.</summary>
         static KeyValuePair<string, string>[] Pieces(string key, string label)
@@ -24,6 +24,13 @@ namespace MinishMaker.UI
 
         /// <summary>How a kinstone can be hidden.</summary>
         public static readonly KeyValuePair<string, string>[] Hiding = Field.Pairs("", "Lies in the open", "touch", "Only a twinkle, until Link steps on it", "cover", "Under a bush, a rock or a place to dig");
+
+        static KeyValuePair<string, string>[] Skills(string before)
+        {
+            return Field.Pairs("spin-attack", "Spin attack", "roll-attack", "Roll attack", "dash-attack", "Dash attack", "rock-breaker", "Rock breaker", "sword-beam", "Sword beam",
+                "peril-beam", "Peril beam", "great-spin", "Great spin", "down-thrust", "Down thrust", "fast-spin", "Faster spin", "fast-split", "Faster split", "long-spin", "Longer great spin")
+                .Select(s => new KeyValuePair<string, string>(s.Key, before + s.Value)).ToArray();
+        }
 
         static readonly KeyValuePair<string, string>[] Music = Field.Pairs(
             "", "The area's own music", "silence", "No music", "hyrule-field", "Hyrule Field", "hyrule-town", "Hyrule Town", "minish-woods", "Minish Woods",
@@ -44,6 +51,10 @@ namespace MinishMaker.UI
 
         const string AboutSignals = "A signal is a name you make up, such as \"bridge open\". It is off until something turns it on. The game remembers it, in every room.";
         const string AboutWords = "Long lines fold by themselves. {Link} is the player's name, and {red} and {white} change the color.";
+
+        const string Usual = " Leave it empty for the usual words.";
+
+        static KeyValuePair<string, string>[] Looks { get { return People.All.Select(p => new KeyValuePair<string, string>(p.Id, p.Name)).ToArray(); } }
 
         static readonly Field When = Field.Signal("when", "Only there while this signal is on", AboutSignals);
         static readonly Field Unless = Field.Signal("unless", "Gone once this signal is on", AboutSignals);
@@ -80,7 +91,7 @@ namespace MinishMaker.UI
                     return new[]
                     {
                         new Field { Kind = Field.As.Name, Key = "id", Label = "Name, for cutscenes" },
-                        Field.Pick("look", "Look", People.All.Select(p => new KeyValuePair<string, string>(p.Id, p.Name)).ToArray(), People.All[0].Id),
+                        Field.Pick("look", "Look", Looks, People.All[0].Id),
                         Field.Pick("face", "Facing", Faces, "down"),
                         Field.Text("text", "Says", AboutWords),
                         Field.Pick("item", "Gives Link, once", QuestFields.Goods),
@@ -88,6 +99,68 @@ namespace MinishMaker.UI
                         Turns("Talking turns on this signal"),
                         Field.Signal("done", "Or says that once this signal is on", AboutSignals),
                     }.Concat(scene).Concat(new[] { When, Unless }).Concat(Kinstones(set)).ToList();
+                case "teacher":
+                    return new[]
+                    {
+                        new Field { Kind = Field.As.Name, Key = "id", Label = "Name, for cutscenes" },
+                        Field.Pick("look", "Look", Looks, People.All[0].Id),
+                        Field.Pick("face", "Facing", Faces, "down"),
+                        Field.Pick("skill", "Teaches", Skills(""), "spin-attack"),
+                        Field.Pick("need", "Link must have first, besides a sword", Field.Pairs("", "What the skill usually needs", "none", "Nothing").Concat(Items.Where(i => i.Key != "" && !i.Key.StartsWith("rupee"))).ToArray(), "",
+                            "The dash attack usually needs the boots, the down thrust the glider, the great spin and the faster spin the spin attack, and the longer spin the great spin."),
+                        Field.Number("show", "Times Link must show the skill (0: none)", 0, 9, "1"),
+                        Field.Text("text", "Says before teaching", AboutWords + Usual),
+                        Field.Text("practice", "Asks Link to show it", "Explain how to do the skill. Without your own words they do that by themselves."),
+                        Field.Text("after", "Says once Link can do it", AboutWords + Usual),
+                        Field.Text("notready", "Says while Link isn't ready", "That is without a sword, or without what he must have first." + Usual),
+                        Turns("Showing it turns on this signal"),
+                    }.Concat(scene).Concat(new[] { When, Unless, Field.Note("For the rock breaker, put a pot nearby. The peril beam works when Link has one heart left.") }).ToList();
+                case "figurine":
+                    return new List<Field>
+                    {
+                        Field.Number("figure", "Which figurine (0: one Link doesn't have)", 0, WorldStory.LastFigurine, "0", "The numbers are those of the game's own figurine list."),
+                        Turns("Taking it turns on this signal"), When, Unless,
+                        Field.Note("Link takes it once. It opens the game's figurine page, and stays in his collection.")
+                    };
+                case "gallery":
+                    return new List<Field> { Field.Text("text", "Says first", AboutWords), Field.Note("Link looks through all the figurines he has found.") };
+                case "figurine-machine":
+                    return new List<Field>
+                    {
+                        Field.Number("price", "Price in mysterious shells", 0, 999, "5"), Field.Text("text", "Asks", AboutWords + Usual),
+                        Field.Note("Link gets a figurine that he doesn't have yet. The first 130 can come out.")
+                    };
+                case "game":
+                    return new[]
+                    {
+                        new Field { Kind = Field.As.Name, Key = "id", Label = "Name, for cutscenes" },
+                        Field.Pick("look", "Look", Looks, People.All[0].Id),
+                        Field.Pick("face", "Facing", Faces, "down"),
+                        Field.Note("When Link says yes, everything under \"Minigame pieces\" in this room appears. He wins by getting all of it in time."),
+                        Field.Text("text", "Asks", AboutWords + Usual),
+                        Field.Number("price", "Price in rupees", 0, 999, "10"),
+                        Field.Number("time", "Seconds (0: no clock)", 0, 250, "30"),
+                        Field.Pick("item", "Prize for the first win", QuestFields.Goods),
+                        Field.Number("again", "Rupees for each later win", 0, 250, "20", "Without a first prize, the first win gives these too."),
+                        Field.Text("after", "Says when Link wins", AboutWords + Usual),
+                        Field.Text("lost", "Says when Link loses", AboutWords + Usual),
+                        Turns("Winning turns on this signal"),
+                    }.Concat(scene.Select(s => Field.Pick(s.Key, "Winning starts the cutscene", s.Choices))).Concat(new[] { When, Unless }).ToList();
+                case "game-piece":
+                    var about = Field.Note("It appears when someone in this room with a minigame starts the game.");
+                    switch (set["piece"])
+                    {
+                        case "flag": return new List<Field> { about, Field.Note("Link gets it by touching it.") };
+                        case "puffling": return new List<Field> { about, Field.Note("It runs from Link, a little slower than he does. He gets it by catching up.") };
+                        case "enemy":
+                            return new List<Field> { about, Field.Pick("enemy", "Which enemy", Thing.All.Where(t => t.Enemy && !t.Lasting).Select(t => new KeyValuePair<string, string>(t.Id, t.Name)).ToArray(), "octorok") };
+                        default:
+                            return new List<Field>
+                            {
+                                about, Field.Note("Link hits it with a sword, arrow, boomerang or bomb."), Field.Number("move", "Slides this many tiles to each side", 0, 6, "0"),
+                                Field.Pick("face", "Slides", Field.Pairs("down", "Up and down", "right", "Left and right"), "down")
+                            };
+                    }
                 case "for-sale": return QuestFields.Trade(true).Concat(new[] { When, Unless }).ToList();
                 case "sign":
                     return new[] { Field.Text("text", "Reads", AboutWords), Field.Tick("hidden", "No picture (I drew the sign myself)"), Turns("Reading it turns on this signal") }

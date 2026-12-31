@@ -13,10 +13,12 @@ namespace MinishMaker.Core
             { "bomb-bag", 101 }, { "quiver", 102 }, { "wallet", 100 }, { "white-sword-1", 3 }, { "white-sword-2", 4 }, { "four-sword", 6 },
             { "small-key", 83 }, { "heart-piece", 99 }, { "heart-container", 98 }, { "rupee-1", 84 }, { "rupee-5", 85 }, { "rupee-20", 86 },
             { "rupee-50", 87 }, { "rupee-100", 88 }, { "rupee-200", 89 }, { "heart", 95 }, { "arrows-10", 110 }, { "arrows-30", 111 },
-            { "red-potion", 36 }, { "blue-potion", 37 }, { "milk", 34 }, { "bottled-fairy", 40 }, { "ocarina", 23 }, { "kinstone-green-1", 92 },
-            { "kinstone-green-2", 92 }, { "kinstone-green-3", 92 }, { "kinstone-blue-1", 92 }, { "kinstone-blue-2", 92 }, { "kinstone-red-1", 92 },
-            { "kinstone-red-2", 92 }, { "kinstone-red-3", 92 }, { "kinstone-gold-1", 92 }, { "kinstone-gold-2", 92 }, { "kinstone-gold-3", 92 },
-            { "kinstone-gold-4", 92 }, { "kinstone-gold-5", 92 }, { "kinstone-gold-6", 92 }, { "kinstone-gold-7", 92 },
+            { "red-potion", 36 }, { "blue-potion", 37 }, { "milk", 34 }, { "bottled-fairy", 40 }, { "shells-30", 97 }, { "ocarina", 23 },
+            { "spin-attack", 72 }, { "roll-attack", 73 }, { "dash-attack", 74 }, { "rock-breaker", 75 }, { "sword-beam", 76 }, { "peril-beam", 79 },
+            { "great-spin", 77 }, { "down-thrust", 78 }, { "fast-spin", 115 }, { "fast-split", 116 }, { "long-spin", 117 },
+            { "kinstone-green-1", 92 }, { "kinstone-green-2", 92 }, { "kinstone-green-3", 92 }, { "kinstone-blue-1", 92 }, { "kinstone-blue-2", 92 },
+            { "kinstone-red-1", 92 }, { "kinstone-red-2", 92 }, { "kinstone-red-3", 92 }, { "kinstone-gold-1", 92 }, { "kinstone-gold-2", 92 },
+            { "kinstone-gold-3", 92 }, { "kinstone-gold-4", 92 }, { "kinstone-gold-5", 92 }, { "kinstone-gold-6", 92 }, { "kinstone-gold-7", 92 },
         };
 
         public static readonly Dictionary<string, int> Amounts = new Dictionary<string, int>
@@ -67,6 +69,18 @@ namespace MinishMaker.Core
             { "bob-omb", new[] { 34, 0, 0 } }, { "tektite", new[] { 38, 0, 0 } }, { "wizzrobe", new[] { 39, 0, 1 } }, { "rope", new[] { 44, 0, 0 } },
             { "crow", new[] { 49, 0, 0 } }, { "gibdo", new[] { 59, 0, 0 } }, { "scissors-beetle", new[] { 64, 0, 0 } },
             { "stalfos", new[] { 66, 0, 1 } }, { "moblin-bow", new[] { 70, 0, 1 } }, { "ghini", new[] { 78, 0, 1 } },
+            { "rock-chuchu", new[] { 10, 0, 0 } }, { "moldorm", new[] { 13, 0, 0 } }, { "moldworm", new[] { 15, 0, 1 } },
+            { "rupee-like-green", new[] { 23, 0, 0 } }, { "rupee-like-blue", new[] { 23, 1, 0 } }, { "rupee-like-red", new[] { 23, 2, 0 } },
+            { "bomb-peahat", new[] { 27, 0, 1 } }, { "spark", new[] { 28, 0, 0 } }, { "wizzrobe-fire", new[] { 40, 0, 1 } },
+            { "wizzrobe-ice", new[] { 41, 0, 1 } }, { "armos", new[] { 42, 0, 1 } }, { "eyegore", new[] { 43, 0, 0 } },
+            { "small-pesto", new[] { 45, 0, 1 } }, { "acro-bandits", new[] { 46, 0, 1 } }, { "keaton", new[] { 48, 0, 1 } },
+            { "mulldozer", new[] { 50, 0, 0 } }, { "mulldozer-blue", new[] { 50, 1, 0 } }, { "bombarossa", new[] { 51, 0, 0 } },
+            { "wisp-red", new[] { 52, 0, 0 } }, { "wisp-blue", new[] { 52, 1, 0 } }, { "spiny-beetle", new[] { 53, 0, 0 } },
+            { "spiny-beetle-rock", new[] { 53, 1, 0 } }, { "flying-pot", new[] { 58, 0, 0 } }, { "octorok-golden", new[] { 60, 0, 1 } },
+            { "tektite-golden", new[] { 61, 0, 1 } }, { "rope-golden", new[] { 62, 0, 1 } }, { "cloud-piranha", new[] { 63, 0, 1 } },
+            { "flying-skull", new[] { 67, 0, 0 } }, { "takkuri", new[] { 69, 0, 0 } }, { "lakitu", new[] { 71, 0, 0 } },
+            { "ball-chain-soldier", new[] { 76, 0, 0 } }, { "slime", new[] { 86, 0, 0 } }, { "fireball-guy", new[] { 88, 0, 0 } },
+            { "darknut-red", new[] { 5, 1, 0 } }, { "darknut-black", new[] { 5, 2, 0 } }, { "chaser", new[] { 29, 0, 0 } },
         };
 
         public static readonly Dictionary<string, int[]> Objects = new Dictionary<string, int[]>
@@ -97,14 +111,45 @@ namespace MinishMaker.Core
             { "milk", new[] { "Milk", "" } }, { "bottled-fairy", new[] { "Fairy", "" } }, { "ocarina", new[] { "Ocarina of Wind", "" } },
             { "stick", new[] { "Stick", "Sticks" } }, { "apple", new[] { "Apple", "Apples" } }, { "mushroom", new[] { "Mushroom", "Mushrooms" } },
             { "meat", new[] { "Roasted Meat", "Roasted Meat" } }, { "wood", new[] { "Wood", "Wood" } }, { "stone", new[] { "Stone", "Stones" } },
-            { "herb", new[] { "Herb", "Herbs" } }, { "kinstone-green-1", new[] { "Green Kinstone Piece", "" } },
-            { "kinstone-green-2", new[] { "Green Kinstone Piece", "" } }, { "kinstone-green-3", new[] { "Green Kinstone Piece", "" } },
-            { "kinstone-blue-1", new[] { "Blue Kinstone Piece", "" } }, { "kinstone-blue-2", new[] { "Blue Kinstone Piece", "" } },
-            { "kinstone-red-1", new[] { "Red Kinstone Piece", "" } }, { "kinstone-red-2", new[] { "Red Kinstone Piece", "" } },
-            { "kinstone-red-3", new[] { "Red Kinstone Piece", "" } }, { "kinstone-gold-1", new[] { "Gold Kinstone Piece", "" } },
-            { "kinstone-gold-2", new[] { "Gold Kinstone Piece", "" } }, { "kinstone-gold-3", new[] { "Gold Kinstone Piece", "" } },
-            { "kinstone-gold-4", new[] { "Gold Kinstone Piece", "" } }, { "kinstone-gold-5", new[] { "Gold Kinstone Piece", "" } },
-            { "kinstone-gold-6", new[] { "Gold Kinstone Piece", "" } }, { "kinstone-gold-7", new[] { "Gold Kinstone Piece", "" } },
+            { "herb", new[] { "Herb", "Herbs" } }, { "shells-30", new[] { "30 Mysterious Shells", "" } },
+            { "spin-attack", new[] { "Spin Attack", "" } }, { "roll-attack", new[] { "Roll Attack", "" } },
+            { "dash-attack", new[] { "Dash Attack", "" } }, { "rock-breaker", new[] { "Rock Breaker", "" } },
+            { "sword-beam", new[] { "Sword Beam", "" } }, { "peril-beam", new[] { "Peril Beam", "" } }, { "great-spin", new[] { "Great Spin", "" } },
+            { "down-thrust", new[] { "Down Thrust", "" } }, { "fast-spin", new[] { "Faster Spin", "" } },
+            { "fast-split", new[] { "Faster Split", "" } }, { "long-spin", new[] { "Longer Great Spin", "" } },
+            { "kinstone-green-1", new[] { "Green Kinstone Piece", "" } }, { "kinstone-green-2", new[] { "Green Kinstone Piece", "" } },
+            { "kinstone-green-3", new[] { "Green Kinstone Piece", "" } }, { "kinstone-blue-1", new[] { "Blue Kinstone Piece", "" } },
+            { "kinstone-blue-2", new[] { "Blue Kinstone Piece", "" } }, { "kinstone-red-1", new[] { "Red Kinstone Piece", "" } },
+            { "kinstone-red-2", new[] { "Red Kinstone Piece", "" } }, { "kinstone-red-3", new[] { "Red Kinstone Piece", "" } },
+            { "kinstone-gold-1", new[] { "Gold Kinstone Piece", "" } }, { "kinstone-gold-2", new[] { "Gold Kinstone Piece", "" } },
+            { "kinstone-gold-3", new[] { "Gold Kinstone Piece", "" } }, { "kinstone-gold-4", new[] { "Gold Kinstone Piece", "" } },
+            { "kinstone-gold-5", new[] { "Gold Kinstone Piece", "" } }, { "kinstone-gold-6", new[] { "Gold Kinstone Piece", "" } },
+            { "kinstone-gold-7", new[] { "Gold Kinstone Piece", "" } },
+        };
+
+        // what Link needs first, and how a teacher explains it
+        public static readonly Dictionary<string, string[]> Skills = new Dictionary<string, string[]>
+        {
+            { "spin-attack", new[] { "", "Hold the sword button until\nthe blade glows, then let go." } },
+            { "roll-attack", new[] { "", "Roll, and swing your sword\nbefore you are back on your feet." } },
+            { "dash-attack", new[] { "boots", "Keep your sword at hand, and run\nwith your boots until you race." } },
+            { "rock-breaker", new[] { "", "Find a pot, and strike it\nwith your sword." } },
+            { "sword-beam", new[] { "", "With all your hearts full,\nswing your sword at the air." } },
+            { "peril-beam", new[] { "", "When only one heart is left,\nswing your sword at the air." } },
+            { "great-spin", new[] { "spin-attack", "Spin, and keep tapping the\nsword button while you turn." } },
+            { "down-thrust", new[] { "glider", "Leap, and press the sword button\nwhile you are in the air." } },
+            { "fast-spin", new[] { "spin-attack", "Charge your sword and spin.\nFeel how soon it glows." } }, { "fast-split", new[] { "", "" } },
+            { "long-spin", new[] { "great-spin", "Do a great spin, and keep\ntapping for longer than before." } },
+        };
+
+        // what people and machines say when their fields are empty
+        public static readonly Dictionary<string, string> Words = new Dictionary<string, string>
+        {
+            { "teach", "Your sword can do more than\nyou think. Let me show you." }, { "teach-not", "You are not ready for this.\nCome back later." },
+            { "teach-done", "You have it! Now it is yours." }, { "machine", "A figurine for {n} shells?" },
+            { "machine-poor", "You don't have enough shells." }, { "machine-all", "It is empty. You have them all!" },
+            { "game", "Do you want to play?" }, { "game-price", "Want to play for {n} rupees?" }, { "game-poor", "You don't have enough rupees." },
+            { "game-won", "You did it! Well played!" }, { "game-lost", "Too bad! Better luck next time." },
         };
 
         public static readonly Dictionary<string, int> Looks = new Dictionary<string, int>

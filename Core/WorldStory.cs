@@ -18,8 +18,12 @@ namespace MinishMaker.Core
             { "person", 1 }, { "sign", 2 }, { "switch", 3 }, { "button", 4 }, { "door", 5 }, { "key-door", 5 }, { "big-chest", 6 }, { "spot", 7 },
             { "fairy", 8 }, { "fairy-fountain", 8 }, { "great-fairy", 9 }, { "shrink", 10 }, { "for-sale", 40 },
             { "kinstone", 50 }, { "crest", 53 }, // and 51 and 52, which people bring along
+            { "teacher", 60 }, { "figurine", 61 }, { "gallery", 62 }, { "figurine-machine", 63 }, { "game", 64 }, { "game-piece", 65 },
             { "block", 11 }, { "lever", 12 }, { "pull-lever", 13 }, { "torch", 14 }, { "eye", 15 }, { "clone", 16 }, { "minecart", 17 }, { "platform", 18 }, { "rule", 19 },
         };
+        /// <summary>These have a look, and cutscenes can name them.</summary>
+        public static readonly string[] People = { "person", "teacher", "game" };
+        public const int LastFigurine = 130, MaxPieces = 16; // in one room
         static readonly string[] StepNames = { "end", "wait", "say", "ask", "camera", "walk", "face", "show", "hide", "emote", "jump", "sound", "music", "fade", "shake",
             "item", "signal", "warp", "heal", "put", "fairy-rise", "fairy-gone" };
         static readonly string[] Speaks = { "say", "ask", "camera", "walk", "face", "show", "hide", "emote", "jump", "put" };
@@ -27,6 +31,7 @@ namespace MinishMaker.Core
             Directions = new Dictionary<string, int> { { "up", 0 }, { "right", 1 }, { "down", 2 }, { "left", 3 } },
             Speeds = new Dictionary<string, int> { { "slow", 0xC0 }, { "normal", 0x140 }, { "fast", 0x240 } },
             CameraSpeeds = new Dictionary<string, int> { { "slow", 1 }, { "normal", 2 }, { "fast", 4 }, { "instant", 255 } },
+            Pieces = new Dictionary<string, int> { { "target", 0 }, { "flag", 1 }, { "puffling", 2 }, { "enemy", 3 } }, // and 4 for an enemy that needs an area to roam in
             Fades = new Dictionary<string, int> { { "black", 0 }, { "white", 1 }, { "from-black", 2 }, { "from-white", 3 } },
             Rules = new Dictionary<string, int> { { "all", 0 }, { "any", 1 }, { "order", 2 }, { "not", 3 }, { "timer", 4 } },
             Trips = new Dictionary<string, int> { { "back", 0 }, { "around", 1 }, { "once", 2 } },
@@ -202,7 +207,7 @@ namespace MinishMaker.Core
                 int key = WorldBuild.KeyOf(t.Room);
                 var where = world.At(key, t.X, t.Y);
                 if (!Inside(key, t.X, t.Y)) { Note(where, "the " + t.Name + " is left out, because it is outside the rooms"); continue; }
-                if (t.Name == "person" && !WorldTables.Looks.ContainsKey(Or(t.Set["look"], "postman"))) { Note(where, "the game doesn't know the look " + t.Set["look"] + ", so it is left out"); continue; }
+                if (People.Contains(t.Name) && !WorldTables.Looks.ContainsKey(Or(t.Set["look"], "postman"))) { Note(where, "the game doesn't know the look " + t.Set["look"] + ", so it is left out"); continue; }
                 rows.Add(t);
                 if (t.Set["id"] != "") people[key + " " + t.Set["id"].ToLowerInvariant()] = rows.Count;
             }
@@ -219,11 +224,13 @@ namespace MinishMaker.Core
                 }
             }
             var looks = new Dictionary<int, HashSet<int>>();
+            Dictionary<int, string> hosts = new Dictionary<int, string>(), pieces = new Dictionary<int, string>();
+            var pieceCount = new Dictionary<int, int>();
             var carts = new Dictionary<int, int>();
             var latches = new List<int[]>();
             foreach (var t in rows)
             {
-                int key = WorldBuild.KeyOf(t.Room), x = t.X, y = t.Y, kind = Kinds[t.Name], look = 0, amount, w = 1, h = 1, once = 0, scene = 0, a = 0, b = 0; // a and b are for the kinds that need more
+                int key = WorldBuild.KeyOf(t.Room), x = t.X, y = t.Y, kind = Kinds[t.Name], look = 0, amount, w = 1, h = 1, once = 0, scene = 0, a = 0, b = 0, done = 0; // a and b are for the kinds that need more
                 var o = t.Set;
                 var place = t.Room + ":" + x + "," + y;
                 var where = world.At(key, x, y);
@@ -237,10 +244,12 @@ namespace MinishMaker.Core
                 switch (t.Name)
                 {
                     case "person":
+                    case "teacher":
+                    case "game":
                         look = WorldTables.Looks[Or(o["look"], "postman")];
                         if (!looks.ContainsKey(key)) looks[key] = new HashSet<int>();
                         looks[key].Add(look);
-                        if (item != 0) once = Signal("gift@" + place);
+                        if (item != 0 && t.Name == "person") once = Signal("gift@" + place);
                         break;
                     case "sign":
                         look = o["hidden"] == "1" ? 1 : 0;
@@ -284,6 +293,53 @@ namespace MinishMaker.Core
                         amount = t.Name == "fairy-fountain" ? 4 : 1;
                         if (amount == 4 && world.Layout.SetupOf(t.Room)["music"] == "") world.Layout.SetupOf(t.Room)["music"] = "fairy-fountain";
                         break;
+                    case "teacher":
+                        var skill = Or(o["skill"], "spin-attack");
+                        if (!WorldTables.Skills.ContainsKey(skill)) { Note(where, "the game doesn't know the sword technique " + skill + ", so it teaches the spin attack"); skill = "spin-attack"; }
+                        item = Item(where, skill);
+                        b = Item(where, Or(o["need"], WorldTables.Skills[skill][0]));
+                        var practice = Or(o["practice"], WorldTables.Skills[skill][1]);
+                        amount = WorldTables.Skills[skill][1] != "" && practice.Trim() != "" ? Clamp(Number(o["show"], 1), 0, 9) : 0;
+                        text = Text(Or(o["text"], WorldTables.Words["teach"]));
+                        after = Text(Or(o["after"], WorldTables.Words["teach-done"]));
+                        a = Text(Or(o["notready"], WorldTables.Words["teach-not"]));
+                        done = Text(practice);
+                        once = Signal("trained@" + place);
+                        break;
+                    case "figurine":
+                        a = Clamp(Number(o["figure"], 0), 0, LastFigurine);
+                        once = Signal("figurine@" + place);
+                        break;
+                    case "figurine-machine":
+                        a = Clamp(Number(o["price"], 5), 0, 999);
+                        text = Text(Or(o["text"], WorldTables.Words["machine"].Replace("{n}", a.ToString())), true);
+                        after = Text(WorldTables.Words["machine-poor"]);
+                        b = Text(WorldTables.Words["machine-all"]);
+                        break;
+                    case "game":
+                        if (hosts.ContainsKey(key)) Note(where, "there is already someone with a game in this room, and they share all the pieces");
+                        hosts[key] = where;
+                        a = Clamp(Number(o["price"], 10), 0, 999);
+                        amount = Clamp(Number(o["time"], 30), 0, 250);
+                        h = Clamp(Number(o["again"], 20), 0, 250);
+                        text = Text(Or(o["text"], WorldTables.Words[a != 0 ? "game-price" : "game"].Replace("{n}", a.ToString())), true);
+                        after = Text(Or(o["after"], WorldTables.Words["game-won"]));
+                        b = Text(Or(o["lost"], WorldTables.Words["game-lost"]));
+                        done = Text(WorldTables.Words["game-poor"]);
+                        once = Signal("prize@" + place);
+                        break;
+                    case "game-piece":
+                        if (!pieces.ContainsKey(key)) { pieces[key] = where; pieceCount[key] = 0; }
+                        pieceCount[key]++;
+                        look = Look(Pieces, o["piece"], 0);
+                        w = look == 0 ? Clamp(Number(o["move"], 0), 0, 6) : 0;
+                        if (look != Pieces["enemy"]) break;
+                        var enemy = Or(o["enemy"], "octorok");
+                        if (!WorldTables.Enemies.ContainsKey(enemy)) { Note(where, "the game doesn't know the enemy " + enemy + ", so it is an octorok"); enemy = "octorok"; }
+                        amount = WorldTables.Enemies[enemy][0];
+                        w = WorldTables.Enemies[enemy][1];
+                        look += WorldTables.Enemies[enemy][2];
+                        break;
                     case "great-fairy":
                         scene = GreatFairy(t, where);
                         w = 3;
@@ -313,7 +369,7 @@ namespace MinishMaker.Core
                     if (deal[0] == 0) kind = 0;
                 }
                 int gone = deal[0] != 0 && o["stock"] == "once" ? Signal("sold@" + place) : 0;
-                int done = Signal(o["done"]);
+                if (done == 0) done = Signal(o["done"]);
                 if (done == 0) done = sets != 0 ? sets : once != 0 ? once : gone;
                 int facing = Look(Directions, o["face"], 2), seconds = Clamp(Number(o["seconds"], 0), 0, 250), fresh = o["fresh"] == "1" ? 1 : 0;
                 switch (t.Name)
@@ -394,6 +450,12 @@ namespace MinishMaker.Core
                 Things.Add(row);
                 if (chest != null) chests[row] = chest;
             }
+            foreach (var p in pieces)
+            {
+                if (!hosts.ContainsKey(p.Key)) Note(p.Value, "nobody in this room has a game, so its pieces never show");
+                if (pieceCount[p.Key] > MaxPieces) Note(p.Value, "there are " + pieceCount[p.Key] + " pieces for the game; past " + MaxPieces + " some may not show");
+            }
+            foreach (var q in hosts.Where(q => !pieces.ContainsKey(q.Key))) Note(q.Value, "the game has no pieces, so Link wins at once");
             Things.AddRange(latches);
             CompileExtras(rows);
             foreach (var k in looks.Where(k => k.Value.Count > WorldLayout.MaxLooks))

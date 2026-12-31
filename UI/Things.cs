@@ -10,6 +10,8 @@ namespace MinishMaker.UI
     {
         public string Id, Name, Group;
         public bool Enemy;
+        public bool Lasting { get { return Group == Hazards; } } // Link can't beat it, see HackIsFoe in the game's source
+        const string Hazards = "Hazards (nothing beats them)";
 
         public const int MaxEnemies = 12, MaxObjects = 30, MaxStory = 24; // in one room
 
@@ -21,13 +23,23 @@ namespace MinishMaker.UI
 
         public static readonly List<Thing> All = Make(true, "Easy",
                 "octorok", "Octorok", "octorok-blue", "Blue octorok", "chuchu-green", "Green chuchu", "chuchu-red", "Red chuchu", "chuchu-blue", "Blue chuchu",
-                "keese", "Keese", "crow", "Crow", "rope", "Rope", "beetle", "Beetle", "sluggula", "Sluggula", "leever", "Leever", "tektite", "Tektite")
+                "keese", "Keese", "crow", "Crow", "rope", "Rope", "beetle", "Beetle", "sluggula", "Sluggula", "leever", "Leever", "tektite", "Tektite",
+                "slime", "Slime")
             .Concat(Make(true, "Tricky",
                 "peahat", "Peahat", "rollobite", "Rollobite", "pesto", "Pesto", "puffstool", "Puffstool", "spiny-chuchu", "Spiny chuchu",
-                "spiked-beetle", "Spiked beetle", "helmasaur", "Helmasaur", "bob-omb", "Bob-omb", "like-like", "Like Like"))
+                "spiked-beetle", "Spiked beetle", "helmasaur", "Helmasaur", "bob-omb", "Bob-omb", "like-like", "Like Like",
+                "rock-chuchu", "Rock chuchu", "moldorm", "Moldorm", "moldworm", "Moldworm", "small-pesto", "Small pesto", "bomb-peahat", "Peahat with bombs",
+                "spiny-beetle", "Spiny beetle under a bush", "spiny-beetle-rock", "Spiny beetle under a rock", "bombarossa", "Bombarossa (blows up)",
+                "mulldozer", "Mulldozer", "mulldozer-blue", "Blue mulldozer", "cloud-piranha", "Cloud piranha", "flying-pot", "Pot that flies at Link",
+                "flying-skull", "Skull that flies at Link", "lakitu", "Lakitu", "takkuri", "Takkuri (steals rupees)", "acro-bandits", "Acro-bandits",
+                "rupee-like-green", "Rupee Like, green", "rupee-like-blue", "Rupee Like, blue", "rupee-like-red", "Rupee Like, red", "fireball-guy", "Fireball guy"))
             .Concat(Make(true, "Strong",
                 "moblin-spear", "Moblin with a spear", "moblin-bow", "Moblin with a bow", "stalfos", "Stalfos", "gibdo", "Gibdo", "ghini", "Ghini",
-                "wizzrobe", "Wizzrobe", "scissors-beetle", "Scissors beetle", "darknut", "Darknut"))
+                "wizzrobe", "Wizzrobe", "scissors-beetle", "Scissors beetle", "darknut", "Darknut",
+                "wizzrobe-fire", "Fire wizzrobe", "wizzrobe-ice", "Ice wizzrobe", "armos", "Armos", "eyegore", "Eyegore (shoot its eye)", "keaton", "Keaton",
+                "octorok-golden", "Golden octorok", "tektite-golden", "Golden tektite", "rope-golden", "Golden rope", "ball-chain-soldier", "Soldier with a ball and chain",
+                "darknut-red", "Red darknut", "darknut-black", "Black darknut"))
+            .Concat(Make(true, Hazards, "spark", "Spark", "chaser", "Spiked block that charges", "wisp-red", "Red wisp", "wisp-blue", "Blue wisp"))
             .Concat(Make(false, "Pots and blocks",
                 "pot", "Pot", "pot-heart", "Pot with a heart", "pot-bombs", "Pot with bombs", "pot-arrows", "Pot with arrows", "statue", "Statue"))
             .Concat(Make(false, "Lying on the ground (once)",
@@ -53,14 +65,29 @@ namespace MinishMaker.UI
                 "minecart", "Minecart with rails", "platform", "Moving platform", "rule", "Rule that joins signals"))
             .Concat(Make(false, "a fairy or shrink spot", "fairy", "Fairy", "fairy-fountain", "Fairy fountain (four fairies)", "great-fairy", "Great Fairy", "shrink", "Stump that shrinks Link"))
             .Concat(Make(false, "a kinstone or wind crest", "kinstone", "Kinstone", "crest", "Wind crest"))
+            .Concat(Make(false, "a sword teacher, figurine or minigame", "teacher", "Sword teacher", "figurine", "Figurine to find", "figurine-machine", "Figurine machine (takes shells)",
+                "gallery", "Shelf with the figurines", "game", "Someone with a minigame"))
             .Concat(Make(false, "something for sale", "for-sale", "Something for sale"))
-            .Concat(Make(false, "", "person", "Character"))
+            .Concat(Make(false, "", "person", "Character", "game-piece", "Minigame piece"))
             .ToList();
+
+        /// <summary>The groups of Story as they are called in the list of things.</summary>
+        public static readonly Dictionary<string, string> StoryGroups = new Dictionary<string, string>
+        {
+            { "a sign, switch or gate", "Signs, switches and gates" }, { "a puzzle piece", "Puzzle pieces" }, { "a fairy or shrink spot", "Fairies and shrink spots" },
+            { "a sword teacher, figurine or minigame", "Sword teachers, figurines and minigames" }, { "something for sale", "Shops" },
+            { "a kinstone or wind crest", "Kinstones and wind crests" },
+        };
+
+        /// <summary>The kinds of "game-piece", with what goes into its settings.</summary>
+        public static readonly KeyValuePair<string, string>[] Pieces = Field.Pairs("target", "Target to hit", "flag", "Flag to touch", "puffling", "Puffling to catch", "enemy", "Enemy to beat");
 
         static readonly Dictionary<string, string> Marks = new Dictionary<string, string>
         {
             { "sign", "Si" }, { "switch", "Sw" }, { "button", "Bt" }, { "door", "Ga" }, { "key-door", "Ke" }, { "big-chest", "BC" }, { "spot", "..." },
             { "fairy", "Fa" }, { "fairy-fountain", "FF" }, { "great-fairy", "GF" }, { "shrink", "Sh" }, { "kinstone", "Ki" }, { "crest", "WC" }, { "for-sale", "$" },
+            { "teacher", "Te" }, { "figurine", "Fi" }, { "figurine-machine", "FM" }, { "gallery", "Fs" }, { "game", "Mg" }, { "game-piece", "Mp" },
+            { "target", "Ta" }, { "flag", "Fl" }, { "puffling", "Pu" }, { "enemy", "En" },
             { "block", "Bl" }, { "lever", "Le" }, { "pull-lever", "Pl" }, { "torch", "To" }, { "eye", "Ey" }, { "clone", "Cl" }, { "minecart", "Mc" }, { "platform", "Pf" }, { "rule", "Ru" },
         };
 
@@ -68,6 +95,7 @@ namespace MinishMaker.UI
         public static string Short(Core.WorldLayout.PlacedThing t)
         {
             var id = t.Set["id"];
+            if (t.Name == "game-piece") return Short(PieceOf(t).Key);
             return id == "" ? Short(t.Name) : id.Length > 1 ? id.Substring(0, 2) : id;
         }
 
@@ -77,12 +105,15 @@ namespace MinishMaker.UI
             if (t.Id != "kinstone") return new[] { new KeyValuePair<string, Action<Core.WorldLayout.Settings>>(t.Name, null) };
             return StoryFields.Hiding.Select(h => new KeyValuePair<string, Action<Core.WorldLayout.Settings>>("Kinstone: " + char.ToLower(h.Value[0]) + h.Value.Substring(1), s => s["hide"] = h.Key));
         }
+        static KeyValuePair<string, string> PieceOf(Core.WorldLayout.PlacedThing t) { return Pieces.Concat(Pieces.Take(1)).First(p => p.Key == t.Set["piece"] || t.Set["piece"] == ""); }
+
+        public static string NameOf(Core.WorldLayout.PlacedThing t) { return t.Name == "game-piece" ? PieceOf(t).Value : NameOf(t.Name); }
 
         public static bool IsStory(string id) { return Story.Any(t => t.Id == id); }
 
         public static Thing Find(string id) { return All.FirstOrDefault(t => t.Id == id); }
         public static string NameOf(string id) { var t = Find(id) ?? Story.FirstOrDefault(q => q.Id == id); return t == null ? id : t.Name; }
-        public static Color ColorOf(string id) { var t = Find(id); return t != null && t.Enemy ? Color.Firebrick : IsStory(id) ? id == "person" ? Color.DarkOrange : Color.Teal : Color.MediumPurple; }
+        public static Color ColorOf(string id) { var t = Find(id); return t != null && t.Enemy ? Color.Firebrick : IsStory(id) ? Core.WorldStory.People.Contains(id) ? Color.DarkOrange : Color.Teal : Color.MediumPurple; }
 
         /// <summary>Two letters for the map, such as "Oc" for an octorok.</summary>
         public static string Short(string id)

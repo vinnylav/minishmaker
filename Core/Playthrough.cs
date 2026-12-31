@@ -106,6 +106,7 @@ namespace MinishMaker.Core
             public int Found;        // or how many kinstones Link must have found
             public bool Kinstone;    // it is one of those
             public Point? Crest;     // where Link lands once he has woken this wind crest
+            public Can NeedsToo;  // and this
             public string[] Needs = new string[0]; // more signals
             public string Want = "", Once;         // what he hands over from the Bag, and a signal of our own that shuts the shop
             public int Price;
@@ -322,6 +323,25 @@ namespace MinishMaker.Core
                         if (s["fuse"] != "") targets.Add(new Target { R = r, X = t.X, Y = t.Y, Near = 2, Name = "a fusion with " + q.Name, Who = q.Who, When = q.When, Sets = s["fused"], Fuse = s["fuse"] });
                         if (s["when"] == "") Put(new Block { R = r, X = t.X, Y = t.Y, Opens = s["unless"], Who = s["id"] });
                         break;
+                    case "teacher":
+                        q.Near = 2;
+                        q.Gives = s["skill"] == "" ? "spin-attack" : s["skill"];
+                        q.NeedsOne = Can.Sword;
+                        string[] usual;
+                        var need = s["need"] == "" && WorldTables.Skills.TryGetValue(q.Gives, out usual) ? usual[0] : s["need"];
+                        Abilities.TryGetValue(need, out q.NeedsToo);
+                        goto case "person";
+                    case "game":
+                        // Winning is up to Link, but he can't without something to hit with.
+                        q.Price = s["price"] == "" ? 10 : Rupees(s["price"]);
+                        if (world.Things.Any(p => p.Room == t.Room && p.Name == "game-piece" && p.Set["piece"] != "flag" && p.Set["piece"] != "puffling")) q.NeedsOne = hits;
+                        goto case "person";
+                    case "figurine": q.Gives = null; break;
+                    case "gallery":
+                    case "figurine-machine":
+                        Put(new Block { R = r, X = t.X, Y = t.Y });
+                        continue;
+                    case "game-piece": continue;
                     case "for-sale":
                         if (s["sells"] == "") continue; // the build leaves it out
                         q.Near = 2;
@@ -829,7 +849,7 @@ namespace MinishMaker.Core
 
         bool CanDo(State s, Target t)
         {
-            if (!s.Been[t.R] || (t.NeedsOne != 0 && (t.NeedsOne & s.Can) == 0)) return false;
+            if (!s.Been[t.R] || (t.NeedsOne != 0 && (t.NeedsOne & s.Can) == 0) || (t.NeedsToo & ~s.Can) != 0) return false;
             if (!CanPay(s, t) || !t.Needs.All(n => SignalOn(s, n))) return false;
             if (!SignalOn(s, t.When) && !(t.Who != null && s.Away.Contains(t.Room + Key(t.Who)))) return false;
             if (!HasKinstones(s, t)) return false;
