@@ -21,6 +21,7 @@ namespace MinishMaker.UI
             public WorldLayout.Settings Values = new WorldLayout.Settings();
             public Action<string, string> Change = (key, value) => { };
             public Action<Point> Move; // null if it can't be moved
+            public Action<Point> Duplicate; // null if there can be only one
             public Action Remove;
             public string RemoveText = "Remove it";
             public List<KeyValuePair<string, Action>> More = new List<KeyValuePair<string, Action>>();
@@ -105,6 +106,14 @@ namespace MinishMaker.UI
                     board.MoveThing(thing, to);
                 }
             };
+            if (thing.Name != "ghost") // there is one of him
+                mark.Duplicate = to =>
+                {
+                    if (board.ThingAt(area, room, to) != null) throw new InvalidOperationException("Something else is already on that tile.");
+                    if (!Thing.IsStory(thing.Name)) { board.PutThing(area, room, to, Thing.Find(thing.Name)); return; }
+                    // A character gets a new name, because cutscenes call them by it.
+                    board.PutStory(area, room, to, thing.Name, s => { foreach (var key in thing.Set.Keys.Where(k => k != "id")) s[key] = thing.Set[key]; });
+                };
             var kind = Thing.All.FirstOrDefault(q => q.Id == thing.Name);
             if (Thing.IsStory(thing.Name) || kind == null) return mark; // the panel fills these in by itself, see ShowDetails
             mark.Fields.Add(Field.Pick("kind", kind.Enemy ? "Which enemy" : "Which object", KindsOf(kind.Enemy)));
@@ -126,6 +135,7 @@ namespace MinishMaker.UI
             var mark = new MapMark
             {
                 Key = "chest", Name = "The chest", Text = "C", Color = Color.SaddleBrown, Move = to => MoveChest(t, to), Remove = () => RemoveChest(t),
+                Duplicate = to => { if (ChestAt(to) >= 0) throw new InvalidOperationException("There is already a chest on that tile."); PutChest(to, holds); },
                 Fields = { Field.Pick("item", "Holds", items.ToArray()) }
             };
             mark.Values["item"] = holds.ToString();
@@ -139,10 +149,11 @@ namespace MinishMaker.UI
             var id = HereId;
             var at = PlaceOf(o);
             bool isIn = o.IsIn(World, id), moved = at != new Point(o.X, o.Y);
-            var name = "original " + id + o.List + "." + o.Number;
-            Action<string, Action<WorldLayout.Settings>> edit = (what, act) => { EditDetails(name + what, w => act(w.OwnOf(id, o.List, o.Number))); if (worldWindow != null) ShowDetails(); };
-            Action<bool> put = on => { edit(on ? "in" : "out", s => s["in"] = on ? "1" : "0"); statusText.Text = o.Name + (on ? " is in your game now." : " is not in your game now."); };
-            var mark = new MapMark { Key = "original:" + o.List + ":" + o.Number, Name = o.Name, Text = o.Kind.ToString(), Color = o.Color };
+            var name = "original " + id + o.List + "." + o.Slot;
+            bool copy = o.Copy > 0;
+            Action<string, Action<WorldLayout.Settings>> edit = (what, act) => { EditDetails(name + what, w => act(w.OwnOf(id, o.List, o.Slot))); if (worldWindow != null) ShowDetails(); };
+            Action<bool> put = on => { edit(on ? "in" : "out", s => { s["in"] = on ? "1" : "0"; s["hide"] = ""; }); statusText.Text = o.Name + (on ? " is in your game now." : " is not in your game now."); };
+            var mark = new MapMark { Key = "original:" + o.List + ":" + o.Slot, Name = o.Name, Text = o.Kind.ToString(), Color = o.Color };
             mark.Move = to =>
             {
                 // It keeps its place within the tile. Moving something means that it should be there.
@@ -151,9 +162,21 @@ namespace MinishMaker.UI
                 y = Math.Max(0, Math.Min(currentRoom.roomSize.Y * 16 - 1, y));
                 edit("move" + x + "," + y, s => { s["x"] = x.ToString(); s["y"] = y.ToString(); s["in"] = "1"; });
             };
+            mark.Duplicate = to =>
+            {
+                int number = Enumerable.Range(1, 999).First(n => World == null || World.PeekOwn(id, o.List, o.Number + "+" + n) == null);
+                if (World != null && World.Own.Keys.Count(k => k.StartsWith(id + "|") && k.Contains("+")) >= MaxCopies) throw new InvalidOperationException("A room can have " + MaxCopies + " copies of original things at most.");
+                EditDetails(name + "copy" + number, w =>
+                {
+                    var s = w.OwnOf(id, o.List, o.Number + "+" + number);
+                    s["in"] = "1";
+                    s["x"] = Math.Max(0, Math.Min(currentRoom.roomSize.X * 16 - 1, at.X + (to.X - t.X) * 16)).ToString();
+                    s["y"] = Math.Max(0, Math.Min(currentRoom.roomSize.Y * 16 - 1, at.Y + (to.Y - t.Y) * 16)).ToString();
+                });
+            };
             mark.Values["in"] = isIn ? "1" : "";
-            mark.Fields.Add(Field.Note("This is from the original game. " + (isIn ? "A filled circle is in your game." : "A hollow circle is not in your game.")));
-            mark.Fields.Add(Field.Tick("in", "In my game"));
+            mark.Fields.Add(Field.Note(copy ? "This is a copy of something from the original game." : "This is from the original game. " + (isIn ? "A filled circle is in your game." : "A hollow circle is not in your game.")));
+            if (!copy) mark.Fields.Add(Field.Tick("in", "In my game"));
             if (o.Kind == 'P')
             {
                 mark.Fields.Add(Field.Note("Characters keep their original words and habits, and some only show up at a certain point of the original story."));
@@ -184,11 +207,18 @@ namespace MinishMaker.UI
                 worldWindow.LeaveOut(id, o);
                 ShowMark("thing", place);
             };
-            if (moved) mark.Add("Put it back where it was", () => edit("back", s => s["x"] = s["y"] = ""));
-            if (isIn) { mark.Remove = () => put(false); mark.RemoveText = "Take it out of my game"; }
-            else mark.More.Insert(0, new KeyValuePair<string, Action>("Put it in my game", () => put(true)));
+            if (moved && !copy) mark.Add("Put it back where it was", () => edit("back", s => s["x"] = s["y"] = ""));
+            if (copy) mark.Remove = () => { EditDetails(name + "gone", w => w.Own.Remove(id + "|" + o.List + "|" + o.Slot)); ShowDetails(); statusText.Text = "The copy is gone."; };
+            else if (isIn) { mark.Remove = () => put(false); mark.RemoveText = "Take it out of my game"; }
+            else
+            {
+                mark.More.Insert(0, new KeyValuePair<string, Action>("Put it in my game", () => put(true)));
+                mark.Add("Hide this mark", () => { edit("hide", s => s["hide"] = "1"); statusText.Text = o.Name + ": mark hidden. View > \"Bring back hidden marks in this room\" shows it again."; });
+            }
             return mark;
         }
+
+        const int MaxCopies = 20; // in one room
 
         Point Inside(Point pixel) { return new Point(Math.Min(pixel.X / 16, currentRoom.roomSize.X - 1), Math.Min(pixel.Y / 16, currentRoom.roomSize.Y - 1)); }
 
@@ -205,7 +235,8 @@ namespace MinishMaker.UI
             var mark = new MapMark
             {
                 Key = "wall", Name = "Bombable wall", Text = "X", Color = Color.FromArgb(255, 72, 72),
-                Move = to => MoveWall(wall, new Point(to.X + wall.X - t.X, to.Y + wall.Y - t.Y)), Remove = () => MoveWall(wall, null), RemoveText = "Make it a plain wall",
+                Move = to => MoveWall(wall, new Point(to.X + wall.X - t.X, to.Y + wall.Y - t.Y)),
+                Duplicate = to => MoveWall(wall, new Point(to.X + wall.X - t.X, to.Y + wall.Y - t.Y), true), Remove = () => MoveWall(wall, null), RemoveText = "Make it a plain wall",
                 Fields = { Field.Note("Link opens this wall with a bomb. It is drawn with tiles, so Undo brings it back while \"Place things\" is off.") }
             };
             if (wall.Layer == 2 && looks.Contains(now))
@@ -218,8 +249,8 @@ namespace MinishMaker.UI
             return mark;
         }
 
-        /// <summary>Moves the six tiles of a bombable wall. The wall beside it fills the gap. Without a place, the wall just goes.</summary>
-        void MoveWall(BombWalls.Wall wall, Point? to)
+        /// <summary>Moves the six tiles of a bombable wall. The wall beside it fills the gap. Without a place, the wall just goes, and a copy leaves it standing.</summary>
+        void MoveWall(BombWalls.Wall wall, Point? to, bool copy = false)
         {
             int w = currentRoom.roomSize.X, h = currentRoom.roomSize.Y;
             var across = new Size(wall.Front.Y != 0 ? 1 : 0, wall.Front.Y != 0 ? 0 : 1);
@@ -238,7 +269,7 @@ namespace MinishMaker.UI
             {
                 for (int i = 0; i < cells.Count; i++) { var p = at(middle, cells[i].X, cells[i].Y); currentRoom.SetTileData(wall.Layer, (p.Y * w + p.X) * 2, with[i]); }
             };
-            write(from, plain);
+            if (!copy) write(from, plain);
             if (to != null) write(to.Value, tiles);
             WallDrawn(wall.Layer);
         }
@@ -269,6 +300,7 @@ namespace MinishMaker.UI
             Action<string, Action> add = (text, act) => to.Add(text, null, (s, e) => TryPlace(() => OnMarks(act)));
             add("Properties", () => ShowMark(mark.Key, t));
             if (mark.Move != null) add("Move it...", () => MoveMark(mark, t));
+            if (mark.Duplicate != null) add("Duplicate it...", () => DuplicateMark(mark, t));
             foreach (var m in mark.More) add(m.Key, m.Value);
             if (mark.Remove != null) add(mark.RemoveText, mark.Remove);
         }
@@ -287,6 +319,21 @@ namespace MinishMaker.UI
             {
                 var now = MarksAt(t).FirstOrDefault(m => m.Key == mark.Key); // an undo may have read the board anew since
                 if (now != null) OnMarks(() => Moved(now, to));
+            });
+        }
+
+        void DuplicateMark(MapMark mark, Point t)
+        {
+            PickTile(mark.Name + ": click where the copy goes. Esc cancels.", false, (area, room, to) =>
+            {
+                var now = MarksAt(t).FirstOrDefault(m => m.Key == mark.Key);
+                if (now == null) return;
+                OnMarks(() => now.Duplicate(to));
+                mapGridBox.SelectedIndex = to.Y * currentRoom.roomSize.X + to.X;
+                var kind = mark.Key.Split(':', '+')[0];
+                var made = MarksAt(to).LastOrDefault(m => m.Key.Split(':', '+')[0] == kind && (kind != "original" || m.Key.Contains("+")));
+                if (placeButton.Checked && made != null) ShowMark(made.Key, to);
+                statusText.Text = mark.Name + " copied to column " + (to.X + 1) + ", row " + (to.Y + 1) + ".";
             });
         }
 
@@ -340,6 +387,7 @@ namespace MinishMaker.UI
         IEnumerable<Field> ButtonsOf(MapMark mark, Point t)
         {
             if (mark.Move != null) yield return Field.Button("Move it...", () => MoveMark(mark, t));
+            if (mark.Duplicate != null) yield return Field.Button("Duplicate it...", () => DuplicateMark(mark, t));
             foreach (var m in mark.More) yield return Field.Button(m.Key, m.Value);
             if (mark.Remove != null) yield return Field.Button(mark.RemoveText, mark.Remove);
         }
@@ -365,7 +413,8 @@ namespace MinishMaker.UI
         /// <summary>Leaves out something of the original room, as part of the change before it: something else took its place.</summary>
         public void LeaveOut(string room, Original o)
         {
-            world.OwnOf(room, o.List, o.Number)["in"] = "0";
+            if (o.Copy > 0) world.Own.Remove(room + "|" + o.List + "|" + o.Slot);
+            else world.OwnOf(room, o.List, o.Slot)["in"] = "0";
             Changed();
         }
     }

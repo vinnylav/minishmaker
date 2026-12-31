@@ -46,3 +46,5 @@ Selecting many rooms (World window): use Box select or Lasso select, or hold Shi
 - Drawing map: the bottom of the window says what the tile under the mouse does, with or without "Show collision". "Show special floors (letters)" marks dust, spikes, small holes, ice, switches, dirt that the Mole Mitts dig and things that can be cleared, on the drawing map and in the World window.
 - Tile lists: "Show what tiles do" tints the tiles and marks the special ones, with a menu to pick the views. "Find" darkens every tile except one sort, such as dirt to dig, swimming or climbing. Point at a tile to read what it does.
 - Tile lists: "Hide blanks" leaves out the empty tiles and keeps one of each that behaves differently. "Fit to width" fills the panel, however wide it is.
+- Right-click an E, O or P circle on the drawing map: "Hide this mark" clears a single one, and View > "Bring back hidden marks in this room" shows them again.
+- "Duplicate it..." in the same menu copies original enemies, objects and people, and also your own things, chests and bombable walls. Click where the copy goes.
