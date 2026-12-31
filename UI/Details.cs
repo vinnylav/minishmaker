@@ -35,14 +35,15 @@ namespace MinishMaker.UI
         {
             detailPanel = new Panel { Dock = DockStyle.Right, Width = 330, Visible = false, BackColor = SystemColors.Control };
             detailSplitter = new Splitter { Dock = DockStyle.Right, Width = 6, MinSize = 240, MinExtra = 150, Visible = false };
-            detailTabs = new TabControl { Dock = DockStyle.Fill };
+            detailTabs = new FlatTabs { Dock = DockStyle.Fill, HideTabs = true };
             detailPanel.Controls.Add(detailTabs);
 
             var one = new TabPage("This thing") { UseVisualStyleBackColor = true };
-            detailTitle = new Label { Dock = DockStyle.Top, Height = 26, TextAlign = ContentAlignment.MiddleLeft, Font = new Font(Font, FontStyle.Bold), Padding = new Padding(5, 0, 0, 0) };
+            detailTitle = new Label { Dock = DockStyle.Top, Height = 26, TextAlign = ContentAlignment.MiddleLeft, Font = Theme.Bold, Padding = new Padding(5, 0, 0, 0) };
             thingFields = NewFields(ChangeThing);
             one.Controls.Add(thingFields);
             one.Controls.Add(detailTitle);
+            SetUpThingList(one);
             var back = new Button { Text = "Back to drawing", Dock = DockStyle.Bottom, Height = 28 };
             back.Click += (s, e) => placeButton.Checked = false;
             detailPanel.Controls.Add(back);
@@ -122,7 +123,7 @@ namespace MinishMaker.UI
         }
 
         /// <summary>The panels from the middle of the window outward.</summary>
-        Control[] DockOrder() { return new Control[] { mapPanel, detailSplitter, detailPanel, tileSplitter, tilePanel, roomSplitter, roomPanel }; }
+        Control[] DockOrder() { return new Control[] { mapPanel, detailSplitter, detailPanel, tileSplitter, tilePanel, rail, optionBar, roomSplitter, roomPanel }; }
 
         void ShowDetailPanel()
         {
@@ -183,6 +184,7 @@ namespace MinishMaker.UI
                 var mark = DetailMark;
                 var fields = thing == null ? null : StoryFields.Of(thing.Name, ScenesHere());
                 detailTitle.Text = mark == null ? "Nothing picked" : fields != null ? Thing.NameOf(thing.Name) : mark.Name;
+                ShowThingList(mark == null);
                 if (mark == null) thingFields.Fill(new[] { Field.Note("Click a tile to put something there. Click anything that is marked on the map to see and change its properties here.") }, new WorldLayout.Settings());
                 else thingFields.Fill((fields ?? mark.Fields).Concat(ButtonsOf(mark, detailTile.Value)), fields != null ? thing.Set : mark.Values);
             }

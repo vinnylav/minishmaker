@@ -454,12 +454,12 @@ namespace MinishMaker.UI
         readonly CheckBox[] showCollision = Collision.Labels.Select(t => new CheckBox { Text = t, Dock = DockStyle.Top, Height = 23 }).ToArray();
         readonly Dictionary<string, Bitmap> tints = new Dictionary<string, Bitmap>();
 
-        void SetUpCollision(Control side)
+        void SetUpCollision(ShowPanel side)
         {
-            foreach (var box in showCollision.Reverse())
+            foreach (var box in showCollision)
             {
                 box.CheckedChanged += (s, e) => { ForgetTints(); board.Invalidate(); };
-                side.Controls.Add(box);
+                side.Add(box);
             }
         }
 

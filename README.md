@@ -28,6 +28,7 @@ There is no release to download yet. You need your own ROM. No game data is incl
 - Cutscenes, and music and light for each room
 
 **The app**
+- A new look, dark or light, with World and Room as two tabs of one window. The original menus, buttons and editors are all still there.
 - Update app: saves your work, installs the newest version and reopens the same room
 - Windows keep their size and place, and an update opens the ones you had open
 - Stays open after most errors and writes a crash report

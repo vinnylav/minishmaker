@@ -1,0 +1,112 @@
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Linq;
+using System.Windows.Forms;
+using MinishMaker.Core;
+
+namespace MinishMaker.UI
+{
+    /// <summary>
+    /// The list of everything that can be placed, in the Things tab while nothing on the map is picked. Pick something and click the map.
+    /// The menu of a tile (see PlaceMenu) has the same things: add a new kind in both.
+    /// </summary>
+    public partial class MainWindow
+    {
+        class Offer
+        {
+            public string Group, Name;
+            public Action<Point> Put;
+            public bool Once; // it is done after one click
+        }
+
+        TreeView thingTree;
+        TextBox thingFind;
+        Panel thingListPanel;
+        Button allThings;
+        List<Offer> offers;
+        Action<Point> armed; // what the next click on the map places
+
+        void SetUpThingList(Control page)
+        {
+            thingListPanel = new Panel { Dock = DockStyle.Fill, Padding = new Padding(8, 4, 8, 4) };
+            thingTree = new TreeView { Dock = DockStyle.Fill, HideSelection = false, ItemHeight = 24, FullRowSelect = true, ShowLines = false };
+            thingFind = new TextBox { Dock = DockStyle.Top };
+            thingFind.TextChanged += (s, e) => FillThingTree();
+            thingTree.AfterSelect += (s, e) => Arm(e.Node.Tag as Offer);
+            thingListPanel.Controls.Add(thingTree);
+            thingListPanel.Controls.Add(new Panel { Dock = DockStyle.Top, Height = 6 });
+            thingListPanel.Controls.Add(thingFind);
+            thingListPanel.Controls.Add(new Label { Text = "Pick a thing, then click the map. Type to find one:", Dock = DockStyle.Top, Height = 24, TextAlign = ContentAlignment.MiddleLeft });
+            allThings = new Button { Text = "All things", Dock = DockStyle.Top, Height = 28 };
+            allThings.Click += (s, e) => { FinishDetails(); detailTile = null; ShowDetails(); };
+            page.Controls.Add(allThings);
+            page.Controls.Add(thingListPanel);
+            thingListPanel.BringToFront(); // laid out last
+            offers = Offers().ToList();
+            FillThingTree();
+            placeButton.CheckedChanged += (s, e) => { if (!placeButton.Checked) Arm(null); };
+        }
+
+        IEnumerable<Offer> Offers()
+        {
+            foreach (var g in ChestItems)
+                foreach (var i in g.Value) { var item = i; yield return new Offer { Group = "Chest with something in it", Name = Words(i), Put = t => PutChest(t, item) }; }
+            foreach (var p in People.All) { var look = p; yield return new Offer { Group = "Characters: " + p.Group, Name = p.Name, Put = t => PutStory(t, "person", s => s["look"] = look.Id) }; }
+            foreach (var q in Thing.Story.Where(q => q.Group != "")) { var id = q.Id; yield return new Offer { Group = q.Group.StartsWith("a sign") ? "Signs, switches and gates" : "Fairies and shrink spots", Name = q.Name, Put = t => PutStory(t, id, null) }; }
+            foreach (var q in Thing.All)
+            {
+                var thing = q;
+                yield return new Offer
+                {
+                    Group = (q.Enemy ? "Enemies: " : "Objects: ") + q.Group, Name = q.Name,
+                    Put = t => { Board().PutThing(currentArea, currentRoom.Index, t, thing); statusText.Text = thing.Name + " placed."; }
+                };
+            }
+            const string ways = "Entrances, the start and cutscenes";
+            yield return new Offer { Group = ways, Name = "Entrance or teleport", Once = true, Put = t => { Board(); BeginLink(t, false); } };
+            yield return new Offer { Group = ways, Name = "Beam ring", Once = true, Put = t => { Board(); BeginLink(t, true); } };
+            yield return new Offer { Group = ways, Name = "Where the game starts", Once = true, Put = t => { Board().StartAt(currentArea, currentRoom.Index, t); statusText.Text = "The game starts here now."; } };
+            yield return new Offer { Group = ways, Name = "The hat", Once = true, Put = t => { Board().CapAt(currentArea, currentRoom.Index, t); statusText.Text = "The hat is here. Link starts without it."; } };
+            yield return new Offer { Group = ways, Name = "A cutscene that starts here", Once = true, Put = t => NewScene(t) };
+        }
+
+        void FillThingTree()
+        {
+            var words = thingFind.Text.Trim();
+            Arm(null);
+            thingTree.BeginUpdate();
+            thingTree.Nodes.Clear();
+            foreach (var g in offers.Where(o => (o.Group + " " + o.Name).IndexOf(words, StringComparison.OrdinalIgnoreCase) >= 0).GroupBy(o => o.Group))
+                thingTree.Nodes.Add(new TreeNode(g.Key, g.Select(o => new TreeNode(o.Name) { Tag = o }).ToArray()));
+            if (words != "") thingTree.ExpandAll();
+            if (thingTree.Nodes.Count > 0) thingTree.Nodes[0].EnsureVisible();
+            thingTree.EndUpdate();
+        }
+
+        /// <summary>From now on a click on the map places this. With null, a click opens the menu again.</summary>
+        void Arm(Offer offer)
+        {
+            if (offer == null)
+            {
+                if (armed == null) return;
+                armed = null;
+                thingTree.SelectedNode = null;
+                statusText.Text = placeButton.Checked ? "Click a tile to place something there, or drag something to move it." : "Drawing is on.";
+                return;
+            }
+            armed = t =>
+            {
+                offer.Put(t);
+                if (offer.Once) Arm(null);
+            };
+            statusText.Text = "Click the map to place it: " + offer.Name + ". Esc stops.";
+        }
+
+        void ShowThingList(bool show)
+        {
+            thingListPanel.Visible = show;
+            detailTitle.Visible = thingFields.Visible = allThings.Visible = !show;
+        }
+    }
+}

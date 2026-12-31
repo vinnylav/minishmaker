@@ -82,8 +82,8 @@ namespace MinishMaker.UI
         {
             if (worldWindow == null)
             {
-                OpenWorld();
-                Activate();
+                MakeWorld();
+                if (ownWorldItem.Checked) Activate();
             }
             return worldWindow;
         }
@@ -128,6 +128,7 @@ namespace MinishMaker.UI
             placeClick = true;
             mapGridBox.SelectedIndex = index;
             if (!ctrl && e.Button == MouseButtons.Left && StartGrab(tile)) return true;
+            if (!ctrl && e.Button == MouseButtons.Left && armed != null) { TryPlace(() => armed(tile)); return true; }
             TryPlace(() => PlaceMenu(tile).Show(mapGridBox, e.Location));
             return true;
         }
@@ -343,12 +344,13 @@ namespace MinishMaker.UI
             DrawCollision(g);
             foreach (var o in Originals()) o.Draw(g, PlaceOf(o), 7, o.IsIn(World, HereId));
             foreach (var w in BombWalls.In(currentRoom)) BombWalls.Draw(g, new PointF(w.X * 16 + 8, w.Y * 16 - 8), 5);
-            foreach (var c in currentRoom.GetChestData().Where(IsChest))
+            bool own = ownThingsItem.Checked || placeButton.Checked; // whoever places things has to see them
+            if (own) foreach (var c in currentRoom.GetChestData().Where(IsChest))
                 Mark(g, (c.chestLocation & 63) * 16, (c.chestLocation >> 6) * 16, Color.SaddleBrown, "C");
             if (worldWindow == null) return;
             int area = currentArea, room = currentRoom.Index;
             DrawDetails(g);
-            foreach (var m in worldWindow.MarksIn(area, room)) Mark(g, m.X * 16, m.Y * 16, m.Color, m.Text);
+            if (own) foreach (var m in worldWindow.MarksIn(area, room)) Mark(g, m.X * 16, m.Y * 16, m.Color, m.Text);
             DrawGrab(g);
         }
 
