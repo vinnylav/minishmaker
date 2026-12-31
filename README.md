@@ -37,6 +37,8 @@ There is no release to download yet. You need your own ROM. No game data is incl
 - Puzzle pieces: blocks, levers, torches, eye switches, clone tiles, minecarts and moving platforms, and rules that join their signals
 - Shops with prices, and characters who sell or trade
 - Your own quests, on the Quests page of the game's menu
+- Items of your own: draw them, say what they do, and put them on the ground, in chests, shops, quests or with enemies
+- Cooking pots, with recipes that you make
 - Dungeons of your own: bosses, small and big keys, boss doors, maps and compasses
 - Kinstones to hide, count and fuse, and fusions that open something anywhere in the world
 - Wind crests and the ocarina, to fly around your own world map

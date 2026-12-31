@@ -21,7 +21,7 @@ namespace MinishMaker.UI
                 yield return new Thing { Id = pairs[i], Name = pairs[i + 1], Group = group, Enemy = enemy };
         }
 
-        public static readonly List<Thing> All = Make(true, "Easy",
+        static readonly List<Thing> Ready = Make(true, "Easy",
                 "octorok", "Octorok", "octorok-blue", "Blue octorok", "chuchu-green", "Green chuchu", "chuchu-red", "Red chuchu", "chuchu-blue", "Blue chuchu",
                 "keese", "Keese", "crow", "Crow", "rope", "Rope", "beetle", "Beetle", "sluggula", "Sluggula", "leever", "Leever", "tektite", "Tektite",
                 "slime", "Slime")
@@ -58,6 +58,23 @@ namespace MinishMaker.UI
                 "ghost", "Someone"))
             .ToList();
 
+        /// <summary>The world that is open, for the items that were made in it.</summary>
+        public static Func<Core.WorldLayout> World = () => null;
+        const string BagGroup = "Weapons, food and materials", OwnGroup = "My items";
+
+        static Thing FromBag(Core.WorldLayout.Item i) { return new Thing { Id = i.Key, Name = i.Name, Group = i.Own ? OwnGroup : BagGroup }; }
+
+        /// <summary>Everything without settings of its own, with the items of this world, and called as they are here.</summary>
+        public static List<Thing> All
+        {
+            get
+            {
+                var w = World();
+                if (w == null || w.Items.Count == 0) return Ready;
+                return Ready.Select(t => { var i = w.ItemOf(t.Id); return i == null ? t : FromBag(i); }).Concat(w.Items.Where(i => i.Own && Core.WorldLayout.ItemNumber(i.Key) != 0).Select(FromBag)).ToList();
+            }
+        }
+
         /// <summary>Things with settings of their own, see StoryFields. Characters are apart, because there are so many looks.</summary>
         public static readonly List<Thing> Story = Make(false, "a sign, switch or gate",
                 "sign", "Sign", "switch", "Switch to hit", "button", "Floor button", "door", "Gate that a signal opens", "key-door", "Gate with a keyhole",
@@ -72,6 +89,7 @@ namespace MinishMaker.UI
                 "gallery", "Shelf with the figurines", "game", "Someone with a minigame"))
             .Concat(Make(false, "a light", "light", "Light that shines at night"))
             .Concat(Make(false, "something for sale", "for-sale", "Something for sale"))
+            .Concat(Make(false, "a cooking pot", "cook-pot", "Cooking pot"))
             .Concat(Make(false, "", "person", "Character", "game-piece", "Minigame piece"))
             .ToList();
 
@@ -79,7 +97,7 @@ namespace MinishMaker.UI
         public static readonly Dictionary<string, string> StoryGroups = new Dictionary<string, string>
         {
             { "a sign, switch or gate", "Signs, switches and gates" }, { "a puzzle piece", "Puzzle pieces" }, { "a boss or boss door", "Bosses and boss doors" }, { "a fairy or shrink spot", "Fairies and shrink spots" },
-            { "a sword teacher, figurine or minigame", "Sword teachers, figurines and minigames" }, { "something for sale", "Shops" },
+            { "a sword teacher, figurine or minigame", "Sword teachers, figurines and minigames" }, { "something for sale", "Shops" }, { "a cooking pot", "Cooking" },
             { "a light", "Lights" },
             { "a kinstone or wind crest", "Kinstones and wind crests" },
         };
@@ -90,7 +108,7 @@ namespace MinishMaker.UI
         static readonly Dictionary<string, string> Marks = new Dictionary<string, string>
         {
             { "sign", "Si" }, { "switch", "Sw" }, { "button", "Bt" }, { "door", "Ga" }, { "key-door", "Ke" }, { "big-chest", "BC" }, { "spot", "..." },
-            { "fairy", "Fa" }, { "fairy-fountain", "FF" }, { "great-fairy", "GF" }, { "shrink", "Sh" }, { "kinstone", "Ki" }, { "crest", "WC" }, { "for-sale", "$" },
+            { "fairy", "Fa" }, { "fairy-fountain", "FF" }, { "great-fairy", "GF" }, { "shrink", "Sh" }, { "kinstone", "Ki" }, { "crest", "WC" }, { "for-sale", "$" }, { "cook-pot", "Po" },
             { "teacher", "Te" }, { "figurine", "Fi" }, { "figurine-machine", "FM" }, { "gallery", "Fs" }, { "game", "Mg" }, { "game-piece", "Mp" },
             { "target", "Ta" }, { "flag", "Fl" }, { "puffling", "Pu" }, { "enemy", "En" },
             { "block", "Bl" }, { "lever", "Le" }, { "pull-lever", "Pl" }, { "torch", "To" }, { "eye", "Ey" }, { "clone", "Cl" }, { "minecart", "Mc" }, { "platform", "Pf" }, { "rule", "Ru" }, { "boss", "Bo" }, { "boss-door", "BD" }, { "light", "Li" },
@@ -116,7 +134,13 @@ namespace MinishMaker.UI
 
         public static bool IsStory(string id) { return Story.Any(t => t.Id == id); }
 
-        public static Thing Find(string id) { return All.FirstOrDefault(t => t.Id == id); }
+        public static Thing Find(string id)
+        {
+            var w = World();
+            var i = w == null ? null : w.ItemOf(id);
+            if (i != null) return FromBag(i);
+            return Ready.FirstOrDefault(t => t.Id == id) ?? (Core.WorldLayout.ItemNumber(id) != 0 ? new Thing { Id = id, Name = "Item that was removed", Group = OwnGroup } : null);
+        }
         public static string NameOf(string id) { var t = Find(id) ?? Story.FirstOrDefault(q => q.Id == id); return t == null ? id : t.Name; }
         public static Color ColorOf(string id) { var t = Find(id); return t != null && t.Enemy || id == "boss" ? Color.Firebrick : IsStory(id) ? Core.WorldStory.People.Contains(id) ? Color.DarkOrange : Color.Teal : Color.MediumPurple; }
 
@@ -126,7 +150,7 @@ namespace MinishMaker.UI
             string mark;
             if (Marks.TryGetValue(id, out mark)) return mark;
             var words = NameOf(id).Split(' ');
-            return words.Length > 1 && char.IsLetter(words[1][0]) ? "" + words[0][0] + char.ToLower(words[1][0]) : words[0].Substring(0, 2);
+            return words.Length > 1 && char.IsLetter(words[1][0]) ? "" + words[0][0] + char.ToLower(words[1][0]) : words[0].Length > 1 ? words[0].Substring(0, 2) : words[0];
         }
     }
 

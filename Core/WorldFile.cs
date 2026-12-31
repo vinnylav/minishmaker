@@ -16,7 +16,7 @@ namespace MinishMaker.Core
     static class WorldFile
     {
         public const int MaxThings = 2048;
-        const int Place = 0xE80000, Version = 5, MostRom = 0x2000000;
+        const int Place = 0xE80000, Version = 6, MostRom = 0x2000000;
         const uint Rom = 0x8000000;
 
         [Flags]
@@ -110,6 +110,15 @@ namespace MinishMaker.Core
             uint trades = table(story.Trades, "hhhhhbbbb..");
             uint quests = table(story.Quests, "hhhhhhhhhhhhhhhhhhhhbbbbbbbb");
 
+            uint recipes = table(story.Recipes, "bbbbbbhhh");
+            uint items = at();
+            foreach (var item in story.Items)
+            {
+                o.U16(item.Row.Take(6).ToArray());
+                o.U8(item.Row.Skip(6).ToArray());
+                o.U32(item.Picture);
+            }
+
             var texts = story.Texts.Count > 0 ? story.Texts : new List<byte[]> { new byte[] { 46, 0 } };
             var lines = texts.Select(t => { uint a = here + (uint)o.Length; o.Raw(t); return a; }).ToArray();
             uint textList = at();
@@ -160,6 +169,8 @@ namespace MinishMaker.Core
             h.Align();
             h.U32(rooms, climb, joins, doors, rings, things, scenes, steps, setups, originals, textList, pictureList, mapList, trades, quests, mixList);
             h.U16(story.Quests.Count, world.Layout.DayStart);
+            h.U32(items, recipes);
+            h.U16(story.Items.Count, story.Recipes.Count);
             var block = o.ToArray();
             var head = h.ToArray();
             if (head.Length > header) throw new InvalidOperationException("The head of the world is too long.");

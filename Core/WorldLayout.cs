@@ -112,6 +112,66 @@ namespace MinishMaker.Core
             public Settings Set = new Settings();
         }
 
+        /// <summary>
+        /// A thing for the Bag. The key is bag-7 to bag-44 for one of our own, or the name of a ready-made one that was changed. Everything that uses
+        /// the item names that key, so its name can change freely. The settings are explained in tools/hack/items.py of the game's source.
+        /// </summary>
+        public class Item
+        {
+            public string Key;
+            public Settings Set = new Settings();
+            public string Name { get { return WorldStory.ItemName(Key, Set); } }
+            public bool Own { get { return Key.StartsWith("bag-"); } }
+        }
+
+        public const int FirstItem = 7, LastItem = 44;
+
+        /// <summary>The number of a key that can have an item line, or 0. The Stick has none, because it isn't carried in the Bag.</summary>
+        public static int ItemNumber(string key)
+        {
+            int n;
+            if (WorldTables.Bag.TryGetValue(key, out n)) return n;
+            return key.StartsWith("bag-") && int.TryParse(key.Substring(4), NumberStyles.None, CultureInfo.InvariantCulture, out n) && n >= FirstItem && n <= LastItem && key == "bag-" + n ? n : 0;
+        }
+
+        /// <summary>Whether this is a picture of 16 by 16 digits.</summary>
+        public static bool IsPicture(string pixels) { return pixels.Length == 256 && pixels.All(c => c >= '0' && c <= '9' || c >= 'a' && c <= 'f' || c >= 'A' && c <= 'F'); }
+
+        public static readonly string[] RecipeParts = { "a", "b", "c", "d" };
+
+        /// <summary>The item with this key as it is in this world, or null when it is a ready-made one that nobody changed.</summary>
+        public Item ItemOf(string key) { return Items.FirstOrDefault(i => i.Key == key); }
+
+        /// <summary>What a thing of the Bag is called in this world, or null if there is no such thing.</summary>
+        public string ItemCalled(string key)
+        {
+            string[] ready;
+            var item = ItemOf(key);
+            return item != null ? item.Name : WorldTables.Ready.TryGetValue(key, out ready) ? ready[0] : null;
+        }
+
+        public bool IsFood(string key)
+        {
+            var item = ItemOf(key);
+            return WorldStory.IsFood(key, item == null ? new Settings() : item.Set);
+        }
+
+        /// <summary>A key for a new item, or null when there is no room for more. Old numbers come back last, because saves count by them.</summary>
+        public string FreeItem()
+        {
+            var taken = new HashSet<int>(Items.Where(i => i.Own).Select(i => ItemNumber(i.Key)));
+            int next = taken.DefaultIfEmpty(FirstItem - 1).Max() + 1;
+            if (next > LastItem) next = Enumerable.Range(FirstItem, LastItem - FirstItem + 1).FirstOrDefault(n => !taken.Contains(n));
+            return next == 0 ? null : "bag-" + next;
+        }
+
+        /// <summary>Where a thing of the Bag is used: the settings and the key in them.</summary>
+        public IEnumerable<KeyValuePair<Settings, string>> UsesOf(string key)
+        {
+            return Things.Select(t => t.Set).Concat(Scenes.SelectMany(s => s.Steps).Select(q => q.Set)).Concat(Quests.Select(q => q.Set)).SelectMany(s => new[] { "item", "sells", "wants", "start" }.Select(k => new KeyValuePair<Settings, string>(s, k)))
+                .Concat(Recipes.SelectMany(s => RecipeParts.Concat(new[] { "makes" }).Select(k => new KeyValuePair<Settings, string>(s, k)))).Where(u => u.Key[u.Value] == key);
+        }
+
         /// <summary>The signals that a quest turns on by itself.</summary>
         public static string Accepted(string quest) { return quest + " (accepted)"; }
         public static string Done(string quest) { return quest + " (done)"; }
@@ -160,6 +220,8 @@ namespace MinishMaker.Core
         /// <summary>Whether this signal is a time of day, which the clock turns on.</summary>
         public bool IsTime(string signal) { return HasTime && Times.ContainsKey(Same(signal)); }
         public List<Quest> Quests = new List<Quest>();
+        public List<Item> Items = new List<Item>();
+        public List<Settings> Recipes = new List<Settings>();
 
         /// <summary>A character by "ROOM NAME", the way quests name them, or null.</summary>
         public PlacedThing Person(string who)
@@ -178,6 +240,8 @@ namespace MinishMaker.Core
             foreach (var s in Setups.Values) change(s, new[] { "beaten" });
             foreach (var s in Scenes.Select(s => s.Set).Concat(Scenes.SelectMany(s => s.Steps).Select(q => q.Set))) change(s, new[] { "when", "unless", "signal" });
             foreach (var q in Quests) change(q.Set, new[] { "when", "unless", "need", "need2", "need3" });
+            foreach (var i in Items) change(i.Set, new[] { "sets" });
+            foreach (var r in Recipes) change(r, new[] { "when", "sets" });
         }
 
         /// <summary>What was changed about the things that the original rooms have, by "room|list|number". A copy of one has "number+1" and so on.</summary>
@@ -367,6 +431,12 @@ namespace MinishMaker.Core
                     foreach (var key in new[] { "when", "unless" }) tell(waits, set[key], s.Room);
                 foreach (var q in s.Steps.Where(q => q.Set["off"] != "1")) tell(on, q.Set["signal"], s.Room);
             }
+            foreach (var i in Items) tell(on, i.Set["sets"], "");
+            foreach (var r in Recipes)
+            {
+                tell(on, r["sets"], "");
+                tell(waits, r["when"], "");
+            }
             foreach (var q in Quests)
             {
                 var room = (q.Set["giver"] + " ").Split(' ')[0];
@@ -433,6 +503,7 @@ namespace MinishMaker.Core
                 if (new[] { "need", "need2", "need3", "wants", "price" }.All(k => q.Set[k] == "") && (alone || q.Set["ender"] == "self"))
                     add(at + " has nothing to do: pick a signal or something to bring.", Person(q.Set["giver"]) == null ? null : Find(Person(q.Set["giver"]).Room));
             }
+            CheckItems(name, add);
             foreach (var room in Things.Where(t => WorldStory.People.Contains(t.Name)).GroupBy(t => t.Room))
                 if (Find(room.Key) != null && room.Select(t => t.Set["look"]).Distinct().Count() > MaxLooks)
                     add(name(Find(room.Key)) + " has more than " + MaxLooks + " different characters, so some may not show.", Find(room.Key));
@@ -457,6 +528,30 @@ namespace MinishMaker.Core
                     add(at + ": pick a place on the map for step " + (s.Steps.IndexOf(q) + 1) + ".", r);
                 foreach (var q in s.Steps.Where(q => q.What == "warp" && Find(q.Set["room"]) == null).Take(1))
                     add(at + ": pick where step " + (s.Steps.IndexOf(q) + 1) + " sends Link.", r);
+            }
+        }
+
+        void CheckItems(Func<PlacedRoom, string> name, Action<string, PlacedRoom> add)
+        {
+            foreach (var t in Things.Where(t => t.Name.StartsWith("bag-") && ItemCalled(t.Name) == null && Find(t.Room) != null))
+                add("An item that you removed still lies in " + name(Find(t.Room)) + ". Remove it there too.", Find(t.Room));
+            foreach (var i in Items.Where(i => i.Set["from"] == "" && i.Own))
+                if (!Things.Any(t => t.Name == i.Key) && !UsesOf(i.Key).Any(u => u.Value != "wants" && !RecipeParts.Contains(u.Value))) add("Link can't get the item \"" + i.Name + "\" yet. Put it on the map, or let someone give or sell it, an enemy leave it, or a recipe make it.", null);
+            foreach (var g in Items.GroupBy(i => Same(i.Name)).Where(g => g.Count() > 1)) add("There are " + g.Count() + " items called \"" + g.First().Name + "\".", null);
+            var pots = Things.Where(t => t.Name == "cook-pot" && Find(t.Room) != null).ToList();
+            if (pots.Count > 0 && Recipes.Count == 0) add("There is a cooking pot in " + name(Find(pots[0].Room)) + ", but no recipes yet. Make some under Items, Recipes.", Find(pots[0].Room));
+            if (pots.Count == 0 && Recipes.Count > 0) add("There are recipes, but no cooking pot. Place one under \"Cooking\" in the list of things.", null);
+            var seen = new Dictionary<string, string>();
+            foreach (var r in Recipes)
+            {
+                var parts = RecipeParts.Select(k => r[k]).Where(p => p != "").OrderBy(p => p, StringComparer.Ordinal).ToList();
+                var made = r["makes"] == "" ? null : ItemCalled(r["makes"]);
+                if (made == null || parts.Count == 0) { add("A recipe " + (made == null ? "makes nothing." : "for \"" + made + "\" has nothing to put in.") + " Finish it under Items, Recipes.", null); continue; }
+                foreach (var p in parts.Where(p => p != "food" && p != "material" && ItemCalled(p) == null).Distinct()) add("The recipe for \"" + made + "\" needs an item that you removed.", null);
+                var key = string.Join(" ", parts);
+                string other;
+                if (r["when"] == "" && seen.TryGetValue(key, out other)) add("The recipes for \"" + other + "\" and \"" + made + "\" need the same things, so the pot always makes the first.", null);
+                else if (r["when"] == "") seen[key] = made;
             }
         }
 
@@ -535,6 +630,8 @@ namespace MinishMaker.Core
                 foreach (var step in s.Steps) sb.Append("step|" + step.What + step.Set + "\n");
             }
             foreach (var q in Quests) sb.Append("quest|" + Clean(q.Name) + q.Set + "\n");
+            foreach (var i in Items) sb.Append("item|" + i.Key + i.Set + "\n");
+            foreach (var r in Recipes) sb.Append("recipe" + r + "\n");
             foreach (var room in Climb.OrderBy(r => r.Key, StringComparer.Ordinal))
                 foreach (var t in room.Value.OrderBy(t => t.Y).ThenBy(t => t.X))
                 {
@@ -614,6 +711,12 @@ namespace MinishMaker.Core
                         break;
                     case "quest":
                         w.Quests.Add(new Quest { Name = p[1], Set = Settings.Read(p.Skip(2)) });
+                        break;
+                    case "item":
+                        w.Items.Add(new Item { Key = p[1], Set = Settings.Read(p.Skip(2)) });
+                        break;
+                    case "recipe":
+                        w.Recipes.Add(Settings.Read(p.Skip(1)));
                         break;
                     case "climb":
                         HashSet<Point> tiles;

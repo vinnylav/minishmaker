@@ -95,6 +95,38 @@ namespace MinishMaker.Core
             { "stick", 0 }, { "apple", 1 }, { "mushroom", 2 }, { "meat", 3 }, { "wood", 4 }, { "stone", 5 }, { "herb", 6 },
         };
 
+        // the ready-made things of the Bag: the name, how many quarters of a heart and seeds of stamina, and the line on the Bag page
+        public static readonly Dictionary<string, string[]> Ready = new Dictionary<string, string[]>
+        {
+            { "stick", new[] { "Stick", "0", "0", "" } }, { "apple", new[] { "Apple", "4", "0", "" } },
+            { "mushroom", new[] { "Mushroom", "2", "8", "" } },
+            { "meat", new[] { "Roasted Meat", "12", "0", "" } },
+            { "wood", new[] { "Wood", "0", "0", "" } },
+            { "stone", new[] { "Stone", "0", "0", "" } },
+            { "herb", new[] { "Herb", "0", "0", "" } },
+        };
+
+        // and their pictures, 16 digits for each row
+        public static readonly Dictionary<string, string> ReadyPictures = new Dictionary<string, string>
+        {
+           
+            { "stick", "" },
+            { "apple", "" },
+            { "mushroom", "" },
+            { "meat", "" },
+            { "wood", "" },
+            { "stone", "" },
+            { "herb", "" },
+        };
+
+        public static readonly Dictionary<string, int> ReadyColors = new Dictionary<string, int>
+        {
+            { "stick", 4 }, { "apple", 0 }, { "mushroom", 4 }, { "meat", 4 }, { "wood", 4 }, { "stone", 4 }, { "herb", 2 },
+        };
+
+        // the colors that a picture of an item can have. The first one is see-through
+        public static readonly Dictionary<int, string> ItemColors = new Dictionary<int, string> { { 0, "" }, { 2, "" }, { 4, "" } };
+
         // what one is called, and several
         public static readonly Dictionary<string, string[]> Names = new Dictionary<string, string[]>
         {

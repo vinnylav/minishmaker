@@ -10,12 +10,13 @@ namespace MinishMaker.UI
     /// <summary>One thing that can be filled in: what it is called, how it is shown and which setting it changes.</summary>
     class Field
     {
-        public enum As { Text, Name, Pick, Signal, Tick, Number, Place, Path, Note, Button }
+        public enum As { Text, Name, Pick, Signal, Tick, Number, Place, Path, Note, Button, Own }
 
         public string Key = "", Label = "", Help = "", Else = ""; // Else is what an empty setting means
         public As Kind;
         public Action Do; // what a button does
-        public int Min = 1, Max = 8;
+        public int Min = 1, Max = 8, Length = 24; // Length is for names
+        public Func<int, Control> Make; // for Own: a control that is made for this width, and tells of its changes itself
         public KeyValuePair<string, string>[] Choices; // the setting and what it is called. For a signal: other names to offer
 
         public static KeyValuePair<string, string>[] Pairs(params string[] pairs)
@@ -100,6 +101,12 @@ namespace MinishMaker.UI
                 Put(tick, left, y, Room, size.Height + 8, f);
                 return y + size.Height + 12;
             }
+            if (f.Kind == Field.As.Own)
+            {
+                var own = f.Make(Room);
+                Put(own, left, y, Room, own.Height, f);
+                return y + own.Height + 8;
+            }
             Put(new Label { Text = f.Label, AutoEllipsis = true }, left, y, Room, 17, f);
             y += 18;
             switch (f.Kind)
@@ -112,7 +119,7 @@ namespace MinishMaker.UI
                     return y + 74;
                 case Field.As.Name:
                     // A name counts once it is finished, because cutscenes follow it.
-                    var name = new TextBox { Text = value, MaxLength = 24 };
+                    var name = new TextBox { Text = value, MaxLength = f.Length };
                     Action done = () => { if (name.Text.Trim() != set[f.Key]) Tell(f, name.Text.Trim()); };
                     name.Leave += (s, e) => done();
                     name.KeyDown += (s, e) => { if (e.KeyCode == Keys.Enter) { done(); e.SuppressKeyPress = true; } };

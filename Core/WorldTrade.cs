@@ -14,14 +14,14 @@ namespace MinishMaker.Core
 
         static int Number(WorldLayout.Settings o, string key, int least, int most, int normal) { return Clamp(Number(Or(o[key], normal.ToString()), normal), least, most); }
 
-        static string Called(string name, int n = 1)
+        string Called(string name, int n = 1)
         {
             string[] names;
-            if (!WorldTables.Names.TryGetValue(name, out names)) names = new[] { name, name };
+            if (!own.TryGetValue(name, out names) && !WorldTables.Names.TryGetValue(name, out names)) names = new[] { name, name };
             return n > 1 && names[1] != "" ? n + " " + names[1] : names[0];
         }
 
-        static string Cost(int price, string want, int count)
+        string Cost(int price, string want, int count)
         {
             var parts = new List<string>();
             if (price != 0) parts.Add(price + (price != 1 ? " Rupees" : " Rupee"));
@@ -29,7 +29,7 @@ namespace MinishMaker.Core
             return parts.Count == 0 ? "nothing" : string.Join(" and ", parts);
         }
 
-        static string FillIn(string text, string item, int amount, int price, string want, int count)
+        string FillIn(string text, string item, int amount, int price, string want, int count)
         {
             return Regex.Replace(text, @"\{(item|price)\}", m => m.Value.ToLowerInvariant() == "{item}" ? item == "" ? "" : Called(item, amount) : Cost(price, want, count), RegexOptions.IgnoreCase);
         }
@@ -40,7 +40,7 @@ namespace MinishMaker.Core
             int n;
             name = o["wants"];
             if (name == "") return new[] { 0, 0 };
-            if (WorldTables.Bag.TryGetValue(name, out n)) return new[] { BagCode + n, name == "stick" ? 1 : Number(o, "count", 1, 99, 1) };
+            if (Bag.TryGetValue(name, out n)) return new[] { BagCode + n, name == "stick" ? 1 : Number(o, "count", 1, 99, 1) };
             Note(where, "Link can't hand over " + name);
             name = "";
             return new[] { 0, 0 };
@@ -57,7 +57,7 @@ namespace MinishMaker.Core
         int[] BagOrItem(string where, string name, int amount = 1)
         {
             int n;
-            return WorldTables.Bag.TryGetValue(name, out n) ? new[] { BagCode + n, name == "stick" ? 1 : amount } : GameItem(where, name);
+            return Bag.TryGetValue(name, out n) ? new[] { BagCode + n, name == "stick" ? 1 : amount } : GameItem(where, name);
         }
 
         /// <summary>Adds the trade of a thing. Returns its row plus 1, and what it sells.</summary>
