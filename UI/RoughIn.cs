@@ -454,6 +454,7 @@ namespace MinishMaker.UI
                 var places = new HashSet<int>(part.Select(u => (u.Key.Y - r.Y) * r.W + u.Key.X - r.X));
                 int tile = kind == 'C' ? -1 : RoughTile(r.Area, kind);
                 var family = kind == 'C' ? auto.High() : kind == 'G' ? null : auto.Of(tile);
+                auto.Pick(family, tile);
                 if (family == null && kind != 'G' || kind != 'C' && tile < 0 || kind == 'G' && auto.IsPink(tile)) { left.AddRange(part); continue; }
                 if (kind == 'C') now = auto.Draw(family, now, r.W, places, false, places.First());
                 else
