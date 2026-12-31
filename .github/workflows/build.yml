@@ -37,7 +37,7 @@ jobs:
         run: |
           Copy-Item -Recurse bin/Release run
           $csc = Join-Path (Split-Path (Get-Command msbuild).Source) "Roslyn\csc.exe"
-          & $csc /nologo /out:run\UpdateTest.exe /r:run\MinishMaker.exe /r:System.Windows.Forms.dll test\UpdateTest.cs
+          & $csc /nologo /out:run\UpdateTest.exe /r:run\MinishMaker.exe /r:System.Windows.Forms.dll /r:System.Drawing.dll test\UpdateTest.cs
           if ($LASTEXITCODE) { exit 1 }
           & run\UpdateTest.exe dist | Out-Host
           exit $LASTEXITCODE
