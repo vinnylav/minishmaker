@@ -399,6 +399,7 @@ namespace MinishMaker.UI
                     if (u.Value == 'T') { missing.Add(roughEdges.Checked ? AreaName(r.Area) + " has no trees that Auto edges knows" : "forest strokes need Auto edges on"); continue; }
                     int tile = RoughTile(r.Area, u.Value);
                     if (tile < 0) { missing.Add(AreaName(r.Area) + " has no " + RoughTiles.Names[RoughTiles.Kinds.IndexOf(u.Value)].ToLower() + " tile"); continue; }
+                    if (PinkTiles.For(r.Area, room, 2)[tile]) { missing.Add(NameOf(r) + " would show the " + RoughTiles.Names[RoughTiles.Kinds.IndexOf(u.Value)].ToLower() + " tile in pink"); continue; }
                     int at = (u.Key.Y - r.Y) * r.W + u.Key.X - r.X;
                     cells.Add(new Filled { Area = r.Area, Room = r.Room, W = r.W, Layer = 2, At = at, Old = room.GetTileData(2, at * 2), New = tile });
                     if (top >= 0) cells.Add(new Filled { Area = r.Area, Room = r.Room, W = r.W, Layer = 1, At = at, Old = room.GetTileData(1, at * 2), New = top });
@@ -453,7 +454,7 @@ namespace MinishMaker.UI
                 var places = new HashSet<int>(part.Select(u => (u.Key.Y - r.Y) * r.W + u.Key.X - r.X));
                 int tile = kind == 'C' ? -1 : RoughTile(r.Area, kind);
                 var family = kind == 'C' ? auto.High() : kind == 'G' ? null : auto.Of(tile);
-                if (family == null && kind != 'G' || kind != 'C' && tile < 0) { left.AddRange(part); continue; }
+                if (family == null && kind != 'G' || kind != 'C' && tile < 0 || kind == 'G' && auto.IsPink(tile)) { left.AddRange(part); continue; }
                 if (kind == 'C') now = auto.Draw(family, now, r.W, places, false, places.First());
                 else
                 {
