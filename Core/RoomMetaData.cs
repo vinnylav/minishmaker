@@ -401,6 +401,22 @@ namespace MinishMaker.Core
             return tiles;
         }
 
+        /// <summary>The top layer as the ROM has it, or null if the room has none made of tiles.</summary>
+        public int[] OriginalTop(int areaIndex, int roomIndex, out int width)
+        {
+            var r = ROM.Instance.reader;
+            int header = r.ReadAddr(ROM.Instance.headers.MapHeaderBase + (areaIndex << 2)) + roomIndex * 10;
+            var size = r.ReadBytes(4, header + 4);
+            width = (size[0] | size[1] << 8) / 16;
+            int height = (size[2] | size[3] << 8) / 16;
+            if (bg1RoomDataAddr == null || bg1Use20344B0 || width <= 0 || height <= 0) return null;
+            var data = DataHelper.GetData((AddrData)bg1RoomDataAddr);
+            if (data.Length < width * height * 2) return null;
+            var tiles = new int[width * height];
+            for (int i = 0; i < tiles.Length; i++) tiles[i] = data[i * 2] | data[i * 2 + 1] << 8;
+            return tiles;
+        }
+
         public bool GetBG1Data(ref byte[] bg1RoomData, ref MetaTileSet bg1MetaTiles)
         {
             if (bg1RoomDataAddr != null)

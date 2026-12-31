@@ -14,7 +14,7 @@ namespace MinishMaker.UI
     /// </summary>
     public partial class AutoTiles
     {
-        const int Count = 0x800;
+        internal const int Count = 0x800;
         const int Ground = 0, Wet = 1, Cliff = 3, Solid = 4, Other = 9; // sorts of tiles
 
         /// <summary>One sort of ground that can be drawn, such as the path or the water of an area.</summary>
@@ -66,7 +66,7 @@ namespace MinishMaker.UI
         }
 
         /// <summary>Reads the tiles again after a change in the Metatile Editor.</summary>
-        public static void Forget() { areas.Clear(); }
+        public static void Forget() { areas.Clear(); AutoTrees.Forget(); }
 
         AutoTiles(int area, Room first)
         {
@@ -129,6 +129,12 @@ namespace MinishMaker.UI
             return differ.Count >= 4 && differ.Count(k => Sign(looks[k.Key]) == k.Value) >= differ.Count * .9 && Sign(looks[l.Fill]) == (l.Looks.ContainsKey(l.Fill) ? l.Looks[l.Fill] : "");
         }
 
+        /// <summary>True for ground that Link walks on freely: grass, sand, a path.</summary>
+        public bool IsOpen(int tile) { return tile >= 0 && tile < Count && sorts[tile] == Ground; }
+
+        /// <summary>The areas that share their list of tiles with this one, itself first.</summary>
+        internal static int[] AlikeOf(int area) { return (Alike.FirstOrDefault(g => g.Contains(area)) ?? new[] { area }).OrderBy(a => a == area ? 0 : 1).ToArray(); }
+
         public bool IsCliff(int tile) { return tile >= 0 && tile < Count && sorts[tile] == Cliff; }
 
         /// <summary>Notes what the tiles of a lesson look like.</summary>
@@ -164,23 +170,27 @@ namespace MinishMaker.UI
         }
 
         /// <summary>The pixels of every bottom tile.</summary>
-        static int[][] Looks(Room room, int area)
+        static int[][] Looks(Room room, int area) { return Looks(room, area, 2); }
+
+        /// <summary>The pixels of every tile of a layer: 1 is the top layer, 2 the bottom one.</summary>
+        internal static int[][] Looks(Room room, int area, int layer)
         {
             var pictures = room.DrawTilesetImages(16, area);
             var all = new int[Count][];
-            var data = pictures[1].LockBits(new Rectangle(Point.Empty, pictures[1].Size), ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
+            var picture = pictures[layer == 1 ? 0 : 1];
+            var data = picture.LockBits(new Rectangle(Point.Empty, picture.Size), ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
             for (int t = 0; t < Count; t++)
             {
                 all[t] = new int[256];
                 for (int y = 0; y < 16; y++) Marshal.Copy(IntPtr.Add(data.Scan0, (t / 16 * 16 + y) * data.Stride + t % 16 * 64), all[t], y * 16, 16);
             }
-            pictures[1].UnlockBits(data);
+            picture.UnlockBits(data);
             foreach (var p in pictures) p.Dispose();
             return all;
         }
 
         /// <summary>A picture without its colors, because each area has its own.</summary>
-        static string Shape(int[] look)
+        internal static string Shape(int[] look)
         {
             var seen = new Dictionary<int, char>();
             var shape = new char[256];
@@ -195,7 +205,7 @@ namespace MinishMaker.UI
 
         static readonly int Black = Color.Black.ToArgb();
 
-        static bool IsFiller(int color) { var c = Color.FromArgb(color); return c.R > 240 && c.B > 240 && c.G < 20; }
+        internal static bool IsFiller(int color) { var c = Color.FromArgb(color); return c.R > 240 && c.B > 240 && c.G < 20; }
 
         // ---- finding out what a tile belongs to
 
