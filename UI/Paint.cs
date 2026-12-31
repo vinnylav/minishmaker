@@ -161,12 +161,13 @@ namespace MinishMaker.UI
         }
 
         /// <summary>The tiles that a fill from here covers: the ones that touch, or all of them.</summary>
-        List<Point> Matching(Point start, bool everywhere)
+        List<Point> Matching(Point start, bool everywhere, int layer = 0)
         {
             int w = currentRoom.roomSize.X, h = currentRoom.roomSize.Y;
             var found = new List<Point>();
-            if (!HasLayer(selectedLayer)) return found;
-            Func<int, int, int> tile = (x, y) => currentRoom.GetTileData(selectedLayer, (y * w + x) * 2);
+            if (layer == 0) layer = selectedLayer;
+            if (!HasLayer(layer)) return found;
+            Func<int, int, int> tile = (x, y) => currentRoom.GetTileData(layer, (y * w + x) * 2);
             int same = tile(start.X, start.Y);
             if (everywhere)
             {
