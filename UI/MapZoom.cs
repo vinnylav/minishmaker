@@ -49,6 +49,7 @@ namespace MinishMaker.UI
             box.Zoom = zoom;
             if (box != mapGridBox && wrapButton.Checked) LayOutTiles(true);
             panel.PerformLayout();
+            if (box == mapGridBox) { x += rimLeft * 16; y += rimTop * 16; }
             panel.AutoScrollPosition = new Point(Math.Max(0, (int)(x * zoom) - spot.X), Math.Max(0, (int)(y * zoom) - spot.Y));
             if (box == mapGridBox) zoomLabel.Text = (int)(zoom * 100) + "%";
         }
