@@ -87,3 +87,4 @@ Selecting many rooms (World window): use Box select or Lasso select, or hold Shi
 - Bosses: 38 to pick from, up to twice their size, with their own health, music and reward. A gate that you place after a boss shuts during the fight.
 - "Walk through the world" knows bosses, big keys and dungeons.
 - Drawing map: the edges of the rooms that touch yours on the World board show around it, a little darker, so you can line them up. You can't draw in them, but a double-click opens one. "Neighboring rooms" under Show turns this off. With "Original map" on, the neighbors show their originals too.
+- Tile lists: after "Bottom layer" or "Top layer" under View, the tiles of the other layer could not be picked, even in the next room that you opened. Both lists always work now, and opening the list of a hidden layer shows that layer on the map again.
