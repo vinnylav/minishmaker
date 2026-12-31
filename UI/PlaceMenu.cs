@@ -25,7 +25,7 @@ namespace MinishMaker.UI
             Group("Gear", ItemType.Bow, ItemType.Boomerang, ItemType.GustJar, ItemType.PacciCane, ItemType.MoleMitts, ItemType.RocsCape,
                 ItemType.PegasusBoots, ItemType.GripRing, ItemType.PowerBracelets, ItemType.Flippers, ItemType.SmithSword, ItemType.RedSword, ItemType.BlueSword, ItemType.FourSword, ItemType.Shield,
                 ItemType.RemoteBombs, ItemType.LanternOff, ItemType.BottleEmpty),
-            Group("Keys", ItemType.SmallKey),
+            Group("Keys, maps and compasses", ItemType.SmallKey, ItemType.BigKey, ItemType.DungeonMap, ItemType.Compass),
             Group("Sword skills", ItemType.SpinAttack, ItemType.RollAttack, ItemType.DashAttack, ItemType.RockBreaker, ItemType.SwordBeam, ItemType.PerilBeam, ItemType.GreatSpin,
                 ItemType.DownThrust, ItemType.FastSpin, ItemType.FastSplit, ItemType.LongSpin),
         };

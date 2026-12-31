@@ -16,7 +16,7 @@ namespace MinishMaker.UI
         public As Kind;
         public Action Do; // what a button does
         public int Min = 1, Max = 8;
-        public KeyValuePair<string, string>[] Choices; // the setting and what it is called
+        public KeyValuePair<string, string>[] Choices; // the setting and what it is called. For a signal: other names to offer
 
         public static KeyValuePair<string, string>[] Pairs(params string[] pairs)
         {
@@ -120,7 +120,7 @@ namespace MinishMaker.UI
                     break;
                 case Field.As.Signal:
                     var signal = new ComboBox { DropDownStyle = ComboBoxStyle.DropDown, MaxLength = 40 };
-                    signal.Items.AddRange(Signals().Cast<object>().ToArray());
+                    signal.Items.AddRange((f.Choices != null ? f.Choices.Select(c => c.Value) : Signals()).Cast<object>().ToArray());
                     signal.Text = value;
                     signal.TextChanged += (s, e) => Tell(f, signal.Text.Trim());
                     signal.MouseWheel += Still;

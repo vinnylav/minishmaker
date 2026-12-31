@@ -10,7 +10,7 @@ namespace MinishMaker.UI
     {
         public static readonly KeyValuePair<string, string>[] Items = Field.Pairs(
             "", "Nothing", "rupee-1", "Green rupee (1)", "rupee-5", "Blue rupee (5)", "rupee-20", "Red rupee (20)", "rupee-50", "Big rupee (50)",
-            "rupee-100", "Big blue rupee (100)", "rupee-200", "Big red rupee (200)", "small-key", "Small key", "heart-piece", "Piece of heart",
+            "rupee-100", "Big blue rupee (100)", "rupee-200", "Big red rupee (200)", "small-key", "Small key", "big-key", "Big key", "dungeon-map", "Dungeon map", "compass", "Compass", "heart-piece", "Piece of heart",
             "heart-container", "Heart container", "sword", "Sword", "white-sword-1", "White Sword (1 copy of Link)", "white-sword-2", "White Sword (2 copies)", "four-sword", "Four Sword (3 copies)", "shield", "Shield", "bombs", "Bombs", "bomb-bag", "Bigger bomb bag",
             "bow", "Bow", "quiver", "Bigger quiver", "boomerang", "Boomerang", "gust-jar", "Gust jar", "glider", "Glider", "lantern", "Lantern",
             "cane", "Cane of Pacci", "mole-mitts", "Mole mitts", "boots", "Pegasus boots", "flippers", "Flippers", "bracelets", "Power bracelets",
@@ -152,8 +152,28 @@ namespace MinishMaker.UI
                     return new List<Field>
                     {
                         Field.Number("w", "Tiles wide", 1, 8), Field.Number("h", "Tiles high", 1, 8),
-                        Field.Note("It opens for good when Link walks into it with a small key. Small keys can lie on the ground, sit in chests or be given by characters.")
+                        Field.Note("It opens for good when Link walks into it with a small key. Small keys can lie on the ground, sit in chests or be given by characters. They only work in the dungeon where he found them, which you name in the Room tab.")
                     };
+                case "boss-door":
+                    return new List<Field>
+                    {
+                        Field.Number("w", "Tiles wide", 1, 8), Field.Number("h", "Tiles high", 1, 8),
+                        Field.Note("Link opens it with A once he has the big key of this dungeon. Put that key on the ground or in a chest, in a room of the same dungeon. Name the dungeon in the Room tab.")
+                    };
+                case "boss":
+                    bool own = set["look"].StartsWith("big-chuchu") || set["look"] == "madderpillar", worm = set["look"].StartsWith("mold");
+                    return new[]
+                    {
+                        Field.Pick("look", "Which boss", Bosses, "octorok"),
+                        own ? Field.Note("It keeps its own size and health.") : worm ? Field.Note("It keeps its own size.")
+                            : Field.Pick("size", "Size", Field.Pairs("normal", "Normal", "large", "Large", "huge", "Huge"), "large"),
+                        own ? null : Field.Pick("health", "Health", Field.Pairs("weak", "Weak", "normal", "Normal", "strong", "Strong", "mighty", "Mighty"), "normal"),
+                        Field.Pick("music", "Music in the fight", Field.Pairs("", "Boss music", "0", "The room's own music"), ""),
+                        Field.Pick("item", "Leaves behind", Items),
+                        Turns("Beating it turns on this signal"),
+                        Field.Signal("calm", "On, except during the fight", "Give a gate this signal, and it shuts when the fight starts and opens when the boss is beaten."),
+                        Field.Note("The boss comes when Link has walked a few steps into the room. Once beaten it stays away."), When, Unless
+                    }.Where(f => f != null).ToList();
                 case "big-chest":
                     return new List<Field> { Field.Pick("item", "Holds", Items.Skip(1).ToArray(), "rupee-20"), Field.Signal("when", "Appears when this signal is on", AboutSignals) };
                 case "spot":
@@ -232,7 +252,20 @@ namespace MinishMaker.UI
             return null;
         }
 
-        public static readonly Field[] Room =
+        /// <summary>The names match Bosses in Core/WorldStory.cs. Most of them are enemies too.</summary>
+        static readonly KeyValuePair<string, string>[] Bosses = WorldStory.Bosses.Keys
+            .Select(b => new KeyValuePair<string, string>(b, b == "big-chuchu-green" ? "Big green chuchu" : b == "big-chuchu-blue" ? "Big blue chuchu" : b == "madderpillar" ? "Madderpillar"
+                : b == "darknut-gold" ? "Golden darknut" : Thing.NameOf(b))).OrderBy(b => b.Value, StringComparer.Ordinal).ToArray();
+
+        /// <summary>The settings of a room. Others is the names of the dungeons that there are.</summary>
+        public static IEnumerable<Field> RoomOf(IEnumerable<string> dungeons)
+        {
+            var name = Field.Signal("dungeon", "Part of the dungeon", "Give all rooms of a dungeon the same name. They share their small keys, big key, map and compass. Leave it empty anywhere else.");
+            name.Choices = dungeons.Select(d => new KeyValuePair<string, string>(d, d)).ToArray();
+            return Room.Concat(new[] { name });
+        }
+
+        static readonly Field[] Room =
         {
             Field.Pick("music", "Music", Music),
             Field.Pick("light", "Light", Field.Pairs("", "Full daylight", "75", "Dusk", "50", "Dim", "25", "Dark", "0", "Pitch black"), "", "In a dark room there is only a circle of light around Link."),

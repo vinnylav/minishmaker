@@ -86,7 +86,7 @@ namespace MinishMaker.Core
             public List<Way> Ways = new List<Way>(); // exits that belong to the room, not to the board
             public List<Point> Stumps = new List<Point>();
             public bool Enemies, Drawn;
-            public int KeyRing = -1; // rooms with the same number share their small keys
+            public int KeyRing = -1; // rooms with the same number share their keys
         }
 
         public class Note
@@ -114,7 +114,7 @@ namespace MinishMaker.Core
         {
             public int R, X, Y, W = 1, H = 1;
             public string Opens, Who; // a signal, or a person who can walk away
-            public bool Key, Gate;
+            public bool Key, Gate, Boss; // Boss: it takes the big key
         }
 
         struct Trip { public int R, X, Y; public bool House; } // House: it is the inside of a tiny Minish house
@@ -397,6 +397,14 @@ namespace MinishMaker.Core
                     case "key-door":
                         Put(new Block { R = r, X = t.X, Y = t.Y, W = Math.Min(8, Size(s["w"])), H = Math.Min(8, Size(s["h"])), Key = true, Gate = true });
                         continue;
+                    case "boss-door":
+                        Put(new Block { R = r, X = t.X, Y = t.Y, W = Math.Min(8, Size(s["w"])), H = Math.Min(8, Size(s["h"])), Boss = true, Gate = true });
+                        continue;
+                    case "boss":
+                        q.Near = 12; // it comes to him
+                        q.NeedsOne = Can.Sword | Can.Stick | Can.Bombs | Can.Bow;
+                        if (s["calm"] != "") targets.Add(new Target { R = r, X = t.X, Y = t.Y, Name = q.Name, Sets = s["calm"], Enter = true, Report = false }); // it is on until the fight
+                        break;
                     case "shrink": rooms[r].Stumps[new Point(t.X, t.Y)] = 2; q.Near = 2; break;
                     case "ghost": q.Gives = "sword"; q.Near = 2; break;
                     default:
@@ -498,9 +506,9 @@ namespace MinishMaker.Core
         }
 
         /// <summary>Whether a thing by this name opens the way to others.</summary>
-        public static bool IsGear(string id) { return id != null && (id == "small-key" || Abilities.ContainsKey(id)); }
+        public static bool IsGear(string id) { return id != null && (id == "small-key" || id == "big-key" || Abilities.ContainsKey(id)); }
 
-        public static string GearName(string id) { return id == "small-key" ? "a small key" : Words(Abilities[id]); }
+        public static string GearName(string id) { return id == "small-key" ? "a small key" : id == "big-key" ? "the big key" : Words(Abilities[id]); }
 
         static string Lower(string name) { return name.Length > 1 && char.IsLower(name[1]) ? "the " + char.ToLowerInvariant(name[0]) + name.Substring(1) : name; }
 
@@ -513,7 +521,7 @@ namespace MinishMaker.Core
 
         static readonly Can[] Single = Enumerable.Range(0, 17).Select(n => (Can)(1 << n)).ToArray();
 
-        static readonly HashSet<string> Pickups = new HashSet<string> { "rupee-1", "rupee-5", "rupee-20", "rupee-50", "rupee-100", "rupee-200", "heart-piece", "heart-container", "small-key",
+        static readonly HashSet<string> Pickups = new HashSet<string> { "rupee-1", "rupee-5", "rupee-20", "rupee-50", "rupee-100", "rupee-200", "heart-piece", "heart-container", "small-key", "big-key", "dungeon-map", "compass",
             "bottle", "bomb-bag", "quiver", "wallet", "apple", "mushroom", "meat", "wood", "stone", "herb", "fairy", "fairy-fountain" };
 
         static string Words(Can c)
@@ -553,7 +561,7 @@ namespace MinishMaker.Core
             public Stack<int> Next = new Stack<int>();
             public HashSet<string> Got = new HashSet<string>();     // things of the Bag. They come back, so one is as good as many
             public int Wallets;
-            public bool AllSignals, AllKeys, Tireless, Rich;
+            public bool AllSignals, AllKeys, AllBig, Tireless, Rich;
             public List<KeyValuePair<int, int>> Drops = new List<KeyValuePair<int, int>>(); // one-way
 
             public State Copy()
@@ -615,6 +623,7 @@ namespace MinishMaker.Core
             if (s.Open[number]) return false;
             var b = blocks[number];
             if (b.Key) return true; // opened one at a time, see UseKeys
+            if (b.Boss) return !(s.Open[number] = s.AllBig || s.On.Contains(BigKey(b.R)));
             bool open = b.Opens != null && b.Opens != "" && (s.On.Contains(Key(b.Opens)) || (s.AllSignals && b.Opens != "\n"));
             // A gate stays open for Link while he is right in front of it, so a button there will do.
             if (!open && b.Gate && s.Held.Contains(Key(b.Opens)))
@@ -844,11 +853,15 @@ namespace MinishMaker.Core
             if (item == "wallet") s.Wallets++;
             s.Got.Add(item);
             if (item == "hat" && !world.Things.Any(t => t.Name == "ghost")) s.Can |= Can.Sword; // the build hands it over with the hat then
+            if (item == "big-key") s.On.Add(BigKey(room));
             if (item != "small-key") return;
             int ring = rooms[room].Facts.KeyRing, have;
             s.Keys.TryGetValue(ring, out have);
             s.Keys[ring] = have + 1;
         }
+
+        /// <summary>A signal of our own: Link has the big key of this room's dungeon.</summary>
+        string BigKey(int room) { return "\nbig key " + rooms[room].Facts.KeyRing; }
 
         void Do(State s, Target t)
         {
@@ -959,7 +972,7 @@ namespace MinishMaker.Core
             Stuck(rounds);
             foreach (var i in wrongGates)
                 Tell(rooms[blocks[i].R].Id, blocks[i].X, blocks[i].Y, "Link can use up a small key on this gate in " + Name(blocks[i].R) + " and then lack it for another one. Add a key, or make this gate come later.");
-            var gear = trail.Where(t => t.Gives != null && (Abilities.ContainsKey(t.Gives) || t.Gives == "small-key")).ToList();
+            var gear = trail.Where(t => t.Gives != null && (Abilities.ContainsKey(t.Gives) || t.Gives == "small-key" || t.Gives == "big-key")).ToList();
             int n = 0;
             foreach (var t in gear) Notes.Add(new Note { Room = t.Room, X = t.X, Y = t.Y, Text = "Found " + (++n) + ": " + What(t) + ", in " + Name(t.R) });
         }
@@ -974,7 +987,7 @@ namespace MinishMaker.Core
             return gift == t.Name ? gift : t.Name == "a chest" ? gift + " (in a chest)" : gift + " from " + t.Name;
         }
 
-        class Reason { public Can Needs; public bool Either, Signals, Keys, Far, Pay; } // Either: one of them is enough
+        class Reason { public Can Needs; public bool Either, Signals, Keys, Big, Far, Pay; } // Either: one of them is enough
 
         /// <summary>Tells what Link never gets to, and what he would need for it.</summary>
         void Missing(State s)
@@ -986,7 +999,7 @@ namespace MinishMaker.Core
             var why = new Dictionary<int, Reason>(); // targets, and rooms after them
             Func<IEnumerable<int>> open = () => left.Concat(never.Select(r => targets.Count + r)).Where(k => !why.ContainsKey(k));
             Func<State, int, bool> has = (t, k) => k < targets.Count ? t.Done[k] : t.Been[k - targets.Count];
-            bool rich = false;
+            bool rich = false, big = false;
             Func<Can, bool, bool, State> with = (can, signals, keys) =>
             {
                 var t = s.Copy();
@@ -994,6 +1007,7 @@ namespace MinishMaker.Core
                 t.AllSignals = signals;
                 t.AllKeys = keys;
                 t.Rich = rich;
+                t.AllBig = big;
                 t.Retry();
                 Run(t, null, null, 0);
                 return t;
@@ -1011,6 +1025,10 @@ namespace MinishMaker.Core
             {
                 var t = with(0, false, true);
                 foreach (var k in open().Where(k => has(t, k)).ToList()) why[k] = new Reason { Keys = true };
+                big = true;
+                t = with(0, false, false);
+                foreach (var k in open().Where(k => has(t, k)).ToList()) why[k] = new Reason { Big = true };
+                big = false;
                 t = s.Copy();
                 t.Rich = true;
                 t.Retry();
@@ -1026,7 +1044,7 @@ namespace MinishMaker.Core
             }
             if (open().Any())
             {
-                rich = true;
+                rich = big = true;
                 var t = with(Can.All, true, true);
                 // Several things at once: leave out one after another, and keep what makes a difference.
                 while (open().Any(k => has(t, k)))
@@ -1035,13 +1053,15 @@ namespace MinishMaker.Core
                     var need = new Reason { Needs = Can.All & ~s.Can, Signals = true, Keys = true };
                     rich = false;
                     rich = need.Pay = !has(with(need.Needs, true, true), k);
+                    big = false;
+                    big = need.Big = !has(with(need.Needs, true, true), k);
                     if (has(with(need.Needs, false, true), k)) need.Signals = false;
                     if (has(with(need.Needs, need.Signals, false), k)) need.Keys = false;
                     foreach (var c in lacks) if (has(with(need.Needs & ~c, need.Signals, need.Keys), k)) need.Needs &= ~c;
                     var enough = with(need.Needs, need.Signals, need.Keys);
                     foreach (var q in open().Where(q => has(enough, q)).ToList()) why[q] = need;
                     if (!why.ContainsKey(k)) why[k] = need;
-                    rich = true;
+                    rich = big = true;
                 }
             }
             Func<int, string> because = k =>
@@ -1071,10 +1091,13 @@ namespace MinishMaker.Core
 
         static string List(List<string> parts, string last) { return parts.Count < 2 ? string.Concat(parts) : string.Join(", ", parts.Take(parts.Count - 1)) + " " + last + " " + parts.Last(); }
 
+        /// <summary>Whether a big key fits a boss door that is still shut.</summary>
+        bool FitsDoor(Target key, State s) { return blocks.Where((b, i) => b.Boss && !s.Open[i]).Any(b => rooms[b.R].Facts.KeyRing == rooms[key.R].Facts.KeyRing); }
+
         string Because(State s, Reason y, Target what)
         {
             if (y.Far) return "it is too far for his stamina.";
-            if (y.Pay && y.Needs == 0 && !y.Signals && !y.Keys)
+            if (y.Pay && y.Needs == 0 && !y.Signals && !y.Keys && !y.Big)
             {
                 // Himself, or something else that is in the way of it.
                 bool own = what != null && !CanPay(s, what);
@@ -1085,15 +1108,16 @@ namespace MinishMaker.Core
             }
             var parts = Single.Where(c => (y.Needs & c) != 0).Select(Words).ToList();
             if (y.Keys) parts.Add("a small key");
+            if (y.Big) parts.Add("the big key");
             if (y.Pay) parts.Add("something to pay with");
             string text = parts.Count == 0 ? "" : "he needs " + List(parts, y.Either ? "or" : "and");
             if (y.Signals) text = (text == "" ? "it waits" : text + ", and it waits") + " for a signal that he can't turn on";
             if (!y.Signals && (y.Either || parts.Count == 1))
             {
                 var where = Enumerable.Range(0, targets.Count).Where(i => !s.Done[i] && targets[i].Gives != null).Select(i => targets[i])
-                    .FirstOrDefault(t => y.Keys ? t.Gives == "small-key" : Abilities.ContainsKey(t.Gives) && (Abilities[t.Gives] & y.Needs) != 0);
+                    .FirstOrDefault(t => y.Keys ? t.Gives == "small-key" : y.Big ? t.Gives == "big-key" && FitsDoor(t, s) : Abilities.ContainsKey(t.Gives) && (Abilities[t.Gives] & y.Needs) != 0);
                 text += where != null ? (y.Either ? ", and " + Words(Abilities[where.Gives]) + (Words(Abilities[where.Gives]) == "bombs" ? " are" : " is") : ", and that is") + " out of reach too, in " + Name(where.R)
-                    : y.Keys ? ", and there is none left for it" : y.Either ? ", and your world has none of them" : ", and that isn't anywhere in your world";
+                    : y.Keys ? ", and there is none left for it" : y.Big ? ", and that isn't anywhere in this dungeon" : y.Either ? ", and your world has none of them" : ", and that isn't anywhere in your world";
             }
             return text + ".";
         }
