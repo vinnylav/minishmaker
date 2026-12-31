@@ -15,7 +15,7 @@ namespace MinishMaker.UI
     public partial class MainWindow
     {
         ToolStripSplitButton playButton;
-        ToolStripMenuItem playEverything, playNotes;
+        ToolStripMenuItem playEverything, playNight, playNotes;
         List<string> lastNotes = new List<string>();
         Process playing; // the emulator that Play opened last
 
@@ -30,6 +30,9 @@ namespace MinishMaker.UI
             playEverything = new ToolStripMenuItem("Give Link every item") { CheckOnClick = true, Checked = Theme.Setting("playall") == "1", ToolTipText = "For playing one room. From the start, pick the file God instead." };
             playEverything.CheckedChanged += (s, e) => Theme.Keep("playall", playEverything.Checked ? "1" : "0");
             playButton.DropDownItems.Add(playEverything);
+            playNight = new ToolStripMenuItem("Begin at night") { CheckOnClick = true, Checked = Theme.Setting("playnight") == "1", ToolTipText = "For playing one room, if this world has day and night" };
+            playNight.CheckedChanged += (s, e) => Theme.Keep("playnight", playNight.Checked ? "1" : "0");
+            playButton.DropDownItems.Add(playNight);
             playButton.DropDownItems.Add(new ToolStripSeparator());
             playNotes = new ToolStripMenuItem("Notes about this game...", null, (s, e) => ShowPlayNotes()) { Enabled = false, ToolTipText = "What the game you played last could not include, and which rooms touch without a way across" };
             playButton.DropDownItems.Add(playNotes);
@@ -68,6 +71,7 @@ namespace MinishMaker.UI
             SaveQuietly();
             var folder = Project.Instance.projectPath;
             var world = WorldLayout.Load(folder); // a copy, so nothing here can change the board
+            if (room >= 0 && playNight.Checked) world.Time["start"] = "20:00";
             bool starts = world.StartRoom != null && WorldBuild.KeyOf(world.StartId) == room;
             if (room >= 0 && spot == null && !starts && currentRoom != null && room == (currentArea << 8 | currentRoom.Index)) spot = MiddleOfView();
             return WorldFile.Make(folder, world, File.ReadAllBytes(Path.Combine(folder, "baserom.gba")), NameOfKey, room, spot, playEverything.Checked);

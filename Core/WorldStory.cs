@@ -89,6 +89,7 @@ namespace MinishMaker.Core
             if (name == "") return 0;
             name = name.Trim().ToLowerInvariant();
             int n;
+            if (world.Layout.HasTime && WorldLayout.Times.TryGetValue(name, out n)) return 0xC000 | n << 10;
             if (!signals.TryGetValue(name, out n))
             {
                 n = (int)(Crc(Encoding.UTF8.GetBytes(name)) % Signals) + 1;
@@ -97,6 +98,13 @@ namespace MinishMaker.Core
                 signals[name] = n;
             }
             return 0xC000 | n;
+        }
+
+        /// <summary>The signal, but only on at that time of day.</summary>
+        int AtTime(int when, string time)
+        {
+            if (!world.Layout.HasTime || time != "day" && time != "night" || (when >> 10 & 7) != 0) return when;
+            return (when == 0 ? 0xC000 : when) | WorldLayout.Times[time] << 10;
         }
 
         /// <summary>A number for a kinstone that is found once, from its place, like a signal.</summary>
@@ -249,7 +257,7 @@ namespace MinishMaker.Core
                 var place = t.Room + ":" + x + "," + y;
                 var where = world.At(key, x, y);
                 int text = Text(o["text"]), after = Text(o["after"]);
-                int sets = Signal(o["sets"]), when = Signal(o["when"]), unless = Signal(o["unless"]);
+                int sets = Signal(o["sets"]), when = AtTime(Signal(o["when"]), o["there"]), unless = Signal(o["unless"]);
                 int[] gift = t.Name == "great-fairy" ? new[] { 0, 0 } : t.Name == "big-chest" || t.Name == "boss" ? GameItem(where, o["item"]) : BagOrItem(where, o["item"]);
                 int item = gift[0], px = x * 16 + 8, py = y * 16 + 8;
                 int[] chest = null;
@@ -689,7 +697,8 @@ namespace MinishMaker.Core
                 if (!world.Rooms.TryGetValue(key, out m)) continue;
                 var o = s.Value;
                 Rooms.Add(new[] { m.Area, m.Room, Look(WorldTables.Music, o["music"], 0xFF), o["keep"] == "1" ? m.OwnChests ? 2 : 1 : 0,
-                    o["light"] == "" || o["light"] == "100" ? 0xFFFF : Number(o["light"], 100) * 256 / 100, Signal(o["beaten"]), dungeons.TryGetValue(s.Key, out dungeon) ? dungeon : 0, 0 });
+                    o["light"] == "" || o["light"] == "100" ? 0xFFFF : Number(o["light"], 100) * 256 / 100, Signal(o["beaten"]), dungeons.TryGetValue(s.Key, out dungeon) ? dungeon : 0,
+                    o["sky"] == "yes" ? 1 : o["sky"] == "no" ? 2 : 0, Look(WorldTables.Music, o["nightmusic"], 0xFF) });
             }
         }
 
