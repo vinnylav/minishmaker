@@ -60,6 +60,7 @@ namespace MinishMaker.UI
             else selection = Rectangle.Empty;
             if (currentRoom != null) mapGridBox.SelectedIndex = -1;
             UpdateViewLayer(viewLayer);
+            FindNeighbors(false);
             SyncTools();
             if (worldWindow != null) worldWindow.OriginalSwitched();
             mapGridBox.Invalidate();
