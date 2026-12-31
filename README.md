@@ -13,12 +13,14 @@ There is no release to download yet. You need your own ROM. No game data is incl
 - Rough in roads, water, cliffs and ground across the whole board, then fill the rooms underneath
 - Regions, a grid, a sketch of your own behind the board, and box or lasso select
 - See the original warps, shrink spots, bombable walls and room contents
+- Walk through the world: plays it from the start and lists what Link can't reach, what he would need for it, and where he can get stuck
 
 **Drawing map**
 - Brush sizes, paint bucket, select, copy, cut, paste, undo and redo
 - Stamps: save a piece of a room under a name and place it in any room that has the same tiles
 - Auto edges: draw a path, water or cliffs, and the edges and corners follow
 - Teach Auto edges your own edges from a patch that you drew by hand, hills included
+- Auto trees: pick a tree and draw a forest, on the drawing map or as a Forest stroke on the World board
 - A brush that makes any wall climbable
 - Zoom, and a tile panel you can move and resize
 - Show collision: blocked tiles, water, holes and one-way ledges
