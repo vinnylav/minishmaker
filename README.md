@@ -20,7 +20,7 @@ There is no release to download yet. You need your own ROM. No game data is incl
 - Neighboring rooms show around the one you draw, to line up the edges
 - Rough in works on the drawing map too, across the edge into the neighboring rooms
 - Original map: flip to how the original game has the room, and select, copy or pick tiles from it
-- Stamps: save a piece of a room under a name and place it in any room that has the same tiles. 90 ready-made ones come from your own ROM
+- Stamps: save a piece of a room under a name and place it in any room that has the same tiles. 90 ready-made ones come from your own ROM. A stamp editor changes them or starts new ones on a small map
 - Auto edges: draw a path, water or cliffs, and the edges and corners follow
 - Teach Auto edges your own edges from a patch that you drew by hand, hills included
 - Auto trees: pick a tree and draw a forest, on the drawing map or as a Forest stroke on the World board
