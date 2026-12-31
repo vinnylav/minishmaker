@@ -13,9 +13,10 @@ namespace MinishMaker.UI
     public partial class MainWindow
     {
         const int ListTiles = 0x800;
-        ToolStripButton blanksButton, wrapButton;
+        ToolStripButton blanksButton, pinkButton, wrapButton;
         readonly int[][] standIns = new int[2][]; // for each tile, the tile that is shown for it, or -1 where the list has no tile
         readonly bool[][] clearTiles = new bool[2][]; // the tiles with no picture
+        readonly bool[][] pinkTiles = new bool[2][]; // the tiles that show the ROM's pink stand-in for a color
         int[] shownColumns = new int[2];
 
         void SetUpTileLayout()
@@ -25,14 +26,21 @@ namespace MinishMaker.UI
                 CheckOnClick = true, Checked = true, DisplayStyle = ToolStripItemDisplayStyle.Text,
                 ToolTipText = "Leaves out the empty tiles, and keeps one of each that behaves differently, such as an invisible wall."
             };
+            pinkButton = new ToolStripButton("Hide pink")
+            {
+                CheckOnClick = true, Checked = true, DisplayStyle = ToolStripItemDisplayStyle.Text,
+                ToolTipText = "Leaves out the tiles whose colors this area does not load. The game would show them in pink too."
+            };
             wrapButton = new ToolStripButton("Fit to width")
             {
                 CheckOnClick = true, DisplayStyle = ToolStripItemDisplayStyle.Text,
                 ToolTipText = "On: the tiles fill the panel, however wide it is.\nOff: the original rows of 16, so pictures made of several tiles stay whole."
             };
             blanksButton.CheckedChanged += (s, e) => LayOutTiles();
+            pinkButton.CheckedChanged += (s, e) => LayOutTiles();
             wrapButton.CheckedChanged += (s, e) => LayOutTiles();
             pickerBar.Items.Add(blanksButton);
+            pickerBar.Items.Add(pinkButton);
             pickerBar.Items.Add(wrapButton);
             tileTabControl.SizeChanged += (s, e) => { if (wrapButton.Checked) LayOutTiles(true); };
         }
@@ -64,7 +72,7 @@ namespace MinishMaker.UI
                 if (ifNeeded && shownColumns[i] == columns) continue;
                 any = true;
                 shownColumns[i] = columns;
-                var cells = Cells(standIns[i], columns);
+                var cells = Cells(standIns[i], pinkTiles[i], columns);
                 int picked = box.SelectedIndex;
                 var old = box.Image;
                 box.ShowTiles(Picture(tileMaps[i], cells, columns), cells, standIns[i], picked);
@@ -74,10 +82,10 @@ namespace MinishMaker.UI
         }
 
         /// <summary>The tile in each place of the list, or -1 for a gap.</summary>
-        int[] Cells(int[] stand, int columns)
+        int[] Cells(int[] stand, bool[] pink, int columns)
         {
-            bool hide = blanksButton.Checked;
-            Func<int, bool> shown = t => stand[t] >= 0 && (!hide || stand[t] == t);
+            bool hide = blanksButton.Checked, noPink = pinkButton.Checked;
+            Func<int, bool> shown = t => stand[t] >= 0 && (!hide || stand[t] == t) && !(noPink && pink[t]);
             if (wrapButton.Checked)
             {
                 var all = Enumerable.Range(0, stand.Length).Where(shown).ToList();
@@ -88,7 +96,7 @@ namespace MinishMaker.UI
             for (int row = 0; row < stand.Length; row += TilesPerRow)
             {
                 var line = Enumerable.Range(row, TilesPerRow).Select(t => shown(t) ? t : -1).ToArray();
-                if (!hide || line.Any(t => t >= 0)) cells.AddRange(line);
+                if (!(hide || noPink) || line.Any(t => t >= 0)) cells.AddRange(line);
             }
             if (cells.Count == 0) cells.AddRange(Enumerable.Repeat(-1, TilesPerRow));
             return cells.ToArray();
@@ -121,6 +129,7 @@ namespace MinishMaker.UI
             var repeats = new Dictionary<string, int>();
             var fillers = new Dictionary<int, int>();
             var clear = clearTiles[layer - 1] = Clear(picture);
+            var pink = pinkTiles[layer - 1] = Pink(picture, layer);
             Func<int, bool> plain = t => Enumerable.Range(2, 6).All(b => looks[t][b] == looks[t][b % 2]);
             Func<int, string> same = t => types[t] + ":" + BitConverter.ToString(looks[t]);
             for (int t = 0; t < ListTiles; t++)
@@ -142,10 +151,10 @@ namespace MinishMaker.UI
             }
             int filler = fillers.Where(f => f.Value >= 20).OrderByDescending(f => f.Value).Select(f => f.Key).DefaultIfEmpty(-1).First();
             var first = new Dictionary<string, int>();
-            for (int pass = 0; pass < 2; pass++) // the ones with no picture come first, so that they are the ones that stay
+            for (int pass = 0; pass < 3; pass++) // the ones with no picture come first and the pink ones last, so that a tile that shows is the one that stays
                 for (int t = 0; t < ListTiles; t++)
                 {
-                    if (stand[t] < 0 || clear[t] != (pass == 0)) continue;
+                    if (stand[t] < 0 || pass != (clear[t] ? 0 : pink[t] ? 2 : 1)) continue;
                     string key;
                     if (clear[t]) key = "blank" + Collision.Behaviour(types[t]);
                     else if (!plain(t)) continue;
@@ -168,6 +177,45 @@ namespace MinishMaker.UI
             using (var pen = new Pen(Color.Gray) { DashStyle = System.Drawing.Drawing2D.DashStyle.Dot })
                 for (int i = 0; i < cells.Length; i++)
                     if (cells[i] >= 0 && clearTiles[layer - 1][cells[i]]) g.DrawRectangle(pen, i % columns * 16 + 1, i / columns * 16 + 1, 13, 13);
+        }
+
+        /// <summary>
+        /// Which tiles show pink. The ROM fills the colors that an area does not use with full pink and darker shades of it.
+        /// They only count in a row of colors that has the full pink or many shades of it, and the very dark ones never do.
+        /// </summary>
+        bool[] Pink(Bitmap picture, int layer)
+        {
+            const int Full = 0xF800F8, Enough = 8; // pixels
+            var result = new bool[ListTiles];
+            var colors = currentRoom.palettes;
+            var marks = new HashSet<int>[16];
+            for (int row = 0; row < 16; row++)
+            {
+                var all = colors.Skip(row * 16 + 1).Take(15).Select(c => c.ToArgb() & 0xFFFFFF).ToList();
+                var shades = all.Where(c => (c & 0xFF00) == 0 && c >> 16 == (c & 0xFF) && c >> 16 >= 0x58).ToList();
+                marks[row] = new HashSet<int>(all.Contains(Full) || shades.Count >= 5 ? shades : new List<int>());
+            }
+            var data = picture.LockBits(new Rectangle(Point.Empty, picture.Size), ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
+            try
+            {
+                var pixels = new int[picture.Width * picture.Height];
+                for (int y = 0; y < picture.Height; y++) Marshal.Copy(new IntPtr(data.Scan0.ToInt64() + (long)y * data.Stride), pixels, y * picture.Width, picture.Width);
+                for (int t = 0; t < ListTiles; t++)
+                {
+                    byte[] type = null, look = currentRoom.GetMetaTileData(ref type, t, layer);
+                    if (look == null || look.Length < 8) continue;
+                    int count = 0;
+                    for (int i = 0; i < 256; i++)
+                    {
+                        int x = i % 16, y = i / 16, part = y / 8 * 2 + x / 8;
+                        int c = pixels[(t / TilesPerRow * 16 + y) * picture.Width + t % TilesPerRow * 16 + x];
+                        if ((c >> 24 & 255) != 0 && marks[look[part * 2 + 1] >> 4].Contains(c & 0xFFFFFF)) count++;
+                    }
+                    result[t] = count >= Enough;
+                }
+            }
+            finally { picture.UnlockBits(data); }
+            return result;
         }
 
         const int UnusedType = 0x3B4;

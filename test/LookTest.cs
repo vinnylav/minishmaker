@@ -1,0 +1,159 @@
+// Opens every window without a ROM, takes pictures of them, and moves the World board between its tab and a window of its own.
+// Run from the folder of the build:  LookTest.exe <folder for the pictures>. Works on Windows and mono.
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Runtime.Serialization;
+using System.Windows.Forms;
+using MinishMaker.Core;
+using MinishMaker.UI;
+
+static class LookTest
+{
+    const BindingFlags Any = BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static;
+    static bool ok = true;
+    static string shots;
+    static MainWindow main;
+
+    static void Say(string what, bool good) { ok &= good; Console.WriteLine((good ? "ok   " : "FAIL ") + what); }
+    static object Get(object o, string name) { return o.GetType().GetField(name, Any).GetValue(o); }
+    static object Call(object o, string name, params object[] a) { return o.GetType().GetMethods(Any).First(m => m.Name == name && m.GetParameters().Length == a.Length).Invoke(o, a); }
+    static void Pump() { for (int i = 0; i < 12; i++) { Application.DoEvents(); System.Threading.Thread.Sleep(15); } }
+
+    static IEnumerable<Control> All(Control c) { return new[] { c }.Concat(c.Controls.Cast<Control>().Where(k => k.Visible).SelectMany(All)); }
+
+    /// <summary>Everything that shows has room for its words.</summary>
+    static void Fits(string name)
+    {
+        var cut = new List<string>();
+        foreach (var form in Application.OpenForms.Cast<Form>().Where(f => f.Visible && f.TopLevel).ToList())
+            foreach (var c in All(form))
+            {
+                var strip = c as ToolStrip;
+                if (strip != null)
+                    foreach (var i in strip.Items.Cast<ToolStripItem>().Where(i => i.Available && i.Text != "" && i.DisplayStyle != ToolStripItemDisplayStyle.Image)) // the original icons have no words
+                    {
+                        if (i.IsOnOverflow) cut.Add(i.Text + " does not fit on its bar");
+                        else if (TextRenderer.MeasureText(i.Text, i.Font).Width - 6 > i.Width) cut.Add(i.Text + " is wider than its button");
+                        else if (i.Placement == ToolStripItemPlacement.None) cut.Add(i.Text + " is left out");
+                    }
+                else if ((c is CheckBox || c is Button) && c.PreferredSize.Width - 8 > c.Width) cut.Add(c.Text + " is cut off");
+            }
+        Say(name + ": everything fits" + (cut.Count == 0 ? "" : ", except " + string.Join("; ", cut)), cut.Count == 0);
+    }
+
+    static void Shot(string name)
+    {
+        Pump();
+        Fits(name);
+        try
+        {
+            var all = Screen.PrimaryScreen.Bounds;
+            using (var b = new Bitmap(all.Width, all.Height))
+            {
+                using (var g = Graphics.FromImage(b)) g.CopyFromScreen(all.Location, Point.Empty, all.Size);
+                b.Save(Path.Combine(shots, name + ".png"));
+            }
+        }
+        catch (Exception e) { Console.WriteLine("no picture of " + name + ": " + e.Message); }
+    }
+
+    [STAThread]
+    static int Main(string[] args)
+    {
+        try { Run(args); }
+        catch (Exception e) { Say(e.ToString(), false); }
+        Environment.Exit(ok ? 0 : 1);
+        return 0;
+    }
+
+    static void Run(string[] args)
+    {
+        shots = Path.GetFullPath(args[0]);
+        Directory.CreateDirectory(shots);
+        Application.EnableVisualStyles();
+        main = new MainWindow();
+        main.Show();
+        main.Bounds = new Rectangle(0, 0, Math.Min(1400, Screen.PrimaryScreen.WorkingArea.Width), Math.Min(850, Screen.PrimaryScreen.WorkingArea.Height));
+        Shot("1-dark");
+        Call(main, "ToggleShow");
+        ((ToolStripButton)Get(main, "sketchButton")).Checked = false;
+        Shot("2-show");
+        Call(main, "ToggleShow");
+
+        // A stand-in for a project, just enough for an empty board.
+        var project = (Project)FormatterServices.GetUninitializedObject(typeof(Project));
+        foreach (var f in typeof(Project).GetFields(Any))
+        {
+            if (f.FieldType == typeof(string) && !f.IsLiteral && !f.IsInitOnly) f.SetValue(f.IsStatic ? null : project, shots);
+            if (f.FieldType == typeof(bool) && f.Name.Contains("Loaded")) f.SetValue(project, true);
+            if (f.FieldType == typeof(Project)) f.SetValue(null, project);
+            if (f.Name.Contains("roomNames")) f.SetValue(project, new Dictionary<Tuple<int, int>, string>());
+        }
+        Call(main, "EnableEditor", true);
+        Call(main, "Board");
+        var world = (Form)Get(main, "worldWindow");
+        var host = (Control)Get(main, "worldHost");
+        Pump();
+        Say("the board is made behind the drawing map", !world.TopLevel && !host.Visible && world.IsHandleCreated);
+        Call(main, "OpenWorld");
+        Pump();
+        Say("World tab: " + world.Size + " in " + host.Size, host.Visible && world.Visible && world.Size == host.ClientSize);
+        Shot("3-world");
+        Call(main, "ToggleShow");
+        Shot("4-world-show");
+        Call(main, "ToggleShow");
+        Call(world, "PickRough", 'R');
+        Shot("5-rough");
+        Call(world, "PickRough", '\0');
+        Call(main, "PutWorld", true);
+        Pump();
+        Say("in a window of its own", world.TopLevel && world.Visible && !host.Visible && world.FormBorderStyle == FormBorderStyle.Sizable);
+        Shot("6-own-window");
+        Call(main, "PutWorld", false);
+        Pump();
+        Say("back as a tab", !world.TopLevel && world.Parent == host && world.Size == host.ClientSize);
+        Call(main, "ShowWorld", false);
+        bool asked = false;
+        FormClosingEventHandler stay = (s, e) => { asked = true; e.Cancel = true; };
+        world.FormClosing += stay;
+        main.Close();
+        Pump();
+        Say("closing asks the hidden board first, and it can stop it", asked && main.Visible && Get(main, "worldWindow") == world);
+        world.FormClosing -= stay;
+        world.Close();
+        Pump();
+        Say("the board can close", Get(main, "worldWindow") == null);
+
+        var tabs = (List<ToolStrip>)Get(main, "sideTabs");
+        Say("four tabs on the right", tabs.All(t => t.Items.Count == 4 && t.Items.Cast<ToolStripItem>().All(i => !i.IsOnOverflow)));
+        ((Control)Get(main, "tilePanel")).Visible = false; // the Things tab, as when a room is open
+        ((Control)Get(main, "detailPanel")).Visible = true;
+        Call(main, "ShowThingList", true);
+        Shot("7-things");
+        Call(main, "PickLook", false);
+        Shot("8-light");
+        Call(main, "PickLook", true);
+        foreach (var name in new[] { "ChestEditor", "MetatileEditor", "AreaEditor", "WarpEditor", "ObjectPlacementEditor" })
+        {
+            try
+            {
+                Call(main, "Open" + name);
+                var f = Application.OpenForms.Cast<Form>().Last();
+                f.Location = new Point(200, 120);
+                f.BringToFront();
+                Shot("9-" + name);
+                f.Close();
+                Pump();
+                Say(name + " opens", true);
+            }
+            catch (Exception e) { Say(name + ": " + e, false); }
+        }
+        var crash = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "crash-report.txt");
+        Say("no crash report", !File.Exists(crash));
+        if (File.Exists(crash)) Console.WriteLine(File.ReadAllText(crash));
+    }
+}

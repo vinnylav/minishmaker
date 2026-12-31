@@ -66,8 +66,7 @@ namespace MinishMaker.UI
             Controls.Add(tileSplitter);
             Controls.Add(roomSplitter);
             // The first one here is laid out last, and takes the space that is left.
-            var order = DockOrder();
-            for (int i = 0; i < order.Length; i++) Controls.SetChildIndex(order[i], i);
+            PutInOrder();
 
             tileHandle = new Label
             {
@@ -186,8 +185,7 @@ namespace MinishMaker.UI
                     tilePanel.Width = dockedWidth;
                 }
                 tilePanel.Dock = tileSplitter.Dock = side == TileSide.Left ? DockStyle.Left : DockStyle.Right;
-                var order = DockOrder();
-                for (int i = 0; i < order.Length; i++) Controls.SetChildIndex(order[i], i);
+                PutInOrder();
                 ResumeLayout(true);
                 lastDock = side;
             }
@@ -210,7 +208,7 @@ namespace MinishMaker.UI
         {
             if (tileSide != TileSide.Window) dockedWidth = tilePanel.Width;
             var b = tileWindowBounds;
-            try { File.WriteAllText(TilePanelFile, string.Join("|", (int)tileSide, (int)lastDock, dockedWidth, roomPanel.Width, b.X, b.Y, b.Width, b.Height, blanksButton.Checked ? 1 : 0, wrapButton.Checked ? 1 : 0)); }
+            try { File.WriteAllText(TilePanelFile, string.Join("|", (int)tileSide, (int)lastDock, dockedWidth, roomPanel.Width, b.X, b.Y, b.Width, b.Height, blanksButton.Checked ? 1 : 0, wrapButton.Checked ? 1 : 0, pinkButton.Checked ? 1 : 0)); }
             catch (IOException) { }
             catch (UnauthorizedAccessException) { }
         }
@@ -223,6 +221,7 @@ namespace MinishMaker.UI
                 var v = File.ReadAllText(TilePanelFile).Split('|').Select(int.Parse).ToArray();
                 if (v.Length < 8 || v[0] < 0 || v[0] > 2 || v[1] < 0 || v[1] > 1) return;
                 if (v.Length >= 10) { blanksButton.Checked = v[8] != 0; wrapButton.Checked = v[9] != 0; }
+                if (v.Length >= 11) pinkButton.Checked = v[10] != 0;
                 lastDock = (TileSide)v[1];
                 dockedWidth = Math.Max(150, Math.Min(v[2], Math.Max(150, ClientSize.Width - 350)));
                 roomPanel.Width = Math.Max(80, Math.Min(v[3], 400));

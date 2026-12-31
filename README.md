@@ -16,6 +16,8 @@ There is no release to download yet. You need your own ROM. No game data is incl
 
 **Drawing map**
 - Brush sizes, paint bucket, select, copy, cut, paste, undo and redo
+- Auto edges: draw a path, water or cliffs, and the edges and corners follow
+- Teach Auto edges your own edges from a patch that you drew by hand, hills included
 - A brush that makes any wall climbable
 - Zoom, and a tile panel you can move and resize
 - Show collision: blocked tiles, water, holes and one-way ledges
@@ -27,6 +29,7 @@ There is no release to download yet. You need your own ROM. No game data is incl
 - Cutscenes, and music and light for each room
 
 **The app**
+- A new look, dark or light, with World and Room as two tabs of one window. The original menus, buttons and editors are all still there.
 - Update app: saves your work, installs the newest version and reopens the same room
 - Windows keep their size and place, and an update opens the ones you had open
 - Stays open after most errors and writes a crash report

@@ -41,6 +41,19 @@ jobs:
           if ($LASTEXITCODE) { exit 1 }
           & run\UpdateTest.exe dist | Out-Host
           exit $LASTEXITCODE
+      - name: Open every window
+        shell: pwsh
+        timeout-minutes: 3
+        run: |
+          Copy-Item -Recurse bin/Release look
+          $csc = Join-Path (Split-Path (Get-Command msbuild).Source) "Roslyn\csc.exe"
+          & $csc /nologo /out:look\LookTest.exe /r:look\MinishMaker.exe /r:System.Windows.Forms.dll /r:System.Drawing.dll test\LookTest.cs
+          if ($LASTEXITCODE) { exit 1 }
+          & look\LookTest.exe pictures | Out-Host
+          exit $LASTEXITCODE
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: pictures, path: pictures/*.png }
       - uses: actions/upload-artifact@v7
         with: { name: MinishMaker-World, path: dist/MinishMaker-World.zip }
       - name: Publish

@@ -16,6 +16,21 @@
 - Drawing map: "Show sketch" shows your sketch, and rough-in strokes that are not filled yet, over the room you are drawing. Set its strength, put it in front of or behind the tiles, move and scale it, load or remove it. Its strength and place here are separate from the World window.
 - Drawing map: the bottom of the window says what the tile under the mouse does, with or without "Show collision". "Show special floors (letters)" marks dust, spikes, small holes, ice, switches, dirt that the Mole Mitts dig and things that can be cleared, on the drawing map and in the World window.
 - Tile lists: "Show what tiles do" tints the tiles and marks the special ones, with a menu to pick the views. "Find" darkens every tile except one sort, such as dirt to dig, swimming or climbing. Point at a tile to read what it does.
-- Tile lists: "Hide blanks" leaves out the empty tiles and keeps one of each that behaves differently. "Fit to width" fills the panel, however wide it is.
+- Tile lists: "Hide blanks" leaves out the empty tiles and keeps one of each that behaves differently. "Hide pink" leaves out the tiles whose colors the area does not load. "Fit to width" fills the panel, however wide it is.
 - Right-click an E, O or P circle on the drawing map: "Hide this mark" clears a single one, and View > "Bring back hidden marks in this room" shows them again.
 - "Duplicate it..." in the same menu copies original enemies, objects and people, and also your own things, chests and bombable walls. Click where the copy goes.
+- Drawing map: "Auto edges". Pick a path, water or cliff tile and draw, and the edges and corners follow. Cliff tiles draw high ground with walls, plain ground clears paths and water away, and Shift takes away what the tile draws. It works with the paint bucket too. Turn it off to change single tiles on top.
+- Auto edges learns from you: finish a patch by hand, pick Select, drag a box around it and press "Learn from this". From then on that tile draws with your edges, corners and middle. Lessons are kept in the project (AutoEdges.txt). "Forget the last lesson" takes one back. Hills can't be learned yet.
+- Auto edges: the dark grass of South Hyrule Field has round corners, a full bottom edge and tufts in the middle. The size bar shows that a hill needs at least 4 by 4.
+- Auto edges learned the game's cliffs again, as levels: hills come out closer to the original rooms, with the right pieces where walls meet and end. "Wall: 1 2 3 4" above the map sets how tall a hill's wall is.
+- "Learn from this" takes hills too: finish a hill by hand, select it with some ground around it, and from then on hills are drawn with its cliffs, corners and wall height.
+- Paint bucket: it is a tool of its own now, with its own "Auto edges" switch above the map. On, the fill gets edges and corners. Off, it fills with the tile as it is.
+- World window: "Fill rooms" gives rough strokes their edges and corners, and turns cliff strokes into high ground with walls. The "Auto edges" button there turns this off.
+- New look: dark or light (View > Look), for every window. Every original menu, button, editor and shortcut is still there.
+- The drawing tools are in a strip on the left, and the bar above the map shows only what the picked tool can do. "Show", at the top right, has collision, marks, a grid and the sketch with its settings.
+- World and Room are two tabs of one window. View > "World board in its own window" gives you the separate window back.
+- The panel on the right has Tiles, Things, Room and Cutscenes. Things is a list of everything you can place: pick one and click the map. Esc stops. With nothing picked, a click opens the menu as before.
+- The room list has a search box, and the bucket has a button for "Replace everywhere" (Shift still does it too).
+- The Show panel stays open until you press Show again, also after a visit to the World board and after a restart. Drag its left edge, lower edge or corner to resize it.
+- The box under the mouse and the picked tile stay visible over your sketch.
+- Tile lists: "Show what tiles do", "Views", "Hide blanks", "Hide pink" and "Fit to width" are under "Options".
