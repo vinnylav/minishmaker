@@ -157,6 +157,7 @@
     <Compile Include="UI\MixTiles.cs" />
     <Compile Include="UI\AutoLessons.cs" />
     <Compile Include="UI\Stamps.cs" />
+    <Compile Include="UI\ReadyStamps.cs" />
     <Compile Include="UI\Play.cs" />
     <Compile Include="UI\BackupList.cs" />
     <Compile Include="UI\RoughIn.cs" />

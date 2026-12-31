@@ -259,6 +259,7 @@ namespace MinishMaker.UI
 
         void PasteAt(Point corner)
         {
+            currentRoom.LoadPart(currentArea, corner.X + held.W / 2, corner.Y + held.H / 2);
             int w = currentRoom.roomSize.X, h = currentRoom.roomSize.Y;
             var cells = new List<Stroke.Cell>();
             for (int layer = 1; layer <= 2; layer++)
@@ -278,9 +279,10 @@ namespace MinishMaker.UI
         }
 
         /// <summary>The piece as it will look in this room.</summary>
-        Bitmap PastePicture()
+        Bitmap PastePicture(Point corner)
         {
-            if (pastePicture != null && pastePictureRoom == currentRoom) return pastePicture;
+            bool other = currentRoom.LoadPart(currentArea, corner.X + held.W / 2, corner.Y + held.H / 2);
+            if (pastePicture != null && pastePictureRoom == currentRoom && !other) return pastePicture;
             if (pastePicture != null) pastePicture.Dispose();
             pastePictureRoom = currentRoom;
             return pastePicture = PictureOf(held);
@@ -320,7 +322,7 @@ namespace MinishMaker.UI
             {
                 var corner = PasteCorner(new Point(at % currentRoom.roomSize.X, at / currentRoom.roomSize.X));
                 var box = new Rectangle(corner.X * 16, corner.Y * 16, held.W * 16, held.H * 16);
-                try { g.DrawImage(PastePicture(), box); }
+                try { g.DrawImage(PastePicture(corner), box); }
                 catch (Exception ex) { CrashReport.Write(ex); }
                 Outline(g, box);
             }
