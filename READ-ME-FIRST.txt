@@ -36,6 +36,7 @@ Selecting many rooms (World window): use Box select or Lasso select, or hold Shi
 - "Place things" has a panel beside the drawing map: "Things" sets up what you clicked, "Room" has music, light and more, and "Cutscenes" has the cutscenes of the room.
 - "Place things": characters and signs with your own words, switches, floor buttons, gates, big chests, hidden spots, fairies, the Great Fairy, shrink stumps, small keys, and gear such as the glider, bombs, shield and gust jar.
 - Signals join things together. A signal is a name you make up. A switch, a talk, a cutscene or beating all enemies turns it on, and a gate, a character or a cutscene can wait for it.
+- Puzzle pieces, in the list of "Place things": blocks to push, levers to hit or pull, torches, eye switches, clone tiles, minecarts with rails and moving platforms. Click the path of a cart or platform on the map. "Rule that joins signals" opens a gate when several things are done, in the right order, or for a while. Floor buttons can need a block or a copy of Link. The White Swords and the Four Sword can lie on the ground or in a chest.
 - The insides of the tiny Minish houses show on the map. They are one picture, so you can place things in them but not draw.
 - While "Place things" is on, Undo and Redo work on the World board.
 - Drawing map: right-click anything marked on it, the original game's enemies, objects and people included, to see its properties, move it, change it or remove it. "Place things" doesn't have to be on.

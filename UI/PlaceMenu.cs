@@ -23,7 +23,7 @@ namespace MinishMaker.UI
             Group("Supplies", ItemType.Bombs10, ItemType.Bombs30, ItemType.Arrows10, ItemType.Arrows30, ItemType.Shells30),
             Group("Upgrades", ItemType.Wallet, ItemType.BombBag, ItemType.LargeQuiver),
             Group("Gear", ItemType.Bow, ItemType.Boomerang, ItemType.GustJar, ItemType.PacciCane, ItemType.MoleMitts, ItemType.RocsCape,
-                ItemType.PegasusBoots, ItemType.GripRing, ItemType.PowerBracelets, ItemType.Flippers, ItemType.SmithSword, ItemType.Shield,
+                ItemType.PegasusBoots, ItemType.GripRing, ItemType.PowerBracelets, ItemType.Flippers, ItemType.SmithSword, ItemType.RedSword, ItemType.BlueSword, ItemType.FourSword, ItemType.Shield,
                 ItemType.RemoteBombs, ItemType.LanternOff, ItemType.BottleEmpty),
             Group("Keys", ItemType.SmallKey),
         };
