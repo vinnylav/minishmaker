@@ -145,7 +145,8 @@ namespace MinishMaker.UI
                 .Select(i => l.Tiles[i]).Distinct().ToDictionary(t => t, t => Sign(looks[t]));
         }
 
-        static string Sign(int[] look)
+        /// <summary>A short name for what a tile looks like, whatever its colors are.</summary>
+        internal static string Sign(int[] look)
         {
             uint n = 2166136261;
             foreach (char c in Shape(look)) n = unchecked((n ^ c) * 16777619);
