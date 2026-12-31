@@ -267,6 +267,22 @@ static class PlayTest
         world.Things.First(t => t.Name == "person").Set["item"] = "";
         Walk("the same without the ocarina", "get stuck in room 02-00", "wind crest*never gets the ocarina");
 
+        // items of our own and cooking
+        New(); Room("01-00", 0, 0, "##########/#S.a.k.d.#/##########", "a=apple", "k=cook-pot|when=lit", "d=door|when=ate"); Room("01-01", 20, 0, "###/#b#/###", "b=button|sets=lit"); Door("01-00", 2, 1, "01-01", 1, 1);
+        Room("02-00", 40, 0, "###/#f#/###", "f=heart-piece"); Door("01-00", 8, 1, "02-00", 1, 1);
+        world.Items.Add(new WorldLayout.Item { Key = "bag-7", Set = WorldLayout.Settings.Read(new[] { "name=Pie", "hearts=8", "sets=ate" }) });
+        world.Recipes.Add(WorldLayout.Settings.Read(new[] { "a=food", "makes=bag-7" }));
+        Walk("a gate that opens once Link ate what he cooked");
+        world.Recipes[0]["b"] = "material";
+        Walk("the same without a material", "*");
+        world.Items.Add(new WorldLayout.Item { Key = "bag-8", Set = WorldLayout.Settings.Read(new[] { "name=Nut", "from=octorok" }) });
+        world.Things.Add(new WorldLayout.PlacedThing { Room = "01-00", X = 1, Y = 1, Name = "octorok" });
+        Walk("a material from an enemy, in a room without enemies", "*");
+        facts["01-00"].Enemies = true;
+        Walk("and with enemies");
+        Say("items and recipes are saved", WorldLayout.Parse(world.ToString()).ToString() == world.ToString() && world.ItemCalled("bag-7") == "Pie" && world.IsFood("bag-7") && !world.IsFood("bag-8"));
+        Say("names of items and signals follow", world.FreeItem() == "bag-9" && world.UsesOf("bag-7").Count() == 1);
+
         // day and night
         New(); Room("01-00", 0, 0, "########/#Sd.ae.#/########", "d=door|when=Night", "e=door|when=x", "a=button|sets=x|there=night");
         Walk("a gate that opens at night, and a button that is only there then");

@@ -102,6 +102,7 @@ namespace MinishMaker.Core
             public int R, X, Y, W = 1, H = 1, Near = 1;
             public bool Below, Report = true, Held, Enter, Beaten;
             public Can NeedsOne; // any of these will do
+            public WorldLayout.Settings Cook; // a recipe
             public string Fuse;      // the kinstone piece that this character wants
             public int Found;        // or how many kinstones Link must have found
             public bool Kinstone;    // it is one of those
@@ -431,7 +432,7 @@ namespace MinishMaker.Core
                         break;
                     case "ghost": q.Gives = "sword"; q.Near = 2; break;
                     default:
-                        if (!Abilities.ContainsKey(t.Name) && !Pickups.Contains(t.Name)) continue; // enemies, pots and the like
+                        if (!Abilities.ContainsKey(t.Name) && !Pickups.Contains(t.Name) && WorldLayout.ItemNumber(t.Name) == 0) continue; // enemies, pots and the like
                         q.Gives = t.Name;
                         if (IsGear(t.Name)) q.Name = GearName(t.Name);
                         break;
@@ -448,7 +449,32 @@ namespace MinishMaker.Core
                 targets.Add(new Target { R = number[s.Room], Name = "the cutscene " + s.Name, Scene = s.Name, When = s.Set["when"], Enter = true, Report = false });
             foreach (var s in world.Setups.Where(s => s.Value["beaten"] != "" && number.ContainsKey(s.Key)))
                 targets.Add(new Target { R = number[s.Key], Name = "beating the enemies", Sets = s.Value["beaten"], Enter = true, Beaten = true, Report = false, NeedsOne = Can.Sword | Can.Stick | Can.Bombs | Can.Bow });
+            PlaceItems();
             foreach (var t in targets) t.Room = rooms[t.R].Id;
+        }
+
+        /// <summary>What cooking makes, what enemies leave behind, and the signals of things that Link uses.</summary>
+        void PlaceItems()
+        {
+            const Can weapons = Can.Sword | Can.Stick | Can.Bombs | Can.Bow;
+            foreach (var t in world.Things.Where(t => t.Name == "cook-pot" && number.ContainsKey(t.Room)))
+                foreach (var c in world.Recipes.Where(c => c["makes"] != "" && WorldLayout.RecipeParts.Any(k => c[k] != "")))
+                    targets.Add(new Target { R = number[t.Room], X = t.X, Y = t.Y, Near = 2, Name = Called(c["makes"]) + " from the cooking pot", Gives = c["makes"], Sets = c["sets"], Cook = c, When = t.Set["when"], Needs = new[] { c["when"] }, Report = false });
+            foreach (var i in world.Items)
+            {
+                if (i.Set["sets"] != "") targets.Add(new Target { R = startRoom, X = start.X, Y = start.Y, Name = "using " + i.Name, Enter = true, Want = i.Key, Sets = i.Set["sets"], Report = false });
+                if (i.Set["from"] == "") continue;
+                var from = i.Set["from"];
+                foreach (int r in Enumerable.Range(0, rooms.Count).Where(r => rooms[r].Facts.Enemies && (from == "any" || world.Things.Any(t => t.Room == rooms[r].Id && t.Name == from))))
+                    targets.Add(new Target { R = r, Name = i.Name + " from an enemy", Gives = i.Key, Enter = true, Beaten = true, Report = false, NeedsOne = weapons });
+            }
+        }
+
+        /// <summary>Whether he has found what goes into the pot.</summary>
+        bool HasParts(State s, WorldLayout.Settings recipe)
+        {
+            return WorldLayout.RecipeParts.Select(k => recipe[k]).Where(p => p != "").All(p => p == "food" || p == "material"
+                ? s.Got.Any(g => g != "stick" && WorldLayout.ItemNumber(g) != 0 && world.IsFood(g) == (p == "food")) : s.Got.Contains(p));
         }
 
         /// <summary>The cart waits at one end, and Link hops off past the other one. He can always ride back.</summary>
@@ -498,10 +524,10 @@ namespace MinishMaker.Core
 
         static int Rupees(string v) { int n; return int.TryParse(v, out n) ? Math.Max(0, Math.Min(999, n)) : 0; }
 
-        static string Called(string item)
+        string Called(string item)
         {
             string[] names;
-            return WorldTables.Names.TryGetValue(item, out names) ? names[0] : item;
+            return world.ItemCalled(item) ?? (WorldTables.Names.TryGetValue(item, out names) ? names[0] : item);
         }
 
         /// <summary>A quest: where Link hears of it, and where it ends.</summary>
@@ -862,6 +888,7 @@ namespace MinishMaker.Core
         bool CanDo(State s, Target t)
         {
             if (!s.Been[t.R] || (t.NeedsOne != 0 && (t.NeedsOne & s.Can) == 0) || (t.NeedsToo & ~s.Can) != 0) return false;
+            if (t.Cook != null && !s.Rich && !HasParts(s, t.Cook)) return false;
             if (!CanPay(s, t) || !t.Needs.All(n => SignalOn(s, n))) return false;
             if (!SignalOn(s, t.When) && !(t.Who != null && s.Away.Contains(t.Room + Key(t.Who)))) return false;
             if (!HasKinstones(s, t)) return false;

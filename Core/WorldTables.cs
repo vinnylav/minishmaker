@@ -95,6 +95,38 @@ namespace MinishMaker.Core
             { "stick", 0 }, { "apple", 1 }, { "mushroom", 2 }, { "meat", 3 }, { "wood", 4 }, { "stone", 5 }, { "herb", 6 },
         };
 
+        // the ready-made things of the Bag: the name, how many quarters of a heart and seeds of stamina, and the line on the Bag page
+        public static readonly Dictionary<string, string[]> Ready = new Dictionary<string, string[]>
+        {
+            { "stick", new[] { "Stick", "0", "0", "" } }, { "apple", new[] { "Apple", "4", "0", "Apple: restores 1 heart." } },
+            { "mushroom", new[] { "Mushroom", "2", "8", "Mushroom: half a heart, full stamina." } },
+            { "meat", new[] { "Roasted Meat", "12", "0", "Roasted Meat: restores 3 hearts." } },
+            { "wood", new[] { "Wood", "0", "0", "Wood: good for building and fires." } },
+            { "stone", new[] { "Stone", "0", "0", "Stone: someone will have a use for it." } },
+            { "herb", new[] { "Herb", "0", "0", "Herb: a cook would want this." } },
+        };
+
+        // and their pictures, 16 digits for each row
+        public static readonly Dictionary<string, string> ReadyPictures = new Dictionary<string, string>
+        {
+           
+            { "stick", "0000000000006600000006000006886000006260006877600006276006877600000066766877600000000067877600000000006877600000000006877600000000006877600000000006877600000000006877600000000006877600000000000677600000000000067600000000000000600000000000000000000000000000" },
+            { "apple", "00000000000000000000000111111000000000111888810000000011177771000000011117111000000115511441100000155544444441000015E444444431000155E444444333100155444444333210015444444433221001444344433322100014333433322100001333333322210000011331122110000000011001100000" },
+            { "mushroom", "00000000000000000000000000000000000066666666000000064444E3336000006444433333260006444EE33322226006443E3332E222600643333222E2226006333322222222600068888888888600000688888888600000006EE99886000000006E9998860000000006998860000000000698886000000000006666000000" },
+            { "meat", "000000000000000000000FFF00000000000FF888FF00000000F8999777F000000F899877711F00000F898777111F00000F877771111F00000F777711111F00000F777111111F00000F771111111F000000F1111111EF0000000FF111FFDEF0F000000FFF00FDEFEF00000000000FDEEF00000000000FEDF0000000000000FF00" },
+            { "wood", "0000000000000000000000000000000000000000000000000000000000000000006666666666660006117777777999600677777711999986067777777799788606771111779978860677777777998886061177777798888606777777111888600066666666666600000000000000000000000000000000000000000000000000" },
+            { "stone", "000000000000000000000000000000000000000000000000000000000000000000000FFFFFF00000000FFDDDDCCFF00000FDDDDDACCCBF0000FDDDCCAACBBF000FDDDCCCCABBBBF00FDDCCCCBBABAAF00FCCCCCBBABAAAF000FCCBBBBBAAAF0000FCBBBBAAAAAF00000FFBBAAAAFF00000000FFFFFF000000000000000000000" },
+            { "herb", "0000000111000000000000155410000000000015241000000000015524210000000001542421000000000154222100000000101422111110001151142244333101555331144332211553332213332221013322211111111000112111100000000000101110000000000000111000000000000011100000000000000100000000" },
+        };
+
+        public static readonly Dictionary<string, int> ReadyColors = new Dictionary<string, int>
+        {
+            { "stick", 4 }, { "apple", 0 }, { "mushroom", 4 }, { "meat", 4 }, { "wood", 4 }, { "stone", 4 }, { "herb", 2 },
+        };
+
+        // the colors that a picture of an item can have. The first one is see-through
+        public static readonly Dictionary<int, string> ItemColors = new Dictionary<int, string> { { 0, "40b088 701810 a02818 d04020 f85010 f8b848 f88810 f8b828 f8e038 f8f860 706060 988888 c0b0b0 e8d8d8 f8f8f8 000000" }, { 2, "108058 187818 20a818 30d018 48f018 c0f890 880890 b038c8 d068e8 d0a0f8 608070 88a098 b0c0c0 d0e8e0 f8f8f8 000000" }, { 4, "40b088 785000 b88018 e8b820 f8e828 f8f890 704810 a07840 d0b088 f8e0b8 686858 909078 c0c0a8 e8e8d0 f8f8f8 000000" } };
+
         // what one is called, and several
         public static readonly Dictionary<string, string[]> Names = new Dictionary<string, string[]>
         {
