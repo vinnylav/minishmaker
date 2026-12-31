@@ -51,6 +51,9 @@ Selecting many rooms (World window): use Box select or Lasso select, or hold Shi
 - Drawing map: "Auto edges". Pick a path, water or cliff tile and draw, and the edges and corners follow. Cliff tiles draw high ground with walls, plain ground clears paths and water away, and Shift takes away what the tile draws. It works with the paint bucket too. Turn it off to change single tiles on top.
 - Auto edges learns from you: finish a patch by hand, pick Select, drag a box around it and press "Learn from this". From then on that tile draws with your edges, corners and middle. Lessons are kept in the project (AutoEdges.txt). "Forget the last lesson" takes one back. Hills can't be learned yet.
 - Auto edges: the dark grass of South Hyrule Field has round corners, a full bottom edge and tufts in the middle. The size bar shows that a hill needs at least 4 by 4.
+- Auto edges learned the game's cliffs again, as levels: hills come out closer to the original rooms, with the right pieces where walls meet and end. "Wall: 1 2 3 4" above the map sets how tall a hill's wall is.
+- "Learn from this" takes hills too: finish a hill by hand, select it with some ground around it, and from then on hills are drawn with its cliffs, corners and wall height.
+- Paint bucket: it is a tool of its own now, with its own "Auto edges" switch above the map. On, the fill gets edges and corners. Off, it fills with the tile as it is.
 - World window: "Fill rooms" gives rough strokes their edges and corners, and turns cliff strokes into high ground with walls. The "Auto edges" button there turns this off.
 - New look: dark or light (View > Look), for every window. Every original menu, button, editor and shortcut is still there.
 - The drawing tools are in a strip on the left, and the bar above the map shows only what the picked tool can do. "Show", at the top right, has collision, marks, a grid and the sketch with its settings.
