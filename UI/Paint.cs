@@ -227,8 +227,8 @@ namespace MinishMaker.UI
                 if (layer == 1 ? top : bottom)
                     CopyTiles(mapLayers[layer - 1], looks[layer - 1], drawn.Where(c => c.Layer == layer), w);
             foreach (var b in looks.SelectMany(l => l.Values)) b.Dispose();
-            if (top) Project.Instance.AddPendingChange(new Bg1DataChange(currentArea, currentRoom.Index));
-            if (bottom) Project.Instance.AddPendingChange(new Bg2DataChange(currentArea, currentRoom.Index));
+            if (top) Project.Instance.AddPendingChange(currentRoom.DrawingChange(1));
+            if (bottom) Project.Instance.AddPendingChange(currentRoom.DrawingChange(2));
             if (marks.Count > 0) worldWindow.MarkClimb(currentArea, currentRoom.Index, marks.Select(c => new KeyValuePair<Point, bool>(new Point(c.At % w, c.At / w), c.New == 1)));
             if (top || bottom) UpdateViewLayer(viewLayer); else mapGridBox.Invalidate();
             return count;
@@ -257,7 +257,7 @@ namespace MinishMaker.UI
 
         History HistoryNow()
         {
-            string key = currentArea + "-" + currentRoom.Index;
+            string key = currentArea + "-" + currentRoom.Index + "-" + currentRoom.Phase;
             History h;
             if (!histories.TryGetValue(key, out h)) histories[key] = h = new History();
             return h;

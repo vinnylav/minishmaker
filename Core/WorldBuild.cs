@@ -19,6 +19,17 @@ namespace MinishMaker.Core
         public List<int[]> Climb = new List<int[]>();  // layer, x, y, height, whether there is ground at the top
         public List<KeyValuePair<WorldLayout.PlacedThing, int>> Things = new List<KeyValuePair<WorldLayout.PlacedThing, int>>(); // and their flags
         public int Key { get { return Area << 8 | Room; } }
+        /// <summary>The other drawings that a signal turns on. They only have tiles and walls of their own.</summary>
+        public List<BuiltRoom> Phases = new List<BuiltRoom>();
+        public int Phase = 1;
+        public string Signal = "";
+        public int When; // the number of the signal
+        public bool Live;  // it changes while Link is there, and not only once he comes back
+        /// <summary>All drawings, its own first.</summary>
+        public IEnumerable<BuiltRoom> Views { get { return new[] { this }.Concat(Phases); } }
+        public BuiltRoom View(int i) { return i == 0 ? this : Phases[i - 1]; }
+        /// <summary>This drawing as the game's lists say it: a bit for each phase, and 0 for all of them.</summary>
+        public int Bit { get { return 1 << Phase - 1; } }
     }
 
     /// <summary>
@@ -69,8 +80,8 @@ namespace MinishMaker.Core
         public static string IdOf(int key) { return (key >> 8).ToString("X2") + "-" + (key & 0xFF).ToString("X2"); }
 
         /// <summary>Reads the project from its folder. Layout is changed on the way, so pass one that nothing else uses.
-        /// Play is the room to start in, or -1 for the start on the World board. Spot is where in it, or null to pick a place.</summary>
-        public WorldBuild(string folder, WorldLayout layout, byte[] rom, Func<int, string> name, int play = -1, Point? spot = null)
+        /// Play is the room to start in, or -1 for the start on the World board. Spot is where in it, or null to pick a place, and Phase which phase of it.</summary>
+        public WorldBuild(string folder, WorldLayout layout, byte[] rom, Func<int, string> name, int play = -1, Point? spot = null, int phase = 1)
         {
             Layout = layout;
             this.rom = rom;
@@ -92,7 +103,7 @@ namespace MinishMaker.Core
                 if (!Rooms.ContainsKey(key)) Add(key, null);
             }
             if (play >= 0 && !Rooms.ContainsKey(play)) Add(play, null);
-            PickStart(play, spot);
+            PickStart(play, spot, phase);
             foreach (var m in Rooms.Values) m.Exits.RemoveAll(t => !Rooms.ContainsKey(t[6] << 8 | t[7]));
 
             Story = new WorldStory(this);
@@ -287,6 +298,20 @@ namespace MinishMaker.Core
             for (int i = 0; i + 20 <= warps.Length && U16(warps, i) != 0xFFFF; i += 20)
                 m.Exits.Add(new[] { U16(warps, i), U16(warps, i + 2), U16(warps, i + 4), U16(warps, i + 6), U16(warps, i + 8) }
                     .Concat(warps.Skip(i + 10).Take(6).Select(b => (int)b)).Concat(new[] { U16(warps, i + 16), warps[i + 18], warps[i + 19] }).ToArray());
+            SortedDictionary<int, WorldLayout.Settings> phases;
+            if (Layout.Phases.TryGetValue(IdOf(key), out phases))
+                foreach (var o in phases)
+                {
+                    var phase = name(key) + ": phase " + o.Key + " is left out, because ";
+                    if (o.Key < 2 || o.Key > WorldLayout.MostPhases || o.Value["when"].Trim() == "") { Notes.Add(phase + "no signal turns it on."); continue; }
+                    if (m.Picture != null) { Notes.Add(phase + "this room is one big picture."); continue; }
+                    var v = new BuiltRoom { Area = m.Area, Room = m.Room, W = m.W, H = m.H, Phase = o.Key, Signal = o.Value["when"], Live = o.Value["wait"] != "1" };
+                    byte[] under = saved("phase" + o.Key + "bg2Data"), over = saved("phase" + o.Key + "bg1Data");
+                    v.Bg2 = under == null ? m.Bg2 : Grid(Unpack(under, 0), m.W, m.H);
+                    v.Bg1 = over == null ? m.Bg1 : Grid(Unpack(over, 0), m.W, m.H);
+                    if (v.Bg1 == null || v.Bg2 == null) Notes.Add(phase + "its drawing does not match the room's size.");
+                    else m.Phases.Add(v);
+                }
             return m;
         }
 
@@ -300,34 +325,38 @@ namespace MinishMaker.Core
 
         readonly Dictionary<int, int> floors = new Dictionary<int, int>();
 
-        bool Open(int key, int x, int y)
+        /// <summary>Whether this is open ground in one of the room's drawings, by its place in Views.</summary>
+        bool Open(int key, int x, int y, int view = 0)
         {
             BuiltRoom m;
             if (!Rooms.TryGetValue(key, out m) || x < 0 || y < 0 || x >= m.W || y >= m.H) return false;
             if (m.Picture != null) return m.Picture[y * m.W + x] == 0;
-            int floor;
-            if (!floors.TryGetValue(key, out floor)) floors[key] = floor = Floor(m);
+            m = m.View(view);
+            int floor, which = key << 4 | view;
+            if (!floors.TryGetValue(which, out floor)) floors[which] = floor = Floor(m);
             return Types(m.Area, floor) == null || BlocksTile(m.Area, floor, (floor == 2 ? m.Bg2 : m.Bg1)[y * m.W + x]) == 0;
         }
 
-        void PickStart(int play, Point? spot)
+        void PickStart(int play, Point? spot, int phase)
         {
             int board = Layout.StartRoom != null ? KeyOf(Layout.StartId) : -1;
             int key = play >= 0 ? play : board;
             if (key < 0) throw new InvalidOperationException("There is no start yet. Right-click a room on the World board and choose \"Start the game here\".");
             if (!Rooms.TryGetValue(key, out StartRoom)) throw new InvalidOperationException(Notes.LastOrDefault(n => n.StartsWith(name(key))) ?? name(key) + " can't be built.");
             var m = StartRoom;
+            int view = play < 0 ? 0 : Math.Max(0, m.Views.ToList().FindIndex(v => v.Phase == phase));
             bool own = key == board && spot == null;
             var s = spot ?? (own ? new Point(Layout.StartX, Layout.StartY) : new Point(m.W / 2, m.H / 2));
             if (own && m.Picture == null && s.X > 0 && s.Y > 0 && s.X < m.W - 1 && s.Y < m.H - 1)
             {
-                int floor = Floor(m), tile = (floor == 2 ? m.Bg2 : m.Bg1)[s.Y * m.W + s.X];
+                var drawn = m.View(view);
+                int floor = Floor(drawn), tile = (floor == 2 ? drawn.Bg2 : drawn.Bg1)[s.Y * m.W + s.X];
                 if (BlocksTile(m.Area, floor, tile) == Water) { Pool = key; Start = s; return; } // Link swims there, and hops out over the edge
             }
             var near = new List<int[]>();
             for (int y = 1; y < m.H - 1; y++)
                 for (int x = 1; x < m.W - 1; x++)
-                    if (Open(key, x, y)) near.Add(new[] { Math.Abs(x - s.X) + Math.Abs(y - s.Y), x, y });
+                    if (Open(key, x, y, view)) near.Add(new[] { Math.Abs(x - s.X) + Math.Abs(y - s.Y), x, y });
             var best = Least(near);
             if (best == null) Notes.Add(name(key) + ": there is no open ground, so Link may be stuck.");
             else
@@ -381,7 +410,8 @@ namespace MinishMaker.Core
                     if (c[1] < 0) throw new InvalidOperationException(name(m.Key) + ": there are too many chests in this part of the game.");
                     seen.Add(bank | c[1]);
                 }
-            foreach (var m in sorted)
+            var known = new Dictionary<string, int>(); // the same wall in another phase stays open there too
+            foreach (var m in sorted.SelectMany(r => r.Views))
                 for (int number = 1; number <= 2; number++)
                 {
                     int layer = number == 1 ? 2 : 1;
@@ -393,8 +423,12 @@ namespace MinishMaker.Core
                             Point d;
                             int t = g[y * m.W + x];
                             if (t >= kinds.Length || !BombWalls.TryGetValue(kinds[t], out d)) continue;
-                            int flag = m.Walls.Count < 12 ? FreeFlag(Flags(m.Area)) : -1;
+                            var same = m.Key + " " + x + " " + y + " " + number + " " + kinds[t];
+                            int flag;
+                            if (m.Walls.Count >= 12) flag = -1;
+                            else if (!known.TryGetValue(same, out flag)) flag = FreeFlag(Flags(m.Area));
                             if (flag < 0) { Notes.Add(At(m.Key, x, y) + ": this wall can't be bombed, because there are too many."); continue; }
+                            known[same] = flag;
                             int front = BlocksTile(m.Area, layer, g[(y + d.Y) * m.W + x + d.X]);
                             m.Walls.Add(new[] { x, y, number, flag, d.X, d.Y, front != 15 && front != 255 ? 1 : 0 });
                         }
@@ -456,20 +490,25 @@ namespace MinishMaker.Core
         {
             foreach (var climb in Layout.Climb)
             {
-                BuiltRoom m;
-                int key = KeyOf(climb.Key), stuck = 0;
-                if (!Rooms.TryGetValue(key, out m)) continue;
-                int floor = Floor(m);
-                var marked = new HashSet<Point>(climb.Value.Where(t => t.X >= 0 && t.Y >= 0 && t.X < m.W && t.Y < m.H));
-                foreach (var t in marked.Where(t => !marked.Contains(new Point(t.X, t.Y - 1))).OrderBy(t => t.X).ThenBy(t => t.Y))
+                BuiltRoom own;
+                int key = KeyOf(climb.Key);
+                if (!Rooms.TryGetValue(key, out own)) continue;
+                foreach (var m in own.Views)
                 {
-                    int n = 1;
-                    while (marked.Contains(new Point(t.X, t.Y + n))) n++;
-                    bool top = t.Y > 0 && BlocksTile(m.Area, floor, (floor == 2 ? m.Bg2 : m.Bg1)[(t.Y - 1) * m.W + t.X]) == 0;
-                    if (!top) stuck++;
-                    m.Climb.Add(new[] { floor == 2 ? 1 : 2, t.X, t.Y, n, top ? 1 : 0 });
+                    int floor = Floor(m), stuck = 0;
+                    Func<Point, bool> open = t => BlocksTile(m.Area, floor, (floor == 2 ? m.Bg2 : m.Bg1)[t.Y * m.W + t.X]) == 0;
+                    var marked = new HashSet<Point>(climb.Value.Where(t => t.X >= 0 && t.Y >= 0 && t.X < m.W && t.Y < m.H));
+                    if (own.Phases.Count > 0) marked.RemoveWhere(t => open(t)); // only where this drawing has a wall
+                    foreach (var t in marked.Where(t => !marked.Contains(new Point(t.X, t.Y - 1))).OrderBy(t => t.X).ThenBy(t => t.Y))
+                    {
+                        int n = 1;
+                        while (marked.Contains(new Point(t.X, t.Y + n))) n++;
+                        bool top = t.Y > 0 && open(new Point(t.X, t.Y - 1));
+                        if (!top) stuck++;
+                        own.Climb.Add(new[] { floor == 2 ? 1 : 2, t.X, t.Y, n, top ? 1 : 0, own.Phases.Count > 0 ? m.Bit : 0 });
+                    }
+                    if (stuck > 0 && m == own) Notes.Add(name(key) + ": " + stuck + " climbable columns have no open ground at the top, so Link can only climb back down.");
                 }
-                if (stuck > 0) Notes.Add(name(key) + ": " + stuck + " climbable columns have no open ground at the top, so Link can only climb back down.");
             }
         }
 
@@ -494,68 +533,105 @@ namespace MinishMaker.Core
         }
 
         /// <summary>The tile itself, or open ground up to three tiles away: the game's own doors are solid tiles.</summary>
-        Point? Nearest(int key, int x, int y)
+        Point? Nearest(int key, int x, int y) { return Nearest(key, x, y, 0); }
+
+        Point? Nearest(int key, int x, int y, params int[] views)
         {
             var near = new List<int[]>();
             for (int i = -3; i <= 3; i++)
                 for (int j = -3; j <= 3; j++)
-                    if (Math.Abs(i) + Math.Abs(j) <= 3 && Open(key, x + i, y + j)) near.Add(new[] { Math.Abs(i) + Math.Abs(j), j < 0 ? 1 : 0, Math.Abs(i), x + i, y + j });
+                    if (Math.Abs(i) + Math.Abs(j) <= 3 && views.All(v => Open(key, x + i, y + j, v))) near.Add(new[] { Math.Abs(i) + Math.Abs(j), j < 0 ? 1 : 0, Math.Abs(i), x + i, y + j });
             var best = Least(near);
             return best == null ? (Point?)null : new Point(best[3], best[4]);
         }
 
-        /// <summary>One end of an entrance: its tile, and where Link comes out if that is not the tile itself.</summary>
-        class End { public Point At; public Point? Front; public int Face; }
+        /// <summary>One end of an entrance: its tile, and where Link comes out if that is not the tile itself. Bits are the phases that it is in, or 0 for all.</summary>
+        class End { public Point At; public Point? Front; public int Face, View, Bits; }
 
-        End EndOf(int number, int key, int x, int y, bool ring)
+        /// <summary>The drawings that have this end of an entrance. Without a phase of its own, an end on a tile that only some drawings have as open
+        /// ground is only there in those.</summary>
+        int[] InPhases(int key, int x, int y, int phase)
         {
-            var wall = ring || Open(key, x, y) ? null : Least(Rooms[key].Walls.Where(q => Math.Abs(q[0] - x) <= 1 && Math.Abs(q[1] - y) <= 1)
+            var all = Rooms[key].Views.ToList();
+            var chosen = all.Count > 1 ? Enumerable.Range(0, all.Count).Where(i => all[i].Phase == phase).ToArray() : new int[0];
+            if (chosen.Length == 0) chosen = Enumerable.Range(0, all.Count).Where(i => Open(key, x, y, i)).ToArray();
+            return chosen.Length == 0 ? Enumerable.Range(0, all.Count).ToArray() : chosen;
+        }
+
+        /// <summary>Open ground in all of these drawings, or at least in the first of them.</summary>
+        Point? NearIn(int key, int x, int y, int[] views) { return Nearest(key, x, y, views) ?? Nearest(key, x, y, views[0]); }
+
+        End EndOf(int number, int key, int x, int y, bool ring, int phase)
+        {
+            var views = InPhases(key, x, y, phase);
+            var room = Rooms[key];
+            int bits = views.Length == room.Phases.Count + 1 ? 0 : views.Sum(i => room.View(i).Bit);
+            var wall = ring || Open(key, x, y, views[0]) ? null : Least(room.View(views[0]).Walls.Where(q => Math.Abs(q[0] - x) <= 1 && Math.Abs(q[1] - y) <= 1)
                 .Select(q => new[] { Math.Abs(q[0] - x) + Math.Abs(q[1] - y) }.Concat(q).ToArray()));
             if (wall != null) // the way in stays on the wall, and Link comes out in front of it
             {
                 int wx = wall[1], wy = wall[2], dx = wall[5], dy = wall[6];
-                var front = wall[7] == 1 ? new Point(wx + dx, wy + dy) : Nearest(key, wx + dx, wy + dy);
-                if (front != null) return new End { At = new Point(wx, wy), Front = front, Face = dy == 1 ? 4 : dy == -1 ? 0 : dx == -1 ? 6 : 2 };
+                var front = wall[7] == 1 ? new Point(wx + dx, wy + dy) : NearIn(key, wx + dx, wy + dy, views);
+                if (front != null) return new End { At = new Point(wx, wy), Front = front, Face = dy == 1 ? 4 : dy == -1 ? 0 : dx == -1 ? 6 : 2, View = views[0], Bits = bits };
             }
-            var spot = Nearest(key, x, y);
+            var spot = NearIn(key, x, y, views);
             if (spot == null) { Notes.Add("Entrance " + number + " is left out, because there is no open ground near its end in " + name(key) + "."); return null; }
-            return new End { At = spot.Value };
+            return new End { At = spot.Value, View = views[0], Bits = bits };
         }
 
         void FindDoors()
         {
-            var taken = new HashSet<string>();
+            var taken = new Dictionary<string, List<int>>(); // the phases of what is on a tile already
             for (int i = 0; i < Layout.Doors.Count; i++)
             {
                 var d = Layout.Doors[i];
                 int a = KeyOf(d.From), b = KeyOf(d.To);
                 if (!Rooms.ContainsKey(a) || !Rooms.ContainsKey(b)) { Notes.Add("Entrance " + (i + 1) + " is left out, because one of its rooms is not in the game."); continue; }
-                End from = EndOf(i + 1, a, d.FromX, d.FromY, d.Ring), to = EndOf(i + 1, b, d.ToX, d.ToY, d.Ring);
+                End from = EndOf(i + 1, a, d.FromX, d.FromY, d.Ring, d.Phase), to = EndOf(i + 1, b, d.ToX, d.ToY, d.Ring, d.ToPhase);
                 if (from == null || to == null) continue;
                 Way(taken, d, i + 1, a, from, b, to);
                 if (d.TwoWay) Way(taken, d, i + 1, b, to, a, from);
             }
         }
 
-        void Way(HashSet<string> taken, WorldLayout.Door d, int number, int k, End from, int to, End end)
+        void Way(Dictionary<string, List<int>> taken, WorldLayout.Door d, int number, int k, End from, int to, End end)
         {
-            if (!taken.Add(k + " " + from.At.X + " " + from.At.Y)) { Notes.Add("Entrance " + number + " is left out in " + name(k) + ", because another entrance is on the same tile."); return; }
+            List<int> others;
+            var place = k + " " + from.At.X + " " + from.At.Y;
+            if (!taken.TryGetValue(place, out others)) taken[place] = others = new List<int>();
+            if (others.Any(o => o == 0 || from.Bits == 0 || (o & from.Bits) != 0)) { Notes.Add("Entrance " + number + " is left out in " + name(k) + ", because another entrance is on the same tile."); return; }
+            others.Add(from.Bits);
             int x = from.At.X * 16 + 8, y = from.At.Y * 16 + 8, tx = end.At.X, ty = end.At.Y;
             if (d.Ring)
             {
-                Rings.Add(new[] { k >> 8, k & 0xFF, x, y, to >> 8, to & 0xFF, tx * 16 + 8, ty * 16 + 8 });
-                if (!d.TwoWay) Rings.Add(new[] { to >> 8, to & 0xFF, tx * 16 + 8, ty * 16 + 8, 0, 0, 0, 0 }); // the far end only sets Link down
+                Rings.Add(new[] { k >> 8, k & 0xFF, x, y, to >> 8, to & 0xFF, tx * 16 + 8, ty * 16 + 8, from.Bits, end.Bits });
+                if (!d.TwoWay) Rings.Add(new[] { to >> 8, to & 0xFF, tx * 16 + 8, ty * 16 + 8, 0, 0, 0, 0, end.Bits, 0 }); // the far end only sets Link down
                 return;
             }
             var m = Rooms[to];
             int face = 4;
             var edge = Least(new[] { new[] { ty, 4 }, new[] { m.H - 1 - ty, 0 }, new[] { m.W - 1 - tx, 6 }, new[] { tx, 2 } });
             if (end.Front != null) { tx = end.Front.Value.X; ty = end.Front.Value.Y; face = end.Face; }
-            else if (edge[0] <= 2) face = Open(to, tx, ty) ? edge[1] : 4; // beside the edge, look into the room
+            else if (edge[0] <= 2) face = Open(to, tx, ty, end.View) ? edge[1] : 4; // beside the edge, look into the room
             else // face the way out: down, up, left or right
                 foreach (var w in new[] { new[] { 4, 0, 1 }, new[] { 0, 0, -1 }, new[] { 6, -1, 0 }, new[] { 2, 1, 0 } })
-                    if (Open(to, tx + w[1], ty + w[2])) { face = w[0]; break; }
-            Doors.Add(new[] { k >> 8, k & 0xFF, to >> 8, to & 0xFF, x, y, tx * 16 + 8, ty * 16 + 8, face });
+                    if (Open(to, tx + w[1], ty + w[2], end.View)) { face = w[0]; break; }
+            Doors.Add(new[] { k >> 8, k & 0xFF, to >> 8, to & 0xFF, x, y, tx * 16 + 8, ty * 16 + 8, face, from.Bits, end.Bits });
+        }
+
+        /// <summary>Where it is open from and up to where, for each stretch. The end is not in it.</summary>
+        static List<Point> Stretches(int lo, int hi, Func<int, bool> open)
+        {
+            var found = new List<Point>();
+            for (int i = lo, from = None; i <= hi; i++)
+            {
+                bool on = i < hi && open(i);
+                if (on && from == None) from = i;
+                if (on || from == None) continue;
+                found.Add(new Point(from, i));
+                from = None;
+            }
+            return found;
         }
 
         /// <summary>The parts of each shared edge that are open ground on both sides.</summary>
@@ -571,17 +647,21 @@ namespace MinishMaker.Core
                     int lo = east ? Math.Max(a.Y, b.Y) : Math.Max(a.X, b.X), hi = east ? Math.Min(a.Y + a.H, b.Y + b.H) : Math.Min(a.X + a.W, b.X + b.W);
                     int a0 = east ? a.Y : a.X, b0 = east ? b.Y : b.X, back = (east ? a.W : a.H) * 16 - 8, ka = KeyOf(a.Id), kb = KeyOf(b.Id);
                     if (hi <= lo) continue;
-                    bool any = false;
-                    for (int i = lo, from = None; i <= hi; i++)
+                    // For each phase of the one with each of the other.
+                    BuiltRoom ma = Rooms[ka], mb = Rooms[kb];
+                    var pairs = (from p in Enumerable.Range(0, ma.Phases.Count + 1) from q in Enumerable.Range(0, mb.Phases.Count + 1) select new
                     {
-                        bool open = i < hi && (east ? Open(ka, a.W - 1, i - a0) && Open(kb, 0, i - b0) : Open(ka, i - a0, a.H - 1) && Open(kb, i - b0, 0));
-                        if (open && from == None) from = i;
-                        if (open || from == None) continue;
-                        Joins.Add(new[] { ka >> 8, ka & 0xFF, east ? 1 : 2, kb >> 8, kb & 0xFF, (from - a0) * 16, (i - a0) * 16, (a0 - b0) * 16, 8 });
-                        Joins.Add(new[] { kb >> 8, kb & 0xFF, east ? 3 : 0, ka >> 8, ka & 0xFF, (from - b0) * 16, (i - b0) * 16, (b0 - a0) * 16, back });
-                        from = None;
-                        any = true;
-                    }
+                        A = ma.Phases.Count > 0 ? ma.View(p).Bit : 0, B = mb.Phases.Count > 0 ? mb.View(q).Bit : 0,
+                        Runs = Stretches(lo, hi, i => east ? Open(ka, a.W - 1, i - a0, p) && Open(kb, 0, i - b0, q) : Open(ka, i - a0, a.H - 1, p) && Open(kb, i - b0, 0, q))
+                    }).ToList();
+                    if (pairs.All(p => p.Runs.SequenceEqual(pairs[0].Runs))) pairs = new[] { new { A = 0, B = 0, Runs = pairs[0].Runs } }.ToList();
+                    bool any = pairs.Any(p => p.Runs.Count > 0);
+                    foreach (var p in pairs)
+                        foreach (var run in p.Runs)
+                        {
+                            Joins.Add(new[] { ka >> 8, ka & 0xFF, east ? 1 : 2, kb >> 8, kb & 0xFF, (run.X - a0) * 16, (run.Y - a0) * 16, (a0 - b0) * 16, 8, p.A, p.B });
+                            Joins.Add(new[] { kb >> 8, kb & 0xFF, east ? 3 : 0, ka >> 8, ka & 0xFF, (run.X - b0) * 16, (run.Y - b0) * 16, (b0 - a0) * 16, back, p.B, p.A });
+                        }
                     if (!any) Notes.Add(name(ka) + " and " + name(kb) + " touch, but no spot is open ground on both sides, so you can't cross.");
                 }
         }

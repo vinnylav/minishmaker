@@ -7,6 +7,7 @@ Download `MinishMaker-World.zip` below, unpack it anywhere and run `MinishMaker.
 - World board: arrange every room on one big map, connect rooms, and rough in roads, water, cliffs and forests
 - Drawing tools: brush sizes, paint bucket, select, copy and paste, undo, stamps, and edges and trees that draw themselves
 - Things to place: characters with your own words, enemies, chests, gates, puzzles, shops, minigames, bosses and whole dungeons
+- Phases: more than one drawing of the same room, switched by a signal, such as before and after a flood
 - Your own quests, cutscenes, items and cooking recipes
 - Kinstones, wind crests, the ocarina, and day and night
 - "Walk through the world" lists what Link can't reach and where he can get stuck

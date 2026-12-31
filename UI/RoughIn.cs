@@ -368,6 +368,7 @@ namespace MinishMaker.UI
         internal string FillRooms(IEnumerable<PlacedRoom> into, Func<Point, bool> where)
         {
             if (!world.Rough.Keys.Any(where ?? (t => true))) return "Paint some strokes first: pick Road, Water, Cliff, Ground or Forest, and drag on the " + (where == null ? "board." : "map.");
+            main.FirstPhase();
             var state = world.ToString();
             var cells = new List<Filled>();
             var done = new List<Point>();
@@ -494,7 +495,7 @@ namespace MinishMaker.UI
                 var room = Loaded(group.Key.Area, group.Key.Room);
                 if (room == null || room.roomSize.X != group.Key.W) continue; // resized since then
                 int size = room.roomSize.X * room.roomSize.Y;
-                foreach (var c in group)
+                using (room.InPhase(1)) foreach (var c in group)
                     if (c.At < size && room.GetTileData(c.Layer, c.At * 2) == (back ? c.New : c.Old)) // leave later drawing alone
                         room.SetTileData(c.Layer, c.At * 2, back ? c.Old : c.New);
                 Project.Instance.AddPendingChange(new Bg2DataChange(group.Key.Area, group.Key.Room));

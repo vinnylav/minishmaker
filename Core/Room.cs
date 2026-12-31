@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Imaging;
+using System.Linq;
 using System.Windows.Forms;
 using MinishMaker.Utilities;
 
@@ -59,6 +60,62 @@ namespace MinishMaker.Core
         private byte[] bg2RoomData;
         private byte[] bg1RoomData;
         private byte[] picture;
+        private readonly Dictionary<int, byte[][]> drawings = new Dictionary<int, byte[][]>(); // the top and bottom layer of the phases that don't show
+        private int area;
+
+        /// <summary>Which of the room's phases the tiles here are of, to look at and to draw in. 1 is the room's own drawing.</summary>
+        public int Phase { get; private set; } = 1;
+
+        /// <summary>Shows another phase of the room, see WorldLayout.Phases. One that was never drawn starts as a copy of the room's own drawing.</summary>
+        public void ShowPhase(int phase)
+        {
+            if (!Loaded || phase == Phase) return;
+            var layers = LayersOf(phase);
+            drawings[Phase] = new[] { bg1RoomData, bg2RoomData };
+            drawings.Remove(phase);
+            bg1RoomData = layers[0];
+            bg2RoomData = layers[1];
+            Phase = phase;
+        }
+
+        private byte[][] LayersOf(int phase)
+        {
+            byte[][] layers;
+            if (phase == Phase) return new[] { bg1RoomData, bg2RoomData };
+            if (drawings.TryGetValue(phase, out layers)) return layers;
+            var own = LayersOf(1);
+            layers = new byte[2][];
+            for (int l = 1; l <= 2; l++)
+                layers[l - 1] = Project.Instance.GetSavedData(Project.Instance.FileOf(area, Index, ChangeTypes.PhaseDataChange.TypeOf(phase, l)), true) ?? (byte[])own[l - 1].Clone();
+            return drawings[phase] = layers;
+        }
+
+        /// <summary>Makes a phase that looks like the one that shows, and shows it.</summary>
+        public void AddPhase(int phase)
+        {
+            drawings[phase] = new[] { (byte[])bg1RoomData.Clone(), (byte[])bg2RoomData.Clone() };
+            ShowPhase(phase);
+            foreach (int layer in new[] { 1, 2 })
+                if (layer == 1 ? bg1Exists : bg2Exists) Project.Instance.AddPendingChange(DrawingChange(layer));
+        }
+
+        /// <summary>What to tell the project after drawing on a layer of the phase that shows.</summary>
+        public ChangeTypes.Change DrawingChange(int layer) { return ChangeTypes.PhaseDataChange.Of(area, Index, Phase, layer); }
+
+        /// <summary>For work on the room's own drawing: it is there until this is disposed, whichever phase shows now.</summary>
+        public IDisposable InPhase(int phase)
+        {
+            var back = new Back { Room = this, Phase = Phase };
+            ShowPhase(phase);
+            return back;
+        }
+
+        private class Back : IDisposable
+        {
+            public Room Room;
+            public int Phase;
+            public void Dispose() { Room.ShowPhase(Phase); }
+        }
         private bool bg2Exists = false;
         private bool bg1Exists = false;
 
@@ -82,6 +139,9 @@ namespace MinishMaker.Core
         public void LoadRoom(int areaIndex)
         {
             metadata = new RoomMetaData(areaIndex, this.Index, fromRom);
+            area = areaIndex;
+            Phase = 1;
+            drawings.Clear();
 
             //build tileset using tile addrs from room metadata
             tset = metadata.GetTileSet();
@@ -463,9 +523,9 @@ namespace MinishMaker.Core
             switch (type)
             {
                 case DataType.bg1Data:
-                    return metadata.CompressBG1(ref data, bg1RoomData);
+                    return metadata.CompressBG1(ref data, LayersOf(1)[0]);
                 case DataType.bg2Data:
-                    return metadata.CompressBG2(ref data, bg2RoomData);
+                    return metadata.CompressBG2(ref data, LayersOf(1)[1]);
                 case DataType.chestData:
                     return metadata.GetChestData(ref data);
                 case DataType.bg1MetaTileSet:
@@ -493,6 +553,8 @@ namespace MinishMaker.Core
                 case DataType.commonTileSet:
                     return tileSet.GetCompressedTileSetData(ref data, TileSet.TileSetDataType.COMMON);
                 default:
+                    int phase, layer;
+                    if (ChangeTypes.PhaseDataChange.IsPhase(type, out phase, out layer)) return metadata.CompressBG2(ref data, LayersOf(phase)[layer - 1]);
                     return 0;
             }
         }
@@ -677,7 +739,18 @@ namespace MinishMaker.Core
             }
         }
 
+        /// <summary>Resizes the room, with all phases that were ever drawn.</summary>
         public void ResizeRoom(int areaIndex, int xdim, int ydim)
+        {
+            for (int phase = 2; phase <= WorldLayout.MostPhases; phase++)
+                if (phase == Phase || drawings.ContainsKey(phase) || new[] { 1, 2 }.Any(l => Project.Instance.IsChanged(areaIndex, Index, ChangeTypes.PhaseDataChange.TypeOf(phase, l))))
+                    using (InPhase(phase)) ResizeDrawing(xdim, ydim);
+            using (InPhase(1)) ResizeDrawing(xdim, ydim);
+            metadata.SetRoomSize(xdim, ydim);
+            Project.Instance.AddPendingChange(new ChangeTypes.RoomMetadataChange(areaIndex, this.Index));
+        }
+
+        private void ResizeDrawing(int xdim, int ydim)
         {
             var oldSize = this.roomSize.X * this.roomSize.Y * 2;
             var newSize = xdim * ydim * 2;
@@ -724,17 +797,14 @@ namespace MinishMaker.Core
             if (Bg1Exists)
             {
                 bg1RoomData = bg1New;
-                Project.Instance.AddPendingChange(new ChangeTypes.Bg1DataChange(areaIndex, this.Index));
+                Project.Instance.AddPendingChange(DrawingChange(1));
             }
 
             if (Bg2Exists)
             {
                 bg2RoomData = bg2New;
-                Project.Instance.AddPendingChange(new ChangeTypes.Bg2DataChange(areaIndex, this.Index));
+                Project.Instance.AddPendingChange(DrawingChange(2));
             }
-
-            metadata.SetRoomSize(xdim, ydim);
-            Project.Instance.AddPendingChange(new ChangeTypes.RoomMetadataChange(areaIndex, this.Index));
         }
 
         public long GetMetadata(ref byte[] data)

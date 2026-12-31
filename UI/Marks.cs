@@ -79,7 +79,17 @@ namespace MinishMaker.UI
                 }
             };
             mark.Values["both"] = l.Door.TwoWay ? "1" : "";
-            mark.Change = (key, value) => { if (l.Door.TwoWay != (value == "1")) worldWindow.FlipLink(l); };
+            if (HasPhases)
+            {
+                int phase = l.Far ? l.Door.ToPhase : l.Door.Phase;
+                mark.Fields.Add(OnlyIn("Only in one phase of the room", "By the ground: in every phase where this tile is open"));
+                mark.Values["phase"] = phase == 0 ? "" : phase.ToString();
+            }
+            mark.Change = (key, value) =>
+            {
+                if (key == "phase") EditDetails("phase of " + l.Name + l.Far, w => { int n; int.TryParse(value, out n); if (l.Far) l.Door.ToPhase = n; else l.Door.Phase = n; });
+                else if (l.Door.TwoWay != (value == "1")) worldWindow.FlipLink(l);
+            };
             mark.Add("Go to the other end", () => { ChangeRoom(end.Area, end.Room); ShowTile(end.X, end.Y); });
             mark.Add("Move the other end...", () => PickTile("Open the room where the other end goes, and click the tile. Esc cancels.", true, (area, room, to) =>
             {
@@ -110,7 +120,7 @@ namespace MinishMaker.UI
                 mark.Duplicate = to =>
                 {
                     if (board.ThingAt(area, room, to) != null) throw new InvalidOperationException("Something else is already on that tile.");
-                    if (!Thing.IsStory(thing.Name)) { board.PutThing(area, room, to, Thing.Find(thing.Name), thing.Set["there"]); return; }
+                    if (!Thing.IsStory(thing.Name)) { board.PutThing(area, room, to, Thing.Find(thing.Name), thing.Set["there"], thing.Set["phase"]); return; }
                     // A character gets a new name, because cutscenes call them by it.
                     board.PutStory(area, room, to, thing.Name, s =>
                     {
@@ -124,12 +134,17 @@ namespace MinishMaker.UI
             mark.Values["kind"] = thing.Name;
             mark.Fields.Add(StoryFields.There);
             mark.Values["there"] = thing.Set["there"];
+            if (HasPhases)
+            {
+                mark.Fields.Add(OnlyIn("Only in one phase of the room"));
+                mark.Values["phase"] = thing.Set["phase"];
+            }
             if (ItemSpots.CanBe(thing.Name))
             {
                 mark.Fields.AddRange(SpotFields(thing.Set));
                 mark.Values[ItemSpots.Never] = thing.Set[ItemSpots.Never];
             }
-            mark.Change = (key, value) => { if (key == ItemSpots.Never) EditDetails("never " + thing.X + "," + thing.Y, w => thing.Set[key] = value); else board.PutThing(area, room, new Point(thing.X, thing.Y), Thing.Find(key == "kind" ? value : thing.Name), key == "there" ? value : thing.Set["there"]); };
+            mark.Change = (key, value) => { if (key == ItemSpots.Never) EditDetails("never " + thing.X + "," + thing.Y, w => thing.Set[key] = value); else board.PutThing(area, room, new Point(thing.X, thing.Y), Thing.Find(key == "kind" ? value : thing.Name), key == "there" ? value : thing.Set["there"], key == "phase" ? value : thing.Set["phase"]); };
             return mark;
         }
 

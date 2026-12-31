@@ -74,7 +74,8 @@ namespace MinishMaker.UI
             if (room >= 0 && playTime.Checked && PreviewTime >= 0) world.Time["start"] = ClockText(PreviewTime);
             bool starts = world.StartRoom != null && WorldBuild.KeyOf(world.StartId) == room;
             if (room >= 0 && spot == null && !starts && currentRoom != null && room == (currentArea << 8 | currentRoom.Index)) spot = MiddleOfView();
-            return WorldFile.Make(folder, world, File.ReadAllBytes(Path.Combine(folder, "baserom.gba")), NameOfKey, room, spot, playEverything.Checked);
+            return WorldFile.Make(folder, world, File.ReadAllBytes(Path.Combine(folder, "baserom.gba")), NameOfKey, room, spot, playEverything.Checked,
+                currentRoom != null && room == (currentArea << 8 | currentRoom.Index) ? currentRoom.Phase : 1);
         }
 
         static string NameOfKey(int key)

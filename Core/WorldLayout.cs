@@ -44,6 +44,7 @@ namespace MinishMaker.Core
             public int FromX, FromY, ToX, ToY;
             public bool TwoWay = true;
             public bool Ring; // a beam ring: Link stands still in it and a beam of light carries him over
+            public int Phase, ToPhase; // the only phase of its room that each end is in, or 0 to go by the ground
         }
 
         /// <summary>An enemy or object in a room. The name is an id from Things.cs.</summary>
@@ -200,6 +201,48 @@ namespace MinishMaker.Core
         public SortedDictionary<string, Settings> Setups = new SortedDictionary<string, Settings>(StringComparer.Ordinal);
         public List<Scene> Scenes = new List<Scene>();
 
+        /// <summary>The other drawings of a room, by their number from 2 on: when (the signal that turns it on) and wait (1 if it only changes once
+        /// Link comes back). The highest one that is on shows. The tiles are in the folder of the room, see PhaseDataChange.</summary>
+        public SortedDictionary<string, SortedDictionary<int, Settings>> Phases = new SortedDictionary<string, SortedDictionary<int, Settings>>(StringComparer.Ordinal);
+        public const int MostPhases = 8;
+
+        /// <summary>The numbers of a room's phases, 1 for its own drawing included.</summary>
+        public List<int> PhasesOf(string room)
+        {
+            SortedDictionary<int, Settings> found;
+            return new[] { 1 }.Concat(Phases.TryGetValue(room, out found) ? found.Keys : Enumerable.Empty<int>()).ToList();
+        }
+
+        /// <summary>The settings of one of a room's phases, or null.</summary>
+        public Settings PhaseOf(string room, int phase)
+        {
+            SortedDictionary<int, Settings> found;
+            Settings s;
+            return Phases.TryGetValue(room, out found) && found.TryGetValue(phase, out s) ? s : null;
+        }
+
+        public Settings AddPhase(string room, int phase)
+        {
+            SortedDictionary<int, Settings> found;
+            if (!Phases.TryGetValue(room, out found)) Phases[room] = found = new SortedDictionary<int, Settings>();
+            return found[phase] = new Settings();
+        }
+
+        /// <summary>Takes a phase away, and with it what was only there in that phase. How many things and ends of entrances that were.</summary>
+        public int RemovePhase(string room, int phase)
+        {
+            SortedDictionary<int, Settings> found;
+            if (!Phases.TryGetValue(room, out found) || !found.Remove(phase)) return 0;
+            if (found.Count == 0) Phases.Remove(room);
+            int gone = Things.RemoveAll(t => t.Room == room && t.Set["phase"] == phase.ToString(CultureInfo.InvariantCulture));
+            gone += Doors.RemoveAll(d => d.From == room && d.Phase == phase || d.To == room && d.ToPhase == phase);
+            if (found.Count > 0) return gone;
+            foreach (var t in Things.Where(t => t.Room == room)) t.Set["phase"] = "";
+            foreach (var d in Doors.Where(d => d.From == room)) d.Phase = 0;
+            foreach (var d in Doors.Where(d => d.To == room)) d.ToPhase = 0;
+            return gone;
+        }
+
         /// <summary>Day and night: minutes (how long a day takes, 0 for no night) and start (when a new game starts, such as 07:00).</summary>
         public Settings Time = new Settings();
         /// <summary>Signals that are on at that time of day. The numbers match include/hackTime.h of the game's source.</summary>
@@ -238,6 +281,7 @@ namespace MinishMaker.Core
             Action<Settings, string[]> change = (s, keys) => { foreach (var k in keys) if (s[k] != "" && Same(s[k]) == Same(from)) s[k] = to; };
             foreach (var t in Things) change(t.Set, new[] { "sets", "when", "unless", "done", "sold", "calm" });
             foreach (var s in Setups.Values) change(s, new[] { "beaten" });
+            foreach (var s in Phases.Values.SelectMany(p => p.Values)) change(s, new[] { "when" });
             foreach (var s in Scenes.Select(s => s.Set).Concat(Scenes.SelectMany(s => s.Steps).Select(q => q.Set))) change(s, new[] { "when", "unless", "signal" });
             foreach (var q in Quests) change(q.Set, new[] { "when", "unless", "need", "need2", "need3" });
             foreach (var i in Items) change(i.Set, new[] { "sets" });
@@ -426,6 +470,7 @@ namespace MinishMaker.Core
                 foreach (var key in t.Name == "rule" ? RuleInputs : new[] { "when", "unless", "done" }) tell(waits, t.Set[key], t.Room);
             }
             foreach (var s in Setups) tell(on, s.Value["beaten"], s.Key);
+            foreach (var room in Phases) foreach (var p in room.Value) tell(waits, p.Value["when"], room.Key);
             if (HasTime) foreach (var time in Times.Keys) on(time, null);
             foreach (var s in Scenes)
             {
@@ -472,6 +517,12 @@ namespace MinishMaker.Core
                 if (t.X >= r.W || t.Y >= r.H) add("Something you placed is outside " + name(r) + ".", r);
                 if (t.Set["scene"] != "" && !Scenes.Any(s => s.Room == t.Room && Same(s.Name) == Same(t.Set["scene"])))
                     add("The cutscene \"" + t.Set["scene"] + "\" is not in " + name(r) + ".", r);
+            }
+            foreach (var room in Phases.Where(r => Find(r.Key) != null))
+            {
+                foreach (var p in room.Value.Where(p => p.Value["when"].Trim() == "")) add("Phase " + p.Key + " of " + name(Find(room.Key)) + " never shows. Pick the signal that turns it on, on the Room tab.", Find(room.Key));
+                foreach (var g in room.Value.Where(p => p.Value["when"].Trim() != "").GroupBy(p => Same(p.Value["when"])).Where(g => g.Count() > 1))
+                    add("Phases " + string.Join(" and ", g.Select(p => p.Key)) + " of " + name(Find(room.Key)) + " wait for the same signal, so only phase " + g.Max(p => p.Key) + " ever shows.", Find(room.Key));
             }
             if (Dungeons().Count > WorldStory.Dungeons) add("There are " + Dungeons().Count + " dungeons, and the game can keep the keys of " + WorldStory.Dungeons + " apart.", null);
             foreach (var room in Things.Where(t => t.Name == "boss").GroupBy(t => t.Room).Where(g => g.Count() > 1 && Find(g.Key) != null))
@@ -612,7 +663,8 @@ namespace MinishMaker.Core
             foreach (var k in Closed.OrderBy(k => k, StringComparer.Ordinal))
                 sb.Append("closed|" + k.Replace(' ', '|') + "\n");
             foreach (var d in Doors)
-                sb.Append(string.Format(c, "door|{0}|{1}|{2}|{3}|{4}|{5}|{6}{7}\n", d.From, d.FromX, d.FromY, d.To, d.ToX, d.ToY, d.TwoWay ? 2 : 1, d.Ring ? "|ring" : ""));
+                sb.Append(string.Format(c, "door|{0}|{1}|{2}|{3}|{4}|{5}|{6}{7}{8}{9}\n", d.From, d.FromX, d.FromY, d.To, d.ToX, d.ToY, d.TwoWay ? 2 : 1, d.Ring ? "|ring" : "",
+                    d.Phase > 0 ? "|phase=" + d.Phase : "", d.ToPhase > 0 ? "|tophase=" + d.ToPhase : ""));
             foreach (var m in Markers)
                 sb.Append(string.Format(c, "marker|{0}|{1}|{2}\n", m.X, m.Y, Clean(m.Text)));
             if (StartRoom != null)
@@ -624,6 +676,7 @@ namespace MinishMaker.Core
             if (Time.Any) sb.Append("time" + Time + "\n");
             foreach (var s in Setups.Where(s => s.Value.Any))
                 sb.Append("setup|" + s.Key + s.Value + "\n");
+            foreach (var r in Phases) foreach (var p in r.Value) sb.Append("phase|" + r.Key + "|" + p.Key.ToString(c) + p.Value + "\n");
             foreach (var s in Own.Where(s => s.Value.Any))
                 sb.Append("own|" + s.Key + s.Value + "\n");
             foreach (var s in Scenes)
@@ -681,11 +734,13 @@ namespace MinishMaker.Core
                         w.Closed.Add(p[1] + " " + p[2]);
                         break;
                     case "door":
+                        var more = Settings.Read(p.Skip(8));
+                        Func<string, int> only = k => { int n; return int.TryParse(more[k], NumberStyles.None, c, out n) ? Math.Min(99, n) : 0; };
                         w.Doors.Add(new Door
                         {
                             From = p[1], FromX = int.Parse(p[2], c), FromY = int.Parse(p[3], c),
                             To = p[4], ToX = int.Parse(p[5], c), ToY = int.Parse(p[6], c), TwoWay = p[7] == "2",
-                            Ring = p.Length > 8 && p[8] == "ring"
+                            Ring = p.Skip(8).Contains("ring"), Phase = only("phase"), ToPhase = only("tophase")
                         });
                         break;
                     case "marker":
@@ -702,6 +757,11 @@ namespace MinishMaker.Core
                         break;
                     case "setup":
                         w.Setups[p[1]] = Settings.Read(p.Skip(2));
+                        break;
+                    case "phase":
+                        SortedDictionary<int, Settings> phases;
+                        if (!w.Phases.TryGetValue(p[1], out phases)) w.Phases[p[1]] = phases = new SortedDictionary<int, Settings>();
+                        phases[int.Parse(p[2], c)] = Settings.Read(p.Skip(3));
                         break;
                     case "own":
                         w.Own[p[1] + "|" + p[2] + "|" + p[3]] = Settings.Read(p.Skip(4));

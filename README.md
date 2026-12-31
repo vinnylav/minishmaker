@@ -40,6 +40,7 @@ This is a custom fork of [Minish Maker 0.6.1a](https://github.com/minishmaker/mi
 - Items of your own: draw them, say what they do, and put them on the ground, in chests, shops, quests or with enemies
 - Permanent numbers for every item spot and a "Never shuffle" tick, as groundwork for a later Randomize mode
 - Cooking pots, with recipes that you make
+- Phases: more than one drawing of the same room, switched by a signal
 - Dungeons of your own: bosses, small and big keys, boss doors, maps and compasses
 - Kinstones to hide, count and fuse, and fusions that open something anywhere in the world
 - Wind crests and the ocarina, to fly around your own world map

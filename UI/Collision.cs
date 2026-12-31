@@ -491,7 +491,7 @@ namespace MinishMaker.UI
             try { room = main.OriginalOn ? Room.Original(r.Area, r.Room) : Loaded(r.Area, r.Room); }
             catch (Exception) { } // a room that can't be read has no tint
             if (room != null)
-                using (var g = Graphics.FromImage(tint))
+                using (room.InPhase(1)) using (var g = Graphics.FromImage(tint))
                     new Collision(room).Mark(main.OriginalOn ? new Point[0] : ClimbIn(r.Area, r.Room)).Draw(g, show, 8, new Rectangle(0, 0, r.W, r.H));
             return tints[r.Id] = tint;
         }

@@ -333,8 +333,7 @@ namespace MinishMaker.UI
 
         void WallDrawn(int layer)
         {
-            if (layer == 1) Project.Instance.AddPendingChange(new Bg1DataChange(currentArea, currentRoom.Index));
-            else Project.Instance.AddPendingChange(new Bg2DataChange(currentArea, currentRoom.Index));
+            Project.Instance.AddPendingChange(currentRoom.DrawingChange(layer));
             mapLayers = currentRoom.DrawRoom(currentArea, true, true);
             UpdateViewLayer(viewLayer);
             EndStroke();
@@ -365,7 +364,7 @@ namespace MinishMaker.UI
             if (worldWindow == null) return;
             int area = currentArea, room = currentRoom.Index;
             DrawDetails(g);
-            if (own) foreach (var m in worldWindow.MarksIn(area, room)) Mark(g, m.X * 16, m.Y * 16, m.Color, m.Text);
+            if (own) foreach (var m in worldWindow.MarksIn(area, room, currentRoom.Phase)) Mark(g, m.X * 16, m.Y * 16, m.Color, m.Text);
             DrawGrab(g);
         }
 
@@ -507,18 +506,20 @@ namespace MinishMaker.UI
         public void FlipLink(LinkEnd l) { Remember(); l.Door.TwoWay = !l.Door.TwoWay; Changed(); }
         public void RemoveLink(LinkEnd l) { Remember(); world.Doors.Remove(l.Door); Changed(); }
 
-        public List<PlacedMark> MarksIn(int area, int room)
+        /// <summary>What is marked in a room. Anything that is not there in this phase is faint.</summary>
+        public List<PlacedMark> MarksIn(int area, int room, int phase = 0)
         {
             var id = IdOf(area, room);
             var marks = new List<PlacedMark>();
             Action<int, int, Color, string> add = (x, y, color, text) => marks.Add(new PlacedMark { X = x, Y = y, Color = color, Text = text });
-            foreach (var t in world.Things.Where(t => t.Room == id)) add(t.X, t.Y, Thing.ColorOf(t.Name), Thing.Short(t));
+            Func<Color, string, Color> faint = (color, only) => phase == 0 || only == "" || only == "0" || only == phase.ToString() ? color : Color.FromArgb(70, color);
+            foreach (var t in world.Things.Where(t => t.Room == id)) add(t.X, t.Y, faint(Thing.ColorOf(t.Name), t.Set["phase"]), Thing.Short(t));
             for (int i = 0; i < world.Doors.Count; i++)
             {
                 var d = world.Doors[i];
                 var color = d.Ring ? Color.Gold : Color.White;
-                if (d.From == id) add(d.FromX, d.FromY, color, (i + 1).ToString());
-                if (d.To == id) add(d.ToX, d.ToY, color, (i + 1).ToString());
+                if (d.From == id) add(d.FromX, d.FromY, faint(color, d.Phase.ToString()), (i + 1).ToString());
+                if (d.To == id) add(d.ToX, d.ToY, faint(color, d.ToPhase.ToString()), (i + 1).ToString());
             }
             if (pending != null && pending.From == id) add(pending.FromX, pending.FromY, Color.Gold, "?");
             if (world.StartId == id) add(world.StartX, world.StartY, Color.DeepSkyBlue, "S");

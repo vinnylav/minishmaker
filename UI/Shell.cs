@@ -210,6 +210,7 @@ namespace MinishMaker.UI
 
             string[] names = { "Top Layer", "Bottom Layer", "Both Layers" };
             var views = new[] { ViewLayer.Top, ViewLayer.Bottom, ViewLayer.Both };
+            SetUpPhases();
             for (int i = 2; i >= 0; i--) // from the right edge inward
             {
                 var view = views[i];
