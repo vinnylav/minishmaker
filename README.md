@@ -28,6 +28,7 @@ There is no release to download yet. You need your own ROM. No game data is incl
 
 **The app**
 - Update app: saves your work, installs the newest version and reopens the same room
+- Windows keep their size and place, and an update opens the ones you had open
 - Stays open after most errors and writes a crash report
 
 What you add in the World window, and most things you place, are saved in our own format (`World.txt`). They only appear in a game built with our hack's tools, which aren't in this repo. Drawn rooms and chests still build the normal way.

@@ -114,7 +114,7 @@ namespace MinishMaker.UI
                 SaveQuietly(); // if this fails, nothing closes
                 again = new[] { "--updated", Path.Combine(Project.Instance.projectPath, Project.Instance.projectName + ".mmproj"),
                     currentRoom == null ? "-1" : currentArea.ToString(), currentRoom == null ? "-1" : currentRoom.Index.ToString(),
-                    worldWindow == null ? "" : "world" };
+                    OpenWindows() };
             }
             Updater.WhenClosed(again);
             Close();
@@ -126,6 +126,25 @@ namespace MinishMaker.UI
             }
         }
 
+        /// <summary>The names of the windows that are open besides this one.</summary>
+        string OpenWindows()
+        {
+            var names = new[] { worldWindow != null ? "world" : null, chestEditor != null ? "chests" : null, metatileEditor != null ? "metatiles" : null,
+                areaEditor != null ? "areas" : null, warpEditor != null ? "warps" : null, objectPlacementEditor != null ? "objects" : null };
+            return string.Join(",", names.Where(n => n != null));
+        }
+
+        void OpenWindows(string[] names)
+        {
+            if (names.Contains("world")) OpenWorld();
+            if (names.Contains("chests")) OpenChestEditor();
+            if (names.Contains("metatiles")) OpenMetatileEditor();
+            if (names.Contains("areas")) OpenAreaEditor();
+            if (names.Contains("warps")) OpenWarpEditor();
+            if (names.Contains("objects")) OpenObjectPlacementEditor();
+            Activate(); // the update was asked for from this window, so it was in front
+        }
+
         void UpdateFailed(Exception e)
         {
             CrashReport.Write(e);
@@ -135,7 +154,7 @@ namespace MinishMaker.UI
             MessageBox.Show(this, "The update didn't work, and nothing was changed.\n\n" + e.Message, "Update app", MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
 
-        /// <summary>Opens what was open before an update: "--updated" project area room world.</summary>
+        /// <summary>Opens what was open before an update: "--updated" project area room, and the open windows with commas between.</summary>
         public void OpenAfterUpdate(string[] args)
         {
             if (args.Length == 0 || (args[0] != "--updated" && args[0] != "--reopened")) return;
@@ -149,7 +168,7 @@ namespace MinishMaker.UI
                     EnableEditor(true);
                     int area = int.Parse(args[2]), room = int.Parse(args[3]);
                     if (area >= 0) ChangeRoom(area, room);
-                    if (args[4] == "world") OpenWorld();
+                    OpenWindows(args[4].Split(','));
                 }
             }
             statusText.Text = said;
