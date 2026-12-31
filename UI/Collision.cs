@@ -39,6 +39,15 @@ namespace MinishMaker.UI
             return tile;
         }
 
+        /// <summary>The game's own two numbers for a type: what stops Link there, and what the tile does.</summary>
+        public static void Raw(int type, out int block, out int act)
+        {
+            Read(type);
+            bool known = type >= 0 && type < Types;
+            block = known ? blocks[type] : 255;
+            act = known ? acts[type] : 0;
+        }
+
         static Tile ReadKind(int type)
         {
             if (of != ROM.Instance)

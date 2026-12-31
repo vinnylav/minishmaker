@@ -64,6 +64,7 @@ namespace MinishMaker.UI
             mapGridBox.Paint += (s, e) => DrawBrush(e.Graphics);
             SetUpCopyPaste();
             SetUpClimb();
+            SetUpAutoTiles();
         }
 
         void SetBrush(int size)
@@ -100,7 +101,8 @@ namespace MinishMaker.UI
         /// <summary>The tiles under the brush, with the mouse in the middle.</summary>
         Rectangle BrushAt(Point tile)
         {
-            var box = new Rectangle(tile.X - (brush - 1) / 2, tile.Y - (brush - 1) / 2, brush, brush);
+            int size = Math.Max(brush, SmallestAutoBrush);
+            var box = new Rectangle(tile.X - (size - 1) / 2, tile.Y - (size - 1) / 2, size, size);
             box.Intersect(new Rectangle(Point.Empty, new Size(currentRoom.roomSize.X, currentRoom.roomSize.Y)));
             return box;
         }
@@ -108,7 +110,7 @@ namespace MinishMaker.UI
         void DrawBrush(Graphics g)
         {
             int at = mapGridBox.HoverIndex;
-            if (currentRoom == null || at < 0 || brush == 1 || bucketButton.Checked || placeButton.Checked || selectButton.Checked || pasting || Linking) return;
+            if (currentRoom == null || at < 0 || Math.Max(brush, SmallestAutoBrush) == 1 || bucketButton.Checked || placeButton.Checked || selectButton.Checked || pasting || Linking) return;
             var b = BrushAt(new Point(at % currentRoom.roomSize.X, at / currentRoom.roomSize.X));
             g.DrawRectangle(Pens.Black, b.X * 16, b.Y * 16, b.Width * 16 - 1, b.Height * 16 - 1);
             g.DrawRectangle(Pens.White, b.X * 16 + 1, b.Y * 16 + 1, b.Width * 16 - 3, b.Height * 16 - 3);
@@ -122,6 +124,7 @@ namespace MinishMaker.UI
             BeginStroke();
             lastPaint = tile;
             StartClimbing(tile);
+            if (StartAuto(tile)) return;
             if (!bucketButton.Checked) { PaintLine(tile, tile); return; }
             int count = Paint(Matching(tile, (ModifierKeys & Keys.Shift) != 0), selectedTileData, selectedLayer);
             EndStroke();
@@ -131,12 +134,19 @@ namespace MinishMaker.UI
         void DragPaint(Point tile)
         {
             if (before == null || bucketButton.Checked) return;
-            PaintLine(lastPaint, tile);
+            if (autoTiles != null) AutoLine(lastPaint, tile); else PaintLine(lastPaint, tile);
             lastPaint = tile;
         }
 
         /// <summary>Paints every step between two tiles, so that a fast mouse leaves no gaps.</summary>
         void PaintLine(Point from, Point to)
+        {
+            var tiles = LineOf(from, to);
+            if (climbButton.Checked) Paint(tiles, unmark ? 0 : 1, ClimbLayer);
+            else Paint(tiles, selectedTileData, selectedLayer);
+        }
+
+        HashSet<Point> LineOf(Point from, Point to)
         {
             int steps = Math.Max(1, Math.Max(Math.Abs(to.X - from.X), Math.Abs(to.Y - from.Y)));
             var tiles = new HashSet<Point>();
@@ -146,8 +156,7 @@ namespace MinishMaker.UI
                 for (int y = b.Top; y < b.Bottom; y++)
                     for (int x = b.Left; x < b.Right; x++) tiles.Add(new Point(x, y));
             }
-            if (climbButton.Checked) Paint(tiles, unmark ? 0 : 1, ClimbLayer);
-            else Paint(tiles, selectedTileData, selectedLayer);
+            return tiles;
         }
 
         /// <summary>The tiles that a fill from here covers: the ones that touch, or all of them.</summary>
@@ -267,6 +276,7 @@ namespace MinishMaker.UI
             if (before == null) return;
             var old = before;
             before = null;
+            autoTiles = null;
             if (currentRoom != strokeRoom) return;
             var stroke = new Stroke();
             for (int layer = 1; layer <= ClimbLayer; layer++)

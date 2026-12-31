@@ -244,6 +244,7 @@ namespace MinishMaker.UI
             if (hasTypeChange || hasInfoChange)
             {
                 room.SetMetaTileData(currentTileInfo, currentTileType, metaTileGridBox.SelectedIndex, currentLayer);
+                AutoTiles.Forget();
             }
 
             if (hasInfoChange)
