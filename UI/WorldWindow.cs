@@ -146,7 +146,7 @@ namespace MinishMaker.UI
 
             board.Paint += (s, e) =>
             {
-                try { Draw(e.Graphics, viewX, viewY, zoom, board.ClientSize, true); }
+                try { Draw(e.Graphics, viewX, viewY, zoom, board.ClientSize, true); main.FollowBoard(SketchState()); }
                 catch (Exception ex)
                 {
                     // A drawing problem must never take the program down, or your work with it.
@@ -1062,10 +1062,12 @@ namespace MinishMaker.UI
 
         // ---- the sketch
 
-        void LoadSketch()
+        void LoadSketch() { LoadSketch(this); }
+
+        internal void LoadSketch(IWin32Window owner)
         {
             using (var d = new OpenFileDialog { Filter = "Pictures|*.png;*.jpg;*.jpeg;*.bmp;*.gif", Title = "Your own world sketch" })
-                if (d.ShowDialog(this) == DialogResult.OK) UseSketch(d.FileName);
+                if (d.ShowDialog(owner) == DialogResult.OK) UseSketch(d.FileName);
         }
 
         public void UseSketch(string path)
@@ -1092,12 +1094,10 @@ namespace MinishMaker.UI
                 hint.Text = "The sketch was moved or deleted: " + world.SketchPath;
                 return;
             }
-            using (var file = new MemoryStream(File.ReadAllBytes(world.SketchPath)))
-            using (var picture = Image.FromStream(file))
-                sketch = new Bitmap(picture);
+            sketch = ReadSketch(world.SketchPath);
         }
 
-        void RemoveSketch()
+        internal void RemoveSketch()
         {
             if (world.SketchPath == "") return;
             Remember();
