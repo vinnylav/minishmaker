@@ -20,6 +20,7 @@ jobs:
       - name: Get packages
         shell: bash
         run: |
+          git describe --tags --abbrev=0 || git tag v0.6.1a # the version it is based on, shown in the title; forks don't copy tags
           nuget restore packages.config -PackagesDirectory packages
           nuget install Microsoft.NETFramework.ReferenceAssemblies.net45 -Version 1.0.3 -OutputDirectory packages
       - name: Build
