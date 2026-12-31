@@ -288,7 +288,14 @@ namespace MinishMaker.UI
                 });
                 return;
             }
-            EditDetails("thing " + detailTile + key, w => thing.Set[key] = value);
+            bool more = StoryFields.ShowsMore(key, thing.Set[key], value);
+            EditDetails("thing " + detailTile + key, w =>
+            {
+                thing.Set[key] = value;
+                // A fusion without a signal does nothing, so it gets one that gates and chests can pick.
+                if (more && key == "fuse" && value != "" && thing.Set["fused"] == "" && thing.Set["id"] != "") thing.Set["fused"] = "fused with " + thing.Set["id"];
+            });
+            if (more) BeginInvoke((Action)ShowDetails); // later, because this fills the panel anew
         }
 
         void ChangeStep(string key, string value)

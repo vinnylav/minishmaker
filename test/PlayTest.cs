@@ -236,6 +236,24 @@ static class PlayTest
         New(); Room("01-00", 0, 0, "########/#Sbt.da#/########", "a=bow", "b=button|sets=x|heavy=1|hold=1", "t=torch|sets=y", "d=door|when=x");
         Walk("a heavy button without anything heavy, and a torch without a lantern", "button*White Sword", "torch*lantern", "the bow");
 
+        // kinstones and wind crests
+        New(); Room("01-00", 0, 0, "########/#Sk.pda#/########".Replace("p", "."), "a=bow", "k=kinstone|piece=gold-1", "d=door|when=open");
+        world.Things.Add(new WorldLayout.PlacedThing { Room = "01-00", X = 3, Y = 0, Name = "person", Set = WorldLayout.Settings.Read(new[] { "id=Ann", "fuse=gold-1", "fused=open" }) });
+        p = Walk("a fusion that opens a gate");
+        Say("and the kinstones are counted", p.Notes.Any(n => !n.Problem && n.Text.Contains("1 of the 1 kinstone.")));
+        world.Things.RemoveAll(t => t.Name == "kinstone");
+        Walk("the same without the piece", "a fusion with*", "the bow*");
+        New(); Room("01-00", 0, 0, "########/#Sk.kda#/########", "a=bow", "k=kinstone", "d=door|when=open");
+        world.Things.Add(new WorldLayout.PlacedThing { Room = "01-00", X = 3, Y = 0, Name = "person", Set = WorldLayout.Settings.Read(new[] { "id=Bob", "need=2", "sets=open" }) });
+        Walk("someone who waits for two kinstones");
+        world.Things.Last().Set["need"] = "3";
+        Walk("someone who waits for one too many", "takes 3 kinstones, and he finds only 2", "the bow*");
+        New(); Room("01-00", 0, 0, "#c#p####/#Sd.ex.#/########", "c=crest|sets=x", "p=person|id=Ann|item=ocarina|sets=y", "d=door|when=x", "e=door|when=y"); Room("02-00", 50, 0, "#####/#...#/#####");
+        Door("01-00", 6, 1, "02-00", 1, 1, false);
+        Walk("a way out by wind crest");
+        world.Things.First(t => t.Name == "person").Set["item"] = "";
+        Walk("the same without the ocarina", "get stuck in room 02-00", "wind crest*never gets the ocarina");
+
         Console.WriteLine(ok ? "All good." : "Something is wrong.");
         return ok ? 0 : 1;
     }
