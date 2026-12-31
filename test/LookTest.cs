@@ -215,6 +215,8 @@ static class LookTest
         Pump();
         Say("the stamps take the place of the tiles", ((Control)Get(main, "stampList")).Visible && !((Control)Get(main, "tileTabControl")).Visible);
         Shot("7b-stamps");
+        ((ToolStripButton)Get(main, "readyStamps")).PerformClick();
+        Shot("7b-stamps-game");
         ((ToolStripButton)Get(main, "drawTool")).PerformClick();
         ((ToolStripButton)Get(main, "selectButton")).PerformClick();
         Shot("7c-select");

@@ -178,6 +178,22 @@ namespace MinishMaker.Core
         /// <summary>True if parts of the room load other tiles, so that one tile looks different from place to place.</summary>
         public static bool SwapsTiles(int areaIndex, int room) { return room == 00 && areaIndex == 01 || areaIndex == 02 || areaIndex == 0x15; }
 
+        private string partNow;
+
+        /// <summary>Where parts of the room load other tiles, loads the ones for this place. True if that changed what tiles look like.</summary>
+        public bool LoadPart(int areaIndex, int x, int y)
+        {
+            if (!SwapsTiles(areaIndex, Index) || Mix != null) return false;
+            x = Math.Max(0, Math.Min(x, metadata.TileWidth - 1));
+            y = Math.Max(0, Math.Min(y, metadata.TileHeight - 1));
+            var chunks = GetChunks(areaIndex, (ushort)(x * 16), (ushort)(y * 16));
+            string part = string.Join(",", chunks);
+            if (part == partNow) return false;
+            SwapTiles(areaIndex, new ushort[] { 0x00FF, 0x00FF, 0x00FF }, chunks, (ushort)(x * 16), (ushort)(y * 16));
+            partNow = part;
+            return true;
+        }
+
         private void DrawLayer(ref Bitmap b, int areaIndex, MetaTileSet metaTiles, byte[] roomData, bool overwrite)
         {
             int pos = 0; //position in roomData
@@ -185,6 +201,7 @@ namespace MinishMaker.Core
             ushort[] oldchunks = new ushort[3];
             chunks = new ushort[3] { 0x00FF, 0x00FF, 0x00FF };
             int badTiles = 0;
+            partNow = null;
 
             for (int j = 0; j < metadata.TileHeight; j++)
             {
