@@ -49,7 +49,26 @@ namespace MinishMaker.UI
         public new Image Image
         {
             get { return base.Image; }
-            set { base.Image = value; if (zoomable) FitToZoom(); }
+            set { cells = null; base.Image = value; if (zoomable) FitToZoom(); }
+        }
+
+        // A list that shows its tiles in other places: the tile in each place, or -1 for a gap, and the place of each tile.
+        private int[] cells, places;
+        private int selectedTile = -1;
+
+        [Browsable(false)]
+        public int[] Tiles { get { return cells; } }
+
+        /// <summary>Shows a list of tiles. From then on SelectedIndex and HoverIndex are tile numbers, wherever the tiles are. `stand` names the tile that is shown for each tile.</summary>
+        public void ShowTiles(Image picture, int[] tiles, int[] stand, int selected)
+        {
+            Image = picture;
+            cells = tiles;
+            places = new int[stand.Length];
+            for (int i = 0; i < places.Length; i++) places[i] = -1;
+            for (int i = 0; i < cells.Length; i++) if (cells[i] >= 0) places[cells[i]] = i;
+            for (int i = 0; i < places.Length; i++) if (places[i] < 0 && stand[i] >= 0) places[i] = places[stand[i]];
+            SelectedIndex = selected;
         }
 
         private void FitToZoom()
@@ -94,8 +113,17 @@ namespace MinishMaker.UI
         [Description("The selected index."), Browsable(true)]
         public int SelectedIndex
         {
-            get { return selectedIndex; }
-            set { selectedIndex = value; selectionRectangle = new Rectangle((value % (canvas.Width / selectionSize.Width)), (value / (canvas.Height / selectionSize.Height)), 1, 1); Invalidate(); }
+            get { return cells == null ? selectedIndex : selectedTile; }
+            set
+            {
+                if (cells != null)
+                {
+                    selectedTile = value;
+                    selectedIndex = value >= 0 && value < places.Length ? places[value] : -1;
+                    Invalidate();
+                    return;
+                }
+                selectedIndex = value; selectionRectangle = new Rectangle((value % (canvas.Width / selectionSize.Width)), (value / (canvas.Height / selectionSize.Height)), 1, 1); Invalidate(); }
         }
 
         [Description("Determines whether or not items can be selected."), Browsable(true)]
@@ -122,7 +150,7 @@ namespace MinishMaker.UI
         [Browsable(false)]
         public int HoverIndex
         {
-            get { return hoverIndex; }
+            get { return cells == null || hoverIndex < 0 ? hoverIndex : hoverIndex < cells.Length ? cells[hoverIndex] : -1; }
         }
 
         [Browsable(false)]
@@ -191,7 +219,7 @@ namespace MinishMaker.UI
 
                 if (canHover)
                 {
-                    if (hoverIndex != -1)
+                    if (HoverIndex != -1)
                     {
                         Point p = GetIndexPoint(hoverIndex);
                         e.Graphics.DrawRectangle(new Pen(hoverColor), p.X, p.Y, selectionSize.Width - 1, selectionSize.Height - 1);
@@ -285,11 +313,12 @@ namespace MinishMaker.UI
             e = Unzoomed(e);
             if (e.Button == MouseButtons.Left)
             {
-                if (canSelect && hoverIndex != -1)
+                if (canSelect && HoverIndex != -1)
                 {
                     startSelection = hoverIndex;
                     selectionRectangle = new Rectangle((e.X / selectionSize.Width), (e.Y / selectionSize.Height), 1, 1);
                     selectedIndex = hoverIndex;
+                    selectedTile = HoverIndex;
                     Invalidate();
                 }
             }

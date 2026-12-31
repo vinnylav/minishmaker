@@ -16,3 +16,4 @@
 - Drawing map: "Show sketch" shows your sketch, and rough-in strokes that are not filled yet, over the room you are drawing. Set its strength, put it in front of or behind the tiles, move and scale it, load or remove it. Its strength and place here are separate from the World window.
 - Drawing map: the bottom of the window says what the tile under the mouse does, with or without "Show collision". "Show special floors (letters)" marks dust, spikes, small holes, ice, switches, dirt that the Mole Mitts dig and things that can be cleared, on the drawing map and in the World window.
 - Tile lists: "Show what tiles do" tints the tiles and marks the special ones, with a menu to pick the views. "Find" darkens every tile except one sort, such as dirt to dig, swimming or climbing. Point at a tile to read what it does.
+- Tile lists: "Hide blanks" leaves out the empty tiles and keeps one of each that behaves differently. "Fit to width" fills the panel, however wide it is.

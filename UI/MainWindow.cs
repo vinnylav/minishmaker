@@ -1027,6 +1027,7 @@ namespace MinishMaker.UI
             if (currentRoom == null)
                 return;
 
+            if (bottomTileGridBox.HoverIndex < 0) return; // a gap in the list
             bottomTileGridBox.SelectedIndex = bottomTileGridBox.HoverIndex;
             selectedLayer = 2;
             selectedTileData = bottomTileGridBox.SelectedIndex;
@@ -1037,6 +1038,7 @@ namespace MinishMaker.UI
             if (currentRoom == null)
                 return;
 
+            if (topTileGridBox.HoverIndex < 0) return; // a gap in the list
             topTileGridBox.SelectedIndex = topTileGridBox.HoverIndex;
             selectedLayer = 1;
             selectedTileData = topTileGridBox.SelectedIndex;
@@ -1085,8 +1087,7 @@ namespace MinishMaker.UI
             //1= bg2 (flooring)
             mapGridBox.Image = OverlayImage(mapLayers[1], mapLayers[0]);
             tileMaps = room.DrawTilesetImages(16, currentArea);
-            bottomTileGridBox.Image = tileMaps[1];
-            topTileGridBox.Image = tileMaps[0];
+            NewTileLists();
 
             mapGridBox.Selectable = true;
             mapGridBox.SelectedIndex = -1;

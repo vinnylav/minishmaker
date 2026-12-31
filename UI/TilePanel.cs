@@ -210,7 +210,7 @@ namespace MinishMaker.UI
         {
             if (tileSide != TileSide.Window) dockedWidth = tilePanel.Width;
             var b = tileWindowBounds;
-            try { File.WriteAllText(TilePanelFile, string.Join("|", (int)tileSide, (int)lastDock, dockedWidth, roomPanel.Width, b.X, b.Y, b.Width, b.Height)); }
+            try { File.WriteAllText(TilePanelFile, string.Join("|", (int)tileSide, (int)lastDock, dockedWidth, roomPanel.Width, b.X, b.Y, b.Width, b.Height, blanksButton.Checked ? 1 : 0, wrapButton.Checked ? 1 : 0)); }
             catch (IOException) { }
             catch (UnauthorizedAccessException) { }
         }
@@ -221,7 +221,8 @@ namespace MinishMaker.UI
             {
                 if (!File.Exists(TilePanelFile)) return;
                 var v = File.ReadAllText(TilePanelFile).Split('|').Select(int.Parse).ToArray();
-                if (v.Length != 8 || v[0] < 0 || v[0] > 2 || v[1] < 0 || v[1] > 1) return;
+                if (v.Length < 8 || v[0] < 0 || v[0] > 2 || v[1] < 0 || v[1] > 1) return;
+                if (v.Length >= 10) { blanksButton.Checked = v[8] != 0; wrapButton.Checked = v[9] != 0; }
                 lastDock = (TileSide)v[1];
                 dockedWidth = Math.Max(150, Math.Min(v[2], Math.Max(150, ClientSize.Width - 350)));
                 roomPanel.Width = Math.Max(80, Math.Min(v[3], 400));

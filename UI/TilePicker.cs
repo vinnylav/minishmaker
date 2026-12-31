@@ -39,6 +39,7 @@ namespace MinishMaker.UI
             pickerFind.SelectedIndex = 0;
             pickerFind.SelectedIndexChanged += (s, e) => FindTiles();
             pickerBar.Items.AddRange(new ToolStripItem[] { pickerButton, pickerViews, new ToolStripLabel("Find:"), pickerFind });
+            SetUpTileLayout();
             tilePanel.Controls.Add(pickerBar);
             tilePanel.Controls.SetChildIndex(pickerBar, 1); // between the tabs and the handle
 
@@ -66,21 +67,22 @@ namespace MinishMaker.UI
         /// <summary>The whole list of a layer. It is read again each time, so it follows changes in the Metatile Editor.</summary>
         Collision TileList(int layer)
         {
-            var image = (layer == 1 ? topTileGridBox : bottomTileGridBox).Image;
-            return currentRoom == null || image == null || image.Width < TilesPerRow * 16 ? null : new Collision(currentRoom, layer, TilesPerRow, image.Height / 16);
+            var box = layer == 1 ? topTileGridBox : bottomTileGridBox;
+            return currentRoom == null || box.Tiles == null ? null : new Collision(currentRoom, layer, shownColumns[layer - 1], box.Tiles);
         }
 
         string PickerWords(int layer, int tile)
         {
-            var list = tile < 0 ? null : TileList(layer);
-            if (list == null) return "";
-            string words = list.Words(new Point(tile % TilesPerRow, tile / TilesPerRow));
+            if (tile < 0 || currentRoom == null) return "";
+            string words = new Collision(currentRoom, layer, 1, new[] { tile }).Words(Point.Empty);
             if (words == "") words = "Open ground.";
-            return "Tile " + tile.ToString("X3") + ": " + words + (layer == 1 && words != "Open ground." ? " On the top layer this only counts where Link walks up there." : "");
+            bool blank = tile < ListTiles && clearTiles[layer - 1] != null && clearTiles[layer - 1][tile];
+            return "Tile " + tile.ToString("X3") + (blank ? " (blank): " : ": ") + words + (layer == 1 && words != "Open ground." ? " On the top layer this only counts where Link walks up there." : "");
         }
 
         void DrawPicker(Graphics g, int layer)
         {
+            DrawBlanks(g, layer);
             string sort = pickerFind.SelectedIndex > 0 ? (string)pickerFind.SelectedItem : null;
             if (!pickerButton.Checked && sort == null) return;
             var list = TileList(layer);
