@@ -17,7 +17,7 @@ namespace MinishMaker.Core
         {
             { "person", 1 }, { "sign", 2 }, { "switch", 3 }, { "button", 4 }, { "door", 5 }, { "key-door", 5 }, { "boss-door", 5 }, { "big-chest", 6 }, { "spot", 7 },
             { "fairy", 8 }, { "fairy-fountain", 8 }, { "great-fairy", 9 }, { "shrink", 10 }, { "for-sale", 40 },
-            { "kinstone", 50 }, { "crest", 53 }, // and 51 and 52, which people bring along
+            { "kinstone", 50 }, { "crest", 53 }, { "light", 70 }, // and 51 and 52, which people bring along
             { "teacher", 60 }, { "figurine", 61 }, { "gallery", 62 }, { "figurine-machine", 63 }, { "game", 64 }, { "game-piece", 65 },
             { "block", 11 }, { "lever", 12 }, { "pull-lever", 13 }, { "torch", 14 }, { "eye", 15 }, { "clone", 16 }, { "minecart", 17 }, { "platform", 18 }, { "rule", 19 }, { "boss", 20 },
         };
@@ -81,6 +81,16 @@ namespace MinishMaker.Core
         static string Or(string v, string normal) { return v != "" ? v : normal; }
         static int Clamp(int v, int low, int high) { return Math.Max(low, Math.Min(high, v)); }
 
+        /// <summary>Lights: the picture, the color, and how large a window is in tiles.</summary>
+        public static int LightLook(WorldLayout.Settings o) { return o["look"] == "small" ? 1 : o["look"] == "window" ? 2 : 0; }
+        public static int LightColor(WorldLayout.Settings o) { return o["color"] == "white" ? 1 : o["color"] == "blue" ? 2 : 0; }
+        public static int[] LightSize(WorldLayout.Settings o)
+        {
+            bool window = LightLook(o) == 2;
+            return new[] { window ? Clamp(Number(o["w"], 1), 1, 4) : 1, window ? Clamp(Number(o["h"], 1), 1, 4) : 1 };
+        }
+        public const int MostLights = 24; // in a room
+
         static uint Crc(byte[] data) { return Bps.Crc(data, data.Length); }
 
         /// <summary>A number for a name. It comes from the name itself, so that saves still fit after the world changes.</summary>
@@ -89,6 +99,7 @@ namespace MinishMaker.Core
             if (name == "") return 0;
             name = name.Trim().ToLowerInvariant();
             int n;
+            if (world.Layout.HasTime && WorldLayout.Times.TryGetValue(name, out n)) return 0xC000 | n << 10;
             if (!signals.TryGetValue(name, out n))
             {
                 n = (int)(Crc(Encoding.UTF8.GetBytes(name)) % Signals) + 1;
@@ -97,6 +108,13 @@ namespace MinishMaker.Core
                 signals[name] = n;
             }
             return 0xC000 | n;
+        }
+
+        /// <summary>The signal, but only on at that time of day.</summary>
+        int AtTime(int when, string time)
+        {
+            if (!world.Layout.HasTime || time != "day" && time != "night" || (when >> 10 & 7) != 0) return when;
+            return (when == 0 ? 0xC000 : when) | WorldLayout.Times[time] << 10;
         }
 
         /// <summary>A number for a kinstone that is found once, from its place, like a signal.</summary>
@@ -249,7 +267,7 @@ namespace MinishMaker.Core
                 var place = t.Room + ":" + x + "," + y;
                 var where = world.At(key, x, y);
                 int text = Text(o["text"]), after = Text(o["after"]);
-                int sets = Signal(o["sets"]), when = Signal(o["when"]), unless = Signal(o["unless"]);
+                int sets = Signal(o["sets"]), when = AtTime(Signal(o["when"]), o["there"]), unless = Signal(o["unless"]);
                 int[] gift = t.Name == "great-fairy" ? new[] { 0, 0 } : t.Name == "big-chest" || t.Name == "boss" ? GameItem(where, o["item"]) : BagOrItem(where, o["item"]);
                 int item = gift[0], px = x * 16 + 8, py = y * 16 + 8;
                 int[] chest = null;
@@ -367,6 +385,16 @@ namespace MinishMaker.Core
                         look = Look(Hidden, o["hide"], 0);
                         item = Look(WorldTables.Pieces, o["piece"], WorldTables.Pieces["green-1"]);
                         once = Kinstone(place);
+                        break;
+                    case "light":
+                        look = LightLook(o);
+                        item = LightColor(o);
+                        amount = o["always"] == "1" ? 1 : 0;
+                        var size = LightSize(o);
+                        w = size[0];
+                        h = size[1];
+                        px = x * 16 + w * 8;
+                        py = y * 16 + h * 8;
                         break;
                     case "crest":
                         var named = Or(o["name"], Or(world.RegionOf(key), "Wind crest"));
@@ -689,7 +717,8 @@ namespace MinishMaker.Core
                 if (!world.Rooms.TryGetValue(key, out m)) continue;
                 var o = s.Value;
                 Rooms.Add(new[] { m.Area, m.Room, Look(WorldTables.Music, o["music"], 0xFF), o["keep"] == "1" ? m.OwnChests ? 2 : 1 : 0,
-                    o["light"] == "" || o["light"] == "100" ? 0xFFFF : Number(o["light"], 100) * 256 / 100, Signal(o["beaten"]), dungeons.TryGetValue(s.Key, out dungeon) ? dungeon : 0, 0 });
+                    o["light"] == "" || o["light"] == "100" ? 0xFFFF : Number(o["light"], 100) * 256 / 100, Signal(o["beaten"]), dungeons.TryGetValue(s.Key, out dungeon) ? dungeon : 0,
+                    o["sky"] == "yes" ? 1 : o["sky"] == "no" ? 2 : 0, Look(WorldTables.Music, o["nightmusic"], 0xFF) });
             }
         }
 

@@ -413,6 +413,7 @@ namespace MinishMaker.UI
             }
             foreach (var bar in bars) { bar.GripStyle = ToolStripGripStyle.Hidden; bar.CanOverflow = false; showPanel.Add(bar); }
             foreach (var bar in bars) showPanel.Need(bar, false);
+            SetUpTimePreview();
             sketchButton.CheckedChanged += (s, e) => { foreach (var bar in bars) showPanel.Need(bar, sketchButton.Checked); if (sketchButton.Checked) OpenShow(true); };
             Controls.Add(showPanel);
             mapGridBox.Paint += (s, e) => DrawGrid(e.Graphics);

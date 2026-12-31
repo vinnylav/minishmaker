@@ -168,5 +168,8 @@ namespace MinishMaker.Core
             { "forest-minish", 67 }, { "gentari", 68 }, { "festari", 69 }, { "mountain-minish", 70 }, { "town-minish", 71 }, { "ezlo", 72 },
             { "cat", 73 }, { "dog", 74 }, { "cow", 75 }, { "cucco", 76 },
         };
+
+        // areas under the sky, see HasSky in src/hackTime.c
+        public static readonly HashSet<int> Outdoors = new HashSet<int> { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 17, 18, 21, 24, 26 };
     }
 }

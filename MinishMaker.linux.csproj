@@ -106,6 +106,8 @@
     <Compile Include="Core\ChangeTypes\WarpDataChange.cs" />
     <Compile Include="Core\Project.cs" />
     <Compile Include="Core\Playthrough.cs" />
+    <Compile Include="Core\DayLight.cs" />
+    <Compile Include="UI\TimePreview.cs" />
     <Compile Include="Core\WorldLayout.cs" />
     <Compile Include="Core\WorldBuild.cs" />
     <Compile Include="Core\WorldStory.cs" />
