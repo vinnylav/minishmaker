@@ -142,6 +142,7 @@
     <Compile Include="UI\AutoBrush.cs" />
     <Compile Include="UI\AutoHills.cs" />
     <Compile Include="UI\AutoTrees.cs" />
+    <Compile Include="UI\Menus.cs" />
     <Compile Include="UI\AutoLessons.cs" />
     <Compile Include="UI\Stamps.cs" />
     <Compile Include="UI\Play.cs" />
