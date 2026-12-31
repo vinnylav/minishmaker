@@ -267,6 +267,17 @@ static class PlayTest
         world.Things.First(t => t.Name == "person").Set["item"] = "";
         Walk("the same without the ocarina", "get stuck in room 02-00", "wind crest*never gets the ocarina");
 
+        // day and night
+        New(); Room("01-00", 0, 0, "########/#Sd.ae.#/########", "d=door|when=Night", "e=door|when=x", "a=button|sets=x|there=night");
+        Walk("a gate that opens at night, and a button that is only there then");
+        world.Time["minutes"] = "0";
+        Walk("the same without a night", "*");
+        Say("the note about a world without a night", world.Check(r => r.Id).Any(n => n.Key.Contains("no day and night")));
+        world.Time["minutes"] = "24"; world.Time["start"] = "21:30";
+        var again = WorldLayout.Parse(world.ToString());
+        Say("the time is saved", again.DayMinutes == 24 && again.DayStart == 21 * 60 + 30 && again.ToString() == world.ToString() && new WorldLayout().DayMinutes == 24 && new WorldLayout().ToString() == "romods-world|1\n");
+        Say("the light of the day", DayLight.Levels(12 * 60)[0] == 32 && DayLight.Levels(0)[0] == 11 && DayLight.Levels(19 * 60)[2] == 20 && DayLight.Power(12 * 60, true) == 0 && DayLight.Power(23 * 60, true) == 12);
+
         Console.WriteLine(ok ? "All good." : "Something is wrong.");
         return ok ? 0 : 1;
     }

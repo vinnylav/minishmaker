@@ -40,6 +40,7 @@ There is no release to download yet. You need your own ROM. No game data is incl
 - Dungeons of your own: bosses, small and big keys, boss doors, maps and compasses
 - Kinstones to hide, count and fuse, and fusions that open something anywhere in the world
 - Wind crests and the ocarina, to fly around your own world map
+- Day and night, with an ocarina that sets the time, lights that shine after dark, and a preview of any hour
 - Cutscenes, and music and light for each room
 
 **Playing it**
