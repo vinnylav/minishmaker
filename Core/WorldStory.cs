@@ -178,7 +178,7 @@ namespace MinishMaker.Core
             var looks = new Dictionary<int, HashSet<int>>();
             foreach (var t in rows)
             {
-                int key = WorldBuild.KeyOf(t.Room), x = t.X, y = t.Y, kind = Kinds[t.Name], look = 0, amount = 0, w = 1, h = 1, once = 0, scene = 0;
+                int key = WorldBuild.KeyOf(t.Room), x = t.X, y = t.Y, kind = Kinds[t.Name], look = 0, amount = 0, w = 1, h = 1, once = 0, scene = 0, a = 0, b = 0; // a and b are for the kinds that need more
                 var o = t.Set;
                 var place = t.Room + ":" + x + "," + y;
                 var where = world.At(key, x, y);
@@ -247,7 +247,7 @@ namespace MinishMaker.Core
                 }
                 int done = Signal(o["done"]);
                 if (done == 0) done = sets != 0 ? sets : once;
-                var row = new[] { key >> 8, key & 0xFF, kind, look, px, py, when, unless, sets, text, after, done, once, item, amount, Look(Directions, o["face"], 2), w, h, scene };
+                var row = new[] { key >> 8, key & 0xFF, kind, look, px, py, when, unless, sets, text, after, done, once, item, amount, Look(Directions, o["face"], 2), w, h, scene, a, b };
                 Things.Add(row);
                 if (chest != null) chests[row] = chest;
             }
@@ -391,7 +391,7 @@ namespace MinishMaker.Core
                 if (!world.Rooms.TryGetValue(key, out m)) continue;
                 var o = s.Value;
                 Rooms.Add(new[] { m.Area, m.Room, Look(WorldTables.Music, o["music"], 0xFF), o["keep"] == "1" ? m.OwnChests ? 2 : 1 : 0,
-                    o["light"] == "" || o["light"] == "100" ? 0xFFFF : Number(o["light"], 100) * 256 / 100, Signal(o["beaten"]) });
+                    o["light"] == "" || o["light"] == "100" ? 0xFFFF : Number(o["light"], 100) * 256 / 100, Signal(o["beaten"]), 0, 0 });
             }
         }
 

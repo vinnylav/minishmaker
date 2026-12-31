@@ -16,7 +16,7 @@ namespace MinishMaker.Core
     static class WorldFile
     {
         public const int MaxThings = 2048;
-        const int Place = 0xE80000, Version = 1, MostRom = 0x2000000;
+        const int Place = 0xE80000, Version = 2, MostRom = 0x2000000;
         const uint Rom = 0x8000000;
 
         [Flags]
@@ -101,10 +101,10 @@ namespace MinishMaker.Core
             uint joins = table(world.Joins, "bbbbb.hhhh..");
             uint doors = table(world.Doors, "bbbbhhhhb...");
             uint rings = table(world.Rings, "bbhhbbhh");
-            uint things = table(story.Things, "bbbbhhhhhhhhhbbbbbb");
+            uint things = table(story.Things, "bbbbhhhhhhhhhbbbbbbhh");
             uint scenes = table(story.Scenes, "bbbbhhhh");
             uint steps = table(story.Steps, "bbhhhhhh..");
-            uint setups = table(story.Rooms.Concat(new[] { new[] { 0, 0, 0xFF, 0, 0xFFFF, 0 } }), "bbbbhh"); // the last one is for every other room
+            uint setups = table(story.Rooms.Concat(new[] { new[] { 0, 0, 0xFF, 0, 0xFFFF, 0, 0, 0 } }), "bbbbhhbb.."); // the last one is for every other room
             uint originals = table(story.Originals, "bbbbbbhh..");
 
             var texts = story.Texts.Count > 0 ? story.Texts : new List<byte[]> { new byte[] { 46, 0 } };
