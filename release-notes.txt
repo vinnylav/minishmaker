@@ -63,3 +63,5 @@
 - Tile lists: after "Bottom layer" or "Top layer" under View, the tiles of the other layer could not be picked, even in the next room that you opened. Both lists always work now, and opening the list of a hidden layer shows that layer on the map again.
 - Auto edges never puts down a tile that shows pink in the room you are in. Rooms of one area can load different pictures for the same tiles, and it now learns for each kind of room by itself.
 - Edit > "Clean Up Pink Tiles In This Room" replaces every pink tile with the ground around it: pink in water becomes water again, with its banks. Ctrl + Z takes it back.
+- Edit > "Combine Mine And Gleerok Tiles": the Mine (10) and the Gleerok room (51) get each other's tiles, with their colors, as many as the game can show. What you drew keeps its look. "Find" > "Added from the other room" in the tile list shows the new ones. Walls and lava stop or hurt Link as they should on either layer. The same menu item takes them apart again.
+- In the Gleerok room, Link no longer disappears under the floor.

@@ -39,7 +39,7 @@ namespace MinishMaker.Core
                 }
                 groups.Add(group);
             }
-            var painter = new Painter { Rom = rom };
+            var painter = new Painter { Rom = rom, MixOf = world.MixOf };
             var pictures = new List<WorldPicture>();
             var taken = new HashSet<int>();
             foreach (var g in groups.OrderByDescending(g => g.Sum(r => r.W * r.H)).ThenBy(g => WorldBuild.KeyOf(g.Min(r => r.Id))).Take(Most))
@@ -132,6 +132,7 @@ namespace MinishMaker.Core
         class Painter
         {
             public byte[] Rom;
+            public Func<int, MixedTiles> MixOf;
             readonly Dictionary<string, float[][][]> areas = new Dictionary<string, float[][][]>();
 
             /// <summary>For the ground and the top: red, green, blue and how much of it is covered, by tile * 4 + quarter.</summary>
@@ -163,22 +164,34 @@ namespace MinishMaker.Core
                     }
                 }
                 found = new float[2][][];
-                foreach (var e in WorldBuild.Entries(Rom, address(WorldBuild.AreaTiles + area * 4)))
+                var tiles = new List<KeyValuePair<int, byte[]>>();
+                var mix = MixOf(area);
+                if (mix != null)
+                {
+                    Buffer.BlockCopy(mix.Picture, 0, vram, 0, mix.Picture.Length);
+                    for (int i = 32; i < 240; i++) colors[i] = new[] { (mix.Colors[i] & 31) * 255 / 31f, (mix.Colors[i] >> 5 & 31) * 255 / 31f, (mix.Colors[i] >> 10 & 31) * 255 / 31f };
+                    for (int layer = 0; layer < 2; layer++) tiles.Add(new KeyValuePair<int, byte[]>(layer, MixedTiles.Bytes(mix.Parts[1 - layer])));
+                }
+                else foreach (var e in WorldBuild.Entries(Rom, address(WorldBuild.AreaTiles + area * 4)))
                 {
                     int layer = e[1] == 0x0202CEB4 ? 0 : e[1] == 0x02012654 ? 1 : -1;
-                    if (layer < 0) continue;
-                    var raw = WorldBuild.Data(Rom, e);
+                    if (layer >= 0) tiles.Add(new KeyValuePair<int, byte[]>(layer, WorldBuild.Data(Rom, e)));
+                }
+                foreach (var t in tiles)
+                {
+                    int layer = t.Key;
+                    var raw = t.Value;
                     found[layer] = new float[raw.Length / 8 * 4][];
                     for (int i = 0; i < found[layer].Length; i++)
                     {
-                        int t = WorldBuild.U16(raw, i * 2), at = ((t & 0x3FF) + layer * 0x200) * 32, n = 0;
+                        int part = WorldBuild.U16(raw, i * 2), at = ((part & 0x3FF) + layer * 0x200) * 32, n = 0;
                         var sum = new float[4];
                         for (int k = 0; k < 64 && at + 32 <= vram.Length; k++)
                         {
                             int pixel = vram[at + k / 2] >> k % 2 * 4 & 15;
                             if (pixel == 0) continue;
                             n++;
-                            for (int q = 0; q < 3; q++) sum[q] += colors[(t >> 12) * 16 + pixel][q];
+                            for (int q = 0; q < 3; q++) sum[q] += colors[(part >> 12) * 16 + pixel][q];
                         }
                         for (int q = 0; q < 3 && n > 0; q++) sum[q] /= n;
                         sum[3] = n / 64f;
