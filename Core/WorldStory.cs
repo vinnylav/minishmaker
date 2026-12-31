@@ -1,0 +1,444 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Text;
+using System.Text.RegularExpressions;
+
+namespace MinishMaker.Core
+{
+    /// <summary>
+    /// Characters, signs, switches, gates, fairies, room settings and cutscenes as the rows that src/hackWorld.c in the game's source reads.
+    /// It does the same as tools/hack/story.py there, so change both.
+    /// </summary>
+    class WorldStory
+    {
+        public static readonly Dictionary<string, int> Kinds = new Dictionary<string, int>
+        {
+            { "person", 1 }, { "sign", 2 }, { "switch", 3 }, { "button", 4 }, { "door", 5 }, { "key-door", 5 }, { "big-chest", 6 }, { "spot", 7 },
+            { "fairy", 8 }, { "fairy-fountain", 8 }, { "great-fairy", 9 }, { "shrink", 10 },
+        };
+        static readonly string[] StepNames = { "end", "wait", "say", "ask", "camera", "walk", "face", "show", "hide", "emote", "jump", "sound", "music", "fade", "shake",
+            "item", "signal", "warp", "heal", "put", "fairy-rise", "fairy-gone" };
+        static readonly string[] Speaks = { "say", "ask", "camera", "walk", "face", "show", "hide", "emote", "jump", "put" };
+        static readonly Dictionary<string, int>
+            Directions = new Dictionary<string, int> { { "up", 0 }, { "right", 1 }, { "down", 2 }, { "left", 3 } },
+            Speeds = new Dictionary<string, int> { { "slow", 0xC0 }, { "normal", 0x140 }, { "fast", 0x240 } },
+            CameraSpeeds = new Dictionary<string, int> { { "slow", 1 }, { "normal", 2 }, { "fast", 4 }, { "instant", 255 } },
+            Fades = new Dictionary<string, int> { { "black", 0 }, { "white", 1 }, { "from-black", 2 }, { "from-white", 3 } },
+            Colours = new Dictionary<string, int> { { "white", 0 }, { "red", 1 }, { "green", 2 }, { "blue", 3 }, { "yellow", 4 } };
+        const int Line = 36;     // letters that fit in a line of the message box
+        const int Signals = 620; // how many numbers there are for signals; the ones after it are for the Map page
+
+        public readonly List<int[]> Things = new List<int[]>(), Scenes = new List<int[]>(), Steps = new List<int[]>(), Rooms = new List<int[]>(), Originals = new List<int[]>();
+        public readonly List<byte[]> Texts = new List<byte[]>();
+        readonly Dictionary<string, int> signals = new Dictionary<string, int>(), known = new Dictionary<string, int>();
+        readonly Dictionary<int[], int[]> chests = new Dictionary<int[], int[]>(); // the row of a big chest, and the chest itself
+        readonly Dictionary<string, int> people = new Dictionary<string, int>();
+        readonly List<WorldLayout.Scene> scenes = new List<WorldLayout.Scene>();
+        readonly WorldBuild world;
+
+        public WorldStory(WorldBuild world)
+        {
+            this.world = world;
+            CompileThings();
+            CompileScenes();
+            CompileRooms();
+            CompileOriginals();
+        }
+
+        void Note(string where, string text) { world.Notes.Add(where + ": " + text + "."); }
+        static int Number(string v, int normal) { double d; return double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d) ? (int)d : normal; }
+        static int Look(Dictionary<string, int> table, string key, int normal) { int v; return table.TryGetValue(key, out v) ? v : normal; }
+        static string Or(string v, string normal) { return v != "" ? v : normal; }
+        static int Clamp(int v, int low, int high) { return Math.Max(low, Math.Min(high, v)); }
+
+        static uint Crc(byte[] data) { return Bps.Crc(data, data.Length); }
+
+        /// <summary>A number for a name. It comes from the name itself, so that saves still fit after the world changes.</summary>
+        int Signal(string name)
+        {
+            if (name == "") return 0;
+            name = name.Trim().ToLowerInvariant();
+            int n;
+            if (!signals.TryGetValue(name, out n))
+            {
+                n = (int)(Crc(Encoding.UTF8.GetBytes(name)) % Signals) + 1;
+                while (signals.ContainsValue(n)) n = n % Signals + 1;
+                if (signals.Count >= Signals - 10) throw new InvalidOperationException("There are too many signals and gifts to remember.");
+                signals[name] = n;
+            }
+            return 0xC000 | n;
+        }
+
+        int Text(string text, bool question = false)
+        {
+            if (text.Trim() == "") return 0;
+            var data = Encode(text, question);
+            var key = Convert.ToBase64String(data);
+            int n;
+            if (known.TryGetValue(key, out n)) return n;
+            Texts.Add(data);
+            return known[key] = 0x7000 + Texts.Count - 1;
+        }
+
+        /// <summary>The bytes of a message. Long lines are folded. {Link} is the file's name, and {red}, {white} and so on change the color.</summary>
+        static byte[] Encode(string text, bool question)
+        {
+            var plain = new StringBuilder();
+            foreach (char c in text)
+                switch (c)
+                {
+                    case '\u2019': case '\u2018': plain.Append('\''); break;
+                    case '\u201c': case '\u201d': plain.Append('"'); break;
+                    case '\u2014': case '\u2013': plain.Append('-'); break;
+                    case '\u2026': plain.Append("..."); break;
+                    case '\\': plain.Append('/'); break;
+                    case '\t': plain.Append(' '); break;
+                    default: plain.Append(c); break;
+                }
+            var lines = new List<string>();
+            foreach (var part in plain.ToString().Split('\n'))
+            {
+                string line = "";
+                int width = 0;
+                foreach (var word in Regex.Split(part.Trim(), " +"))
+                {
+                    int n = Regex.Replace(word, @"\{\w+\}", m => m.Value.ToLowerInvariant() == "{link}" ? "XXXXXX" : "").Length;
+                    if (line != "" && width + 1 + n > Line) { lines.Add(line); line = ""; width = 0; }
+                    width = line != "" ? width + 1 + n : n;
+                    line = line != "" ? line + " " + word : word;
+                }
+                lines.Add(line);
+            }
+            while (lines.Count > 0 && lines[lines.Count - 1] == "") lines.RemoveAt(lines.Count - 1);
+            var o = new Bytes();
+            for (int i = 0; i < lines.Count; i++)
+            {
+                if (i > 0) o.U8(10);
+                foreach (var piece in Regex.Split(lines[i], @"(\{\w+\})"))
+                {
+                    var name = piece.Length > 1 && piece[0] == '{' ? piece.Substring(1, piece.Length - 2).ToLowerInvariant() : "";
+                    if (name == "link") o.U8(6, 0);
+                    else if (Colours.ContainsKey(name)) o.U8(2, Colours[name]);
+                    else foreach (char c in piece) o.U8(c >= 32 && c < 127 || c >= 0xA1 && c <= 0xFF ? c : '?');
+                }
+            }
+            if (question)
+            {
+                o.U8(10, 5, 0xFF);
+                o.Raw(Encoding.ASCII.GetBytes("Yes  "));
+                o.U8(5, 0xFF);
+                o.Raw(Encoding.ASCII.GetBytes("No"));
+            }
+            o.U8(0);
+            return o.ToArray();
+        }
+
+        int Item(string where, string name)
+        {
+            if (name == "" || name == "none") return 0;
+            int id;
+            if (WorldTables.Items.TryGetValue(name, out id)) return id;
+            Note(where, "the game doesn't know the item " + name);
+            return 0;
+        }
+
+        bool Inside(int key, int x, int y)
+        {
+            BuiltRoom m;
+            return world.Rooms.TryGetValue(key, out m) && x >= 0 && y >= 0 && x < m.W && y < m.H;
+        }
+
+        void CompileThings()
+        {
+            // First who is where, so that cutscenes can name people and people can name cutscenes.
+            var rows = new List<WorldLayout.PlacedThing>();
+            foreach (var t in world.Layout.Things.Where(t => Kinds.ContainsKey(t.Name)))
+            {
+                int key = WorldBuild.KeyOf(t.Room);
+                var where = world.At(key, t.X, t.Y);
+                if (!Inside(key, t.X, t.Y)) { Note(where, "the " + t.Name + " is left out, because it is outside the rooms"); continue; }
+                if (t.Name == "person" && !WorldTables.Looks.ContainsKey(Or(t.Set["look"], "postman"))) { Note(where, "the game doesn't know the look " + t.Set["look"] + ", so it is left out"); continue; }
+                rows.Add(t);
+                if (t.Set["id"] != "") people[key + " " + t.Set["id"].ToLowerInvariant()] = rows.Count;
+            }
+            if (rows.Count > WorldFile.MaxThings) throw new InvalidOperationException("There are more than " + WorldFile.MaxThings + " characters, signs, switches and gates in the world.");
+            var numbers = new Dictionary<string, int>();
+            foreach (var s in world.Layout.Scenes)
+            {
+                if (!world.Rooms.ContainsKey(WorldBuild.KeyOf(s.Room))) Note("Cutscene " + s.Name, "left out, because its room is not in the game");
+                else if (s.Steps.Count == 0) Note("Cutscene " + s.Name, "left out, because it has no steps");
+                else
+                {
+                    scenes.Add(s);
+                    numbers[s.Name.ToLowerInvariant()] = scenes.Count;
+                }
+            }
+            var looks = new Dictionary<int, HashSet<int>>();
+            foreach (var t in rows)
+            {
+                int key = WorldBuild.KeyOf(t.Room), x = t.X, y = t.Y, kind = Kinds[t.Name], look = 0, amount = 0, w = 1, h = 1, once = 0, scene = 0;
+                var o = t.Set;
+                var place = t.Room + ":" + x + "," + y;
+                var where = world.At(key, x, y);
+                int text = Text(o["text"]), after = Text(o["after"]);
+                int sets = Signal(o["sets"]), when = Signal(o["when"]), unless = Signal(o["unless"]);
+                int item = t.Name != "great-fairy" ? Item(where, o["item"]) : 0, px = x * 16 + 8, py = y * 16 + 8;
+                int[] chest = null;
+                if (o["scene"] != "" && !numbers.TryGetValue(o["scene"].ToLowerInvariant(), out scene)) Note(where, "the cutscene " + o["scene"] + " is not there");
+                switch (t.Name)
+                {
+                    case "person":
+                        look = WorldTables.Looks[Or(o["look"], "postman")];
+                        if (!looks.ContainsKey(key)) looks[key] = new HashSet<int>();
+                        looks[key].Add(look);
+                        if (item != 0) once = Signal("gift@" + place);
+                        break;
+                    case "sign":
+                        look = o["hidden"] == "1" ? 1 : 0;
+                        if (item != 0) once = Signal("gift@" + place);
+                        break;
+                    case "switch":
+                    case "button":
+                        look = o["hold"] == "1" ? 1 : 0;
+                        if (sets == 0) { Note(where, "this switch sets no signal, so nothing happens with it"); sets = Signal("button@" + place); }
+                        break;
+                    case "door":
+                        if (when == 0) { Note(where, "no signal opens this gate, so it stays shut"); when = Signal("never@" + place); }
+                        break;
+                }
+                if (t.Name == "door" || t.Name == "key-door")
+                {
+                    w = Clamp(Number(o["w"], 1), 1, 8);
+                    h = Clamp(Number(o["h"], 1), 1, 8);
+                    px = x * 16 + w * 8;
+                    py = y * 16 + h * 8;
+                }
+                switch (t.Name)
+                {
+                    case "key-door":
+                        once = Signal("lock@" + place);
+                        break;
+                    case "big-chest":
+                        var m = world.Rooms[key];
+                        chest = m.Chests.FirstOrDefault(c => c[4] == (x | y << 6));
+                        if (chest == null) m.Chests.Add(chest = new[] { 3, 0, item != 0 ? item : WorldTables.Items["rupee-20"], amount, x | y << 6, 0 });
+                        break; // its flag is picked later
+                    case "spot":
+                        w = Clamp(Number(o["w"], 1), 1, 63);
+                        h = Clamp(Number(o["h"], 1), 1, 63);
+                        px = x * 16 + w * 8;
+                        py = y * 16 + h * 8;
+                        if (o["again"] != "1" && (text != 0 || sets != 0 || scene != 0)) once = Signal("spot@" + place);
+                        break;
+                    case "fairy":
+                    case "fairy-fountain":
+                        amount = t.Name == "fairy-fountain" ? 4 : 1;
+                        if (amount == 4 && world.Layout.SetupOf(t.Room)["music"] == "") world.Layout.SetupOf(t.Room)["music"] = "fairy-fountain";
+                        break;
+                    case "great-fairy":
+                        scene = GreatFairy(t, where);
+                        w = 3;
+                        h = 2;
+                        py = (y + 3) * 16 + 16;
+                        kind = Kinds["spot"];
+                        break;
+                }
+                int done = Signal(o["done"]);
+                if (done == 0) done = sets != 0 ? sets : once;
+                var row = new[] { key >> 8, key & 0xFF, kind, look, px, py, when, unless, sets, text, after, done, once, item, amount, Look(Directions, o["face"], 2), w, h, scene };
+                Things.Add(row);
+                if (chest != null) chests[row] = chest;
+            }
+            foreach (var k in looks.Where(k => k.Value.Count > WorldLayout.MaxLooks))
+                Note(world.NameOf(k.Key), k.Value.Count + " different characters share this room; past " + WorldLayout.MaxLooks + " some may not show");
+        }
+
+        /// <summary>A big chest remembers with its own flag, which it has once all chests are known.</summary>
+        public void FinishChests() { foreach (var c in chests) c.Key[12] = c.Value[1]; }
+
+        static WorldLayout.Step Step(string what, params string[] set)
+        {
+            var s = new WorldLayout.Step { What = what };
+            for (int i = 0; i < set.Length; i += 2) s.Set[set[i]] = set[i + 1];
+            return s;
+        }
+
+        int GreatFairy(WorldLayout.PlacedThing t, string where)
+        {
+            var o = t.Set;
+            var gift = Or(o["item"], "heal");
+            if (!WorldTables.FairyGifts.ContainsKey(gift)) { Note(where, "a great fairy can't give " + gift + ", so she heals"); gift = "heal"; }
+            string given = "fairy@" + t.Room + ":" + t.X + "," + t.Y, x = (t.X * 16 + 8).ToString(), hello = Or(o["text"], "Welcome, traveler.\nLet me ease your weary heart.");
+            var s = new WorldLayout.Scene { Name = "great fairy", Room = t.Room };
+            s.Set["again"] = "1";
+            s.Steps.Add(Step("walk", "who", "Link", "px", x, "py", ((t.Y + 4) * 16 + 8).ToString(), "speed", "normal"));
+            s.Steps.Add(Step("face", "who", "Link", "face", "up"));
+            s.Steps.Add(Step("fairy-rise", "px", x, "py", (t.Y * 16 + 8).ToString()));
+            if (gift != "heal")
+            {
+                s.Steps.Add(Step("say", "text", hello, "unless", given));
+                s.Steps.Add(Step("say", "text", Or(o["after"], "You are back. Rest here a while."), "when", given));
+                s.Steps.Add(Step("item", "item", gift, "unless", given));
+                s.Steps.Add(Step("signal", "signal", given));
+            }
+            else s.Steps.Add(Step("say", "text", hello));
+            s.Steps.Add(Step("fade", "to", "white", "time", "0.5"));
+            s.Steps.Add(Step("heal"));
+            s.Steps.Add(Step("fairy-gone"));
+            s.Steps.Add(Step("fade", "to", "from-white", "time", "0.5"));
+            s.Steps.Add(Step("say", "text", Or(o["bye"], "May the wind be kind to you.")));
+            scenes.Add(s);
+            return scenes.Count;
+        }
+
+        int Who(int key, string name, string where)
+        {
+            if (name == "" || name.ToLowerInvariant() == "link") return 0;
+            int n;
+            if (people.TryGetValue(key + " " + name.ToLowerInvariant(), out n)) return n;
+            Note(where, "nobody in this room is called " + name);
+            return 0xFFFF;
+        }
+
+        void CompileScenes()
+        {
+            if (scenes.Count > 255) throw new InvalidOperationException("There are more than 255 cutscenes in the world.");
+            foreach (var s in scenes)
+            {
+                int key = WorldBuild.KeyOf(s.Room);
+                var where = "Cutscene " + s.Name;
+                int seen = s.Set["again"] == "1" ? 0 : Signal("scene@" + s.Room + ":" + s.Name);
+                Scenes.Add(new[] { key >> 8, key & 0xFF, s.Set["start"] == "enter" ? 1 : 0, 0, Signal(s.Set["when"]), Signal(s.Set["unless"]), seen, Steps.Count });
+                foreach (var step in s.Steps)
+                {
+                    int op = Array.IndexOf(StepNames, step.What);
+                    if (op < 0) { Note(where, "the game doesn't know the step " + step.What); continue; }
+                    var row = CompileStep(key, step.What, step.Set, where);
+                    if (row != null) Steps.Add(new[] { op }.Concat(row).Concat(new[] { Signal(step.Set["when"]), Signal(step.Set["unless"]) }).ToArray());
+                }
+                Steps.Add(new int[8]);
+            }
+            if (Steps.Count > 0xFFFF) throw new InvalidOperationException("The cutscenes have too many steps together.");
+        }
+
+        /// <summary>d, who, a, b and c of a step, or null to leave it out.</summary>
+        int[] CompileStep(int key, string what, WorldLayout.Settings p, string where)
+        {
+            int d = 0, who = 0, a = 0, b = 0, c = 0;
+            double seconds;
+            if (!double.TryParse(Or(p["time"], "1"), NumberStyles.Float, CultureInfo.InvariantCulture, out seconds)) seconds = 1;
+            int time = (int)(Math.Max(-600, Math.Min(600, seconds)) * 60);
+            bool placed = p["x"] != "";
+            if (p["px"] != "") { a = Number(p["px"], 0); b = Number(p["py"], 0); }
+            else if (placed) { a = Number(p["x"], 0) * 16 + 8; b = Number(p["y"], 0) * 16 + 8; }
+            if (Speaks.Contains(what)) who = what == "camera" && placed && p["who"] == "" ? 0xFFFF : Who(key, p["who"], where);
+            switch (what)
+            {
+                case "wait": a = Clamp(time, 1, 3600); break;
+                case "say":
+                case "ask":
+                    a = Text(p["text"], what == "ask");
+                    b = Signal(p["signal"]);
+                    if (a == 0) return null;
+                    break;
+                case "camera": c = Look(CameraSpeeds, p["speed"], 2); d = p["together"] == "1" ? 1 : 0; break;
+                case "walk":
+                    if (!placed && p["px"] == "") { Note(where, "a walk step has no place to go to"); return null; }
+                    c = Look(Speeds, p["speed"], 0x140);
+                    d = p["together"] == "1" ? 1 : 0;
+                    break;
+                case "face": d = Look(Directions, p["face"], 2); break;
+                case "show":
+                case "hide": d = p["puff"] == "1" ? 1 : 0; break;
+                case "emote": d = p["kind"] == "?" ? 1 : 0; break;
+                case "sound": a = WorldTables.Sounds[Or(p["sound"], "secret")]; break;
+                case "music":
+                    a = p["music"] == "silence" ? 0xFFFF : Look(WorldTables.Music, p["music"], 0);
+                    break;
+                case "fade": d = Look(Fades, p["to"], 0); a = Clamp(256 / Math.Max(time, 4), 1, 64); break;
+                case "shake": a = Clamp(time, 1, 600); d = Number(p["strength"], 1); break;
+                case "item":
+                    a = Item(where, p["item"]);
+                    if (a == 0) return null;
+                    b = 0;
+                    break;
+                case "signal":
+                    a = Signal(p["signal"]);
+                    d = p["off"] == "1" ? 1 : 0;
+                    if (a == 0) return null;
+                    break;
+                case "warp":
+                    if (!Regex.IsMatch(p["room"], "^[0-9A-Fa-f]+-[0-9A-Fa-f]+$")) { Note(where, "a step sends Link away, but not where to"); return null; }
+                    int to = WorldBuild.KeyOf(p["room"]);
+                    if (!Inside(to, Number(p["x"], 0), Number(p["y"], 0))) { Note(where, "the room that a step sends Link to is not in the game"); return null; }
+                    c = b;
+                    b = a;
+                    a = to;
+                    d = Look(Directions, p["face"], 2);
+                    break;
+            }
+            return new[] { d, who, a, b, c };
+        }
+
+        void CompileRooms()
+        {
+            foreach (var s in world.Layout.Setups.Where(s => s.Value.Any).OrderBy(s => WorldBuild.KeyOf(s.Key)))
+            {
+                BuiltRoom m;
+                int key = WorldBuild.KeyOf(s.Key);
+                if (!world.Rooms.TryGetValue(key, out m)) continue;
+                var o = s.Value;
+                Rooms.Add(new[] { m.Area, m.Room, Look(WorldTables.Music, o["music"], 0xFF), o["keep"] == "1" ? m.OwnChests ? 2 : 1 : 0,
+                    o["light"] == "" || o["light"] == "100" ? 0xFFFF : Number(o["light"], 100) * 256 / 100, Signal(o["beaten"]) });
+            }
+        }
+
+        // An entity of an original room: its list, its number and which copy of it, from "03-01|0|7+2".
+        static int[] Which(string key)
+        {
+            var p = key.Split('|', '+');
+            return new[] { WorldBuild.KeyOf(p[0]), int.Parse(p[1]), int.Parse(p[2]), p.Length > 3 ? int.Parse(p[3]) : 0 };
+        }
+
+        readonly Dictionary<string, int[]> copies = new Dictionary<string, int[]>();
+
+        void CompileOriginals()
+        {
+            foreach (var s in world.Layout.Own.OrderBy(s => string.Concat(Which(s.Key).Select(n => n.ToString("D8")))))
+            {
+                var e = Which(s.Key);
+                var o = s.Value;
+                if (!world.Rooms.ContainsKey(e[0]) || o["in"] == "") continue; // or only its mark is hidden
+                bool inside = o["in"] == "1";
+                int x = Number(o["x"], 0xFFFF), y = Number(o["y"], 0xFFFF);
+                if (inside && x != 0xFFFF && !Inside(e[0], x / 16, y / 16))
+                {
+                    Note(world.NameOf(e[0]), "something of the original room was moved outside it, so it is left out");
+                    inside = false;
+                }
+                if (e[3] != 0 && !inside) continue;
+                var row = new[] { e[0] >> 8, e[0] & 0xFF, e[1], e[2], e[3] != 0 ? 2 : inside ? 1 : 0, 0, x, y };
+                Originals.Add(row);
+                if (e[3] != 0) copies[s.Key] = row;
+            }
+        }
+
+        /// <summary>Originals that lie on the ground have a flag, so that they are taken once. A copy gets one of its own.</summary>
+        public void FlagItems(Func<int, HashSet<int>> flags, Func<HashSet<int>, int> free)
+        {
+            var found = new List<string>();
+            foreach (var s in world.Layout.Own)
+            {
+                var e = Which(s.Key);
+                if (!world.Rooms.ContainsKey(e[0]) || s.Value["in"] != "1") continue;
+                var b = world.OriginalEntity(e[0], e[1], e[2]);
+                if ((b[0] & 15) != 6 || b[2] != 0 || b[14] == 0) continue;
+                flags(e[0]).Add(b[14]);
+                if (copies.ContainsKey(s.Key)) found.Add(s.Key);
+            }
+            foreach (var key in found) copies[key][5] = free(flags(Which(key)[0]));
+        }
+    }
+}

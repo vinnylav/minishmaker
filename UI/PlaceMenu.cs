@@ -140,6 +140,7 @@ namespace MinishMaker.UI
             var board = Board();
             Func<ToolStripItemCollection, string, Action, ToolStripItem> add = (to, text, act) => to.Add(text, null, (s, e) => TryPlace(act));
             menu.Items.Add(new ToolStripMenuItem("Column " + (t.X + 1) + ", row " + (t.Y + 1)) { Enabled = false });
+            add(menu.Items, "Play from here", () => Play(area << 8 | room, t));
             menu.Items.Add(new ToolStripSeparator());
 
             var marks = MarksAt(t);

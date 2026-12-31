@@ -1501,6 +1501,7 @@ namespace MinishMaker.UI
                 if (world.CapRoom == r && world.CapX == t.X - r.X && world.CapY == t.Y - r.Y)
                     item("Take the hat away (Link starts with it)", () => { Remember(); world.CapId = ""; Changed(); });
                 else item(world.CapRoom == null ? "Put the hat here" : "Move the hat here", () => PutCap(r, t));
+                item("Play from here", () => main.Play(r.Area << 8 | r.Room, new Point(t.X - r.X, t.Y - r.Y)));
                 item("Draw in this room", () => { main.ChangeRoom(r.Area, r.Room); main.Activate(); });
                 item("Start the game here", () =>
                 {
