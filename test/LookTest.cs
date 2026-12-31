@@ -65,6 +65,7 @@ static class LookTest
     [STAThread]
     static int Main(string[] args)
     {
+        AppDomain.CurrentDomain.UnhandledException += (s, e) => { Console.WriteLine("while closing: " + e.ExceptionObject); Console.Out.Flush(); };
         try { Run(args); }
         catch (Exception e) { Say(e.ToString(), false); }
         // Closing is checked like the rest: a window that throws when it goes shows here, with its words.

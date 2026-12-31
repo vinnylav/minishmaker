@@ -270,7 +270,8 @@ namespace MinishMaker.UI
         private void tileTabControl_SelectedIndexChanged(object sender, EventArgs e)
         {
             selectedLayer = tileTabControl.SelectedIndex + 1;
-
+            // The list of a layer that the map hides: show the layer too, so that what is drawn with its tiles can be seen.
+            if (currentRoom != null && viewLayer == (selectedLayer == 1 ? ViewLayer.Bottom : ViewLayer.Top)) UpdateViewLayer(ViewLayer.Both);
         }
 
         private void MainWindow_DragDrop(object sender, DragEventArgs e)
@@ -916,24 +917,18 @@ namespace MinishMaker.UI
                 case ViewLayer.Both:
                     mapGridBox.Image = OverlayImage(SeenLayers[1], SeenLayers[0]);
                     viewLayer = ViewLayer.Both;
-                    topTileTab.Enabled = true;
-                    bottomTileTab.Enabled = true;
                     break;
                 case ViewLayer.Top:
                     mapGridBox.Image = SeenLayers[0];
+                    viewLayer = ViewLayer.Top; // before the list, which would bring back both layers
                     tileTabControl.SelectedIndex = 0;
-                    viewLayer = ViewLayer.Top;
                     selectedTileData = topTileGridBox.SelectedIndex;
-                    topTileTab.Enabled = true;
-                    bottomTileTab.Enabled = false;
                     break;
                 case ViewLayer.Bottom:
                     mapGridBox.Image = SeenLayers[1];
+                    viewLayer = ViewLayer.Bottom; // before the list, which would bring back both layers
                     tileTabControl.SelectedIndex = 1;
-                    viewLayer = ViewLayer.Bottom;
                     selectedTileData = bottomTileGridBox.SelectedIndex;
-                    bottomTileTab.Enabled = true;
-                    topTileTab.Enabled = false;
                     break;
             }
             SyncLayers();
@@ -969,6 +964,12 @@ namespace MinishMaker.UI
         {
             if (currentRoom == null)
                 return;
+
+            if (RoughOn && !moveSketchButton.Checked)
+            {
+                TryPlace(() => PressRough(mapGridBox, e));
+                return;
+            }
 
             if (ShowsOriginal)
             {
@@ -1015,7 +1016,7 @@ namespace MinishMaker.UI
             statusXposText.Text = "X:" + xspot.Hex().PadLeft(2, '0');
             statusYposText.Text = "Y:" + yspot.Hex().PadLeft(2, '0');
 
-            if (e.Button == MouseButtons.Left && !placeClick && mapGridBox.HoverIndex >= 0)
+            if (e.Button == MouseButtons.Left && !RoughOn && !placeClick && mapGridBox.HoverIndex >= 0)
             {
                 var currentPos = mapGridBox.GetIndexPoint(mapGridBox.HoverIndex);
 
@@ -1104,6 +1105,8 @@ namespace MinishMaker.UI
             ShowWorld(false);
 
             selectedTileData = -1;
+            viewLayer = ViewLayer.Both; // a newly opened room shows both layers
+            SyncLayers();
             tileTabControl.SelectedIndex = 1; // Reset to bg2
 
             //0= bg1 (treetops and such)

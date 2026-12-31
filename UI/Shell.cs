@@ -33,7 +33,7 @@ namespace MinishMaker.UI
         bool FillsEverywhere { get { return fillEverywhere != ((ModifierKeys & Keys.Shift) != 0); } }
 
         /// <summary>The tools of the drawing map, in the order of the strip. Only one is on at a time, and with none of them on, the brush draws.</summary>
-        IEnumerable<ToolStripButton> Tools() { return new[] { autoButton, bucketButton, selectButton, stampButton, climbButton, placeButton }; }
+        IEnumerable<ToolStripButton> Tools() { return new[] { autoButton, bucketButton, selectButton, stampButton, climbButton, roughMapButton, placeButton }; }
 
         void SetUpShell()
         {
@@ -121,6 +121,7 @@ namespace MinishMaker.UI
             AddTool(rail, selectButton, "select");
             AddTool(rail, stampButton, "stamp");
             AddTool(rail, climbButton, "climb");
+            AddTool(rail, roughMapButton, "rough");
             AddTool(rail, placeButton, "place");
             foreach (var t in Tools()) t.CheckedChanged += (s, e) => SyncTools();
             Controls.Add(rail);
@@ -201,6 +202,8 @@ namespace MinishMaker.UI
             placeHint = new ToolStripLabel("Pick a thing on the right, then click the map. With nothing picked, a click opens the menu.");
             optionBar.Items.Add(placeHint);
 
+            SetUpRoughOptions();
+
             string[] names = { "Top Layer", "Bottom Layer", "Both Layers" };
             var views = new[] { ViewLayer.Top, ViewLayer.Bottom, ViewLayer.Both };
             for (int i = 2; i >= 0; i--) // from the right edge inward
@@ -229,8 +232,8 @@ namespace MinishMaker.UI
             int smallest = SmallestAutoBrush; // high ground needs some room
             for (int i = 0; i < sizeButtons.Count; i++)
             {
-                sizeButtons[i].Visible = tool == drawTool || tool == climbButton || tool == autoButton;
-                sizeButtons[i].Checked = BrushSizes[i] == Math.Max(brush, smallest);
+                sizeButtons[i].Visible = tool == drawTool || tool == climbButton || tool == autoButton || tool == roughMapButton;
+                sizeButtons[i].Checked = BrushSizes[i] == (tool == roughMapButton ? roughWide : Math.Max(brush, smallest));
                 sizeButtons[i].Enabled = BrushSizes[i] >= smallest;
             }
             sizeLabel.Visible = sizeButtons[0].Visible;
@@ -256,6 +259,7 @@ namespace MinishMaker.UI
             foreach (var b in autoOptions) b.Visible = tool == autoButton;
             foreach (var b in stampOptions) b.Visible = tool == stampButton;
             placeHint.Visible = tool == placeButton;
+            ShowRoughOptions(tool == roughMapButton);
             optionBar.ResumeLayout(true);
         }
 
