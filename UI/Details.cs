@@ -188,7 +188,7 @@ namespace MinishMaker.UI
                 if (mark == null) thingFields.Fill(new[] { Field.Note("Click a tile to put something there. Click anything that is marked on the map to see and change its properties here.") }, new WorldLayout.Settings());
                 else thingFields.Fill((fields ?? mark.Fields).Concat(thing != null && thing.Name == "person" ? PersonExtras(thing) : new Field[0]).Concat(ButtonsOf(mark, detailTile.Value)), fields != null ? thing.Set : mark.Values);
             }
-            else if (detailTabs.SelectedIndex == 1) roomFields.Fill(StoryFields.Room, World.SetupOf(detailRoom));
+            else if (detailTabs.SelectedIndex == 1) roomFields.Fill(StoryFields.RoomOf(World.Dungeons()), World.SetupOf(detailRoom));
             else if (detailTabs.SelectedIndex == QuestPage) ShowQuest();
             else ShowScene();
             fillingDetails = false;
@@ -289,6 +289,7 @@ namespace MinishMaker.UI
                 return;
             }
             EditDetails("thing " + detailTile + key, w => thing.Set[key] = value);
+            if (thing.Name == "boss" && key == "look") BeginInvoke((Action)ShowDetails); // some have no size or health to pick
         }
 
         void ChangeStep(string key, string value)
@@ -607,7 +608,7 @@ namespace MinishMaker.UI
             return found.Values.ToArray();
         }
 
-        static readonly string[] Sized = { "door", "key-door", "spot", "block", "platform" };
+        static readonly string[] Sized = { "door", "key-door", "boss-door", "spot", "block", "platform" };
 
         /// <summary>The tiles that a gate or a spot covers, or an empty box.</summary>
         public static Rectangle AreaOf(Core.WorldLayout.PlacedThing t)
@@ -637,11 +638,18 @@ namespace MinishMaker.UI
                 var taken = SignalNames().Select(Core.WorldLayout.Same).ToList();
                 if (thing.Set["sets"] == "") thing.Set["sets"] = Enumerable.Range(1, 999).Select(n => name.Replace("pull-", "") + " " + n).First(n => !taken.Contains(n));
             }
+            else if (name == "boss" && thing.Set["sets"] == "")
+            {
+                var taken = SignalNames().Select(Core.WorldLayout.Same).ToList();
+                int n = Enumerable.Range(1, 999).First(i => !taken.Contains("boss " + i + " beaten") && !taken.Contains("boss " + i + " calm"));
+                thing.Set["sets"] = "boss " + n + " beaten";
+                thing.Set["calm"] = "boss " + n + " calm";
+            }
             else if (name == "door" && thing.Set["when"] == "")
             {
                 // Most likely it belongs to the switch that was placed just before.
-                var by = world.Things.LastOrDefault(q => q.Room == r.Id && (Switches.Contains(q.Name) || q.Name == "rule") && q.Set["sets"] != "");
-                thing.Set["when"] = by != null ? by.Set["sets"] : world.SetupOf(r.Id)["beaten"];
+                var by = world.Things.LastOrDefault(q => q.Room == r.Id && (Switches.Contains(q.Name) || q.Name == "rule" || q.Name == "boss") && q.Set["sets"] != "");
+                thing.Set["when"] = by != null && by.Set["calm"] != "" ? by.Set["calm"] : by != null ? by.Set["sets"] : world.SetupOf(r.Id)["beaten"];
             }
             if (name == "rule" && thing.Set["in1"] == "")
             {

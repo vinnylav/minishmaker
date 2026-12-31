@@ -236,6 +236,19 @@ static class PlayTest
         New(); Room("01-00", 0, 0, "########/#Sbt.da#/########", "a=bow", "b=button|sets=x|heavy=1|hold=1", "t=torch|sets=y", "d=door|when=x");
         Walk("a heavy button without anything heavy, and a torch without a lantern", "button*White Sword", "torch*lantern", "the bow");
 
+        // dungeons
+        New(); Room("01-00", 0, 0, "#########/#Sk.....#/##d###b##/##a###c##/#########", "k=big-key", "d=boss-door", "a=bow", "b=wood");
+        Walk("a boss door and its big key");
+        world.Things.RemoveAll(t => t.Name == "big-key");
+        Walk("a boss door without a key", "the bow*he needs the big key, and that isn't anywhere in this dungeon");
+        New(); Room("01-00", 0, 0, "######/#Skda#/######", "k=big-key", "d=boss-door", "a=bow"); facts["01-00"].KeyRing = 1000;
+        Room("01-01", 6, 0, "#####/#Sb.#/#####".Replace("S", "."), "b=boss-door"); facts["01-01"].KeyRing = 1001; Room("01-02", 20, 0, "###/#c#/###", "c=flippers"); Door("01-00", 1, 1, "01-01", 1, 1); Door("01-01", 3, 1, "01-02", 1, 1);
+        Walk("the big key of another dungeon", "can't get into room 01-02*the big key, and that isn't anywhere");
+        New(); Room("01-00", 0, 0, "###########/#S.wd..b.a#/###########", "w=sword", "d=door|when=calm", "b=boss|sets=won|calm=calm|item=heart-container", "a=bow");
+        Walk("a boss behind a gate that shuts during the fight");
+        New(); Room("01-00", 0, 0, "########/#h.S.b.#/########", "h=hat", "b=boss|sets=won"); Room("02-00", 50, 0, "###/#g#/###", "g=ghost");
+        Walk("a boss without a weapon", "boss*he needs", "can't get into room 02-00");
+
         Console.WriteLine(ok ? "All good." : "Something is wrong.");
         return ok ? 0 : 1;
     }
