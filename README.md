@@ -16,6 +16,7 @@ There is no release to download yet. You need your own ROM. No game data is incl
 
 **Drawing map**
 - Brush sizes, paint bucket, select, copy, cut, paste, undo and redo
+- Auto edges: draw a path, water or cliffs, and the edges and corners follow
 - A brush that makes any wall climbable
 - Zoom, and a tile panel you can move and resize
 - Show collision: blocked tiles, water, holes and one-way ledges

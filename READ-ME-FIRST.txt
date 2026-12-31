@@ -49,3 +49,5 @@ Selecting many rooms (World window): use Box select or Lasso select, or hold Shi
 - Tile lists: "Hide blanks" leaves out the empty tiles and keeps one of each that behaves differently. "Fit to width" fills the panel, however wide it is.
 - Right-click an E, O or P circle on the drawing map: "Hide this mark" clears a single one, and View > "Bring back hidden marks in this room" shows them again.
 - "Duplicate it..." in the same menu copies original enemies, objects and people, and also your own things, chests and bombable walls. Click where the copy goes.
+- Drawing map: "Auto edges". Pick a path, water or cliff tile and draw, and the edges and corners follow. Cliff tiles draw high ground with walls, plain ground clears paths and water away, and Shift takes away what the tile draws. It works with the paint bucket too. Turn it off to change single tiles on top.
+- World window: "Fill rooms" gives rough strokes their edges and corners, and turns cliff strokes into high ground with walls. The "Auto edges" button there turns this off.

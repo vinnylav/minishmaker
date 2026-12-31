@@ -160,6 +160,7 @@ namespace MinishMaker.UI
         readonly Dictionary<char, ToolStripButton> roughTools = new Dictionary<char, ToolStripButton>();
         readonly Dictionary<int, List<Filled>> fills = new Dictionary<int, List<Filled>>(); // what each fill changed, for undo
         ToolStripDropDownButton roughBrush, roughTileMenu;
+        ToolStripButton roughEdges;
         List<KeyValuePair<char, Rectangle>> roughRuns; // rows of equal strokes, worked out again after a change
         Dictionary<Point, char> roughBefore; // the strokes when a straight line began
         int roughSize = 3;
@@ -192,6 +193,12 @@ namespace MinishMaker.UI
             roughTileMenu.DropDownItems.Add("Click a room first");
             roughTileMenu.DropDownOpening += (s, e) => Try(ListRoughTiles);
             bar.Items.Add(roughTileMenu);
+            roughEdges = new ToolStripButton("Auto edges")
+            {
+                CheckOnClick = true, Checked = true, DisplayStyle = ToolStripItemDisplayStyle.Text,
+                ToolTipText = "Fill rooms gives roads and water their edges and corners, and turns cliff strokes into high ground with walls.\nTurn it off to fill with one plain tile for each stroke."
+            };
+            bar.Items.Add(roughEdges);
             bar.Items.Add(new ToolStripSeparator());
             Action<string, string, Action> button = (text, tip, act) =>
             {
@@ -374,6 +381,12 @@ namespace MinishMaker.UI
                 var room = Loaded(r.Area, r.Room);
                 if (room == null || !room.Bg2Exists) { missing.Add(NameOf(r) + " has no ground layer to paint on"); continue; }
                 int top = room.Bg1Exists && !room.TopIsPicture ? RoughTiles.ClearTop(r.Area) : -1;
+                if (roughEdges.Checked)
+                {
+                    var had = under.Count;
+                    under = FillWithEdges(r, room, under, top, cells, done);
+                    if (under.Count < had) rooms.Add(r.Id);
+                }
                 foreach (var u in under)
                 {
                     int tile = RoughTile(r.Area, u.Value);
@@ -398,6 +411,44 @@ namespace MinishMaker.UI
             int waiting = world.Rough.Count;
             return "Filled " + done.Count + " tiles in " + rooms.Count + (rooms.Count == 1 ? " room." : " rooms.") + left
                 + (waiting > 0 && missing.Count == 0 ? " The other strokes wait until a room lies under them." : "") + " Undo takes it back.";
+        }
+
+        /// <summary>Fills the strokes that this area has edges for, and returns the ones that are left.</summary>
+        List<KeyValuePair<Point, char>> FillWithEdges(PlacedRoom r, Room room, List<KeyValuePair<Point, char>> under, int top, List<Filled> cells, List<Point> done)
+        {
+            var auto = AutoTiles.For(r.Area, room);
+            int size = room.roomSize.X * room.roomSize.Y;
+            if (room.roomSize.X != r.W || room.roomSize.Y != r.H || room.GroundIsPicture) return under;
+            var was = Enumerable.Range(0, size).Select(i => room.GetTileData(2, i * 2)).ToArray();
+            var now = was;
+            var left = new List<KeyValuePair<Point, char>>();
+            // Strokes cover what was there, all of them at once, so that no old wall or bank gets in the way.
+            Func<char, bool> known = k => k == 'C' ? auto.High() != null : RoughTile(r.Area, k) >= 0 && (k == 'G' || auto.Of(RoughTile(r.Area, k)) != null);
+            var covered = new HashSet<int>(under.GroupBy(u => u.Value).Where(g => known(g.Key)).SelectMany(g => g).Select(u => (u.Key.Y - r.Y) * r.W + u.Key.X - r.X));
+            now = (int[])auto.Clear(now, r.W, covered).Clone();
+            foreach (int i in covered) now[i] = auto.Plain;
+            foreach (char kind in "GCWR") // roads last, so that they run over the rest
+            {
+                var part = under.Where(u => u.Value == kind).ToList();
+                if (part.Count == 0) continue;
+                var places = new HashSet<int>(part.Select(u => (u.Key.Y - r.Y) * r.W + u.Key.X - r.X));
+                int tile = kind == 'C' ? -1 : RoughTile(r.Area, kind);
+                var family = kind == 'C' ? auto.High() : kind == 'G' ? null : auto.Of(tile);
+                if (family == null && kind != 'G' || kind != 'C' && tile < 0) { left.AddRange(part); continue; }
+                if (kind == 'C') now = auto.Draw(family, now, r.W, places, false, places.First());
+                else
+                {
+                    now = auto.Clear(now, r.W, places);
+                    if (kind != 'G') now = auto.Draw(family, now, r.W, places, false);
+                    else { now = (int[])now.Clone(); foreach (int i in places) now[i] = tile; }
+                }
+                foreach (int i in places)
+                    if (top >= 0) cells.Add(new Filled { Area = r.Area, Room = r.Room, W = r.W, Layer = 1, At = i, Old = room.GetTileData(1, i * 2), New = top });
+                done.AddRange(part.Select(u => u.Key));
+            }
+            for (int i = 0; i < size; i++)
+                if (now[i] != was[i]) cells.Add(new Filled { Area = r.Area, Room = r.Room, W = r.W, Layer = 2, At = i, Old = was[i], New = now[i] });
+            return left;
         }
 
         void PutFilled(List<Filled> cells, bool back)
