@@ -188,7 +188,7 @@ namespace MinishMaker.UI
                 if (mark == null) thingFields.Fill(new[] { Field.Note("Click a tile to put something there. Click anything that is marked on the map to see and change its properties here.") }, new WorldLayout.Settings());
                 else thingFields.Fill((fields ?? mark.Fields).Concat(thing != null && thing.Name == "person" ? PersonExtras(thing) : new Field[0]).Concat(ButtonsOf(mark, detailTile.Value)), fields != null ? thing.Set : mark.Values);
             }
-            else if (detailTabs.SelectedIndex == 1) roomFields.Fill(StoryFields.RoomOf(World.Dungeons()), World.SetupOf(detailRoom));
+            else if (detailTabs.SelectedIndex == 1) roomFields.Fill(StoryFields.RoomOf(World.Dungeons()).Concat(new[] { Field.Button("Day and night in the whole world...", () => { worldWindow.AskTime(this); ShowDetails(); }) }), World.SetupOf(detailRoom));
             else if (detailTabs.SelectedIndex == QuestPage) ShowQuest();
             else ShowScene();
             fillingDetails = false;
@@ -583,6 +583,12 @@ namespace MinishMaker.UI
         public void Edit(string name, int area, int room, Action<Core.WorldLayout> act)
         {
             if (world.Find(IdOf(area, room)) == null) PlaceRoom(area, room);
+            Edit(name, act);
+        }
+
+        /// <summary>A change to the whole world.</summary>
+        void Edit(string name, Action<Core.WorldLayout> act)
+        {
             if (name != lastEdit) Remember();
             lastEdit = name;
             act(world);
@@ -596,6 +602,22 @@ namespace MinishMaker.UI
             }
             checkSoon.Stop();
             checkSoon.Start();
+        }
+
+        /// <summary>How day and night go in this world.</summary>
+        internal void AskTime(IWin32Window owner = null)
+        {
+            using (var f = new Form { Text = "Day and night", ClientSize = new Size(400, 380), FormBorderStyle = FormBorderStyle.FixedDialog, StartPosition = FormStartPosition.CenterParent, MinimizeBox = false, MaximizeBox = false, ShowInTaskbar = false, Font = Theme.Plain })
+            {
+                var fields = new FieldPanel { Dock = DockStyle.Fill };
+                fields.Change = (key, value) => Edit("time " + key, w => w.Time[key] = value);
+                var close = new Button { Text = "Close", Dock = DockStyle.Bottom, Height = 30, DialogResult = DialogResult.OK };
+                f.Controls.Add(fields);
+                f.Controls.Add(close);
+                f.AcceptButton = f.CancelButton = close;
+                f.Shown += (s, e) => { fields.Fill(StoryFields.Time, world.Time); Theme.Apply(f); };
+                f.ShowDialog(owner ?? this);
+            }
         }
 
         /// <summary>Undo and redo for the drawing map's own buttons.</summary>
@@ -621,6 +643,7 @@ namespace MinishMaker.UI
         public static Rectangle AreaOf(Core.WorldLayout.PlacedThing t)
         {
             if (t.Name == "great-fairy") return new Rectangle(t.X - 1, t.Y + 3, 3, 2);
+            if (t.Name == "light") { var size = WorldStory.LightSize(t.Set); return size[0] * size[1] == 1 ? Rectangle.Empty : new Rectangle(t.X, t.Y, size[0], size[1]); }
             if (!Sized.Contains(t.Name)) return Rectangle.Empty;
             int w, h;
             if (!int.TryParse(t.Set["w"], out w) && t.Name == "platform") w = 2;
