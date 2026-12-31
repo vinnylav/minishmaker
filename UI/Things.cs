@@ -37,7 +37,7 @@ namespace MinishMaker.UI
             .Concat(Make(false, "Gear on the ground (once)",
                 "sword", "Sword", "shield", "Shield", "bombs", "Bombs", "bow", "Bow", "boomerang", "Boomerang", "gust-jar", "Gust jar", "glider", "Glider",
                 "lantern", "Lantern", "cane", "Cane of Pacci", "mole-mitts", "Mole mitts", "boots", "Pegasus boots", "flippers", "Flippers",
-                "bracelets", "Power bracelets", "bottle", "Empty bottle", "bomb-bag", "Bigger bomb bag", "quiver", "Bigger quiver", "wallet", "Bigger wallet"))
+                "bracelets", "Power bracelets", "bottle", "Empty bottle", "bomb-bag", "Bigger bomb bag", "quiver", "Bigger quiver", "wallet", "Bigger wallet", "ocarina", "Ocarina of Wind"))
             .Concat(Make(false, "Weapons, food and materials",
                 "stick", "Stick", "apple", "Apple", "mushroom", "Mushroom", "meat", "Roasted meat", "wood", "Wood", "stone", "Stone", "herb", "Herb"))
             .Concat(Make(false, "People and quests",
@@ -49,13 +49,14 @@ namespace MinishMaker.UI
                 "sign", "Sign", "switch", "Switch to hit", "button", "Floor button", "door", "Gate that a signal opens", "key-door", "Gate with a keyhole",
                 "big-chest", "Big chest", "spot", "Hidden spot that starts something")
             .Concat(Make(false, "a fairy or shrink spot", "fairy", "Fairy", "fairy-fountain", "Fairy fountain (four fairies)", "great-fairy", "Great Fairy", "shrink", "Stump that shrinks Link"))
+            .Concat(Make(false, "a kinstone or wind crest", "kinstone", "Kinstone", "crest", "Wind crest"))
             .Concat(Make(false, "", "person", "Character"))
             .ToList();
 
         static readonly Dictionary<string, string> Marks = new Dictionary<string, string>
         {
             { "sign", "Si" }, { "switch", "Sw" }, { "button", "Bt" }, { "door", "Ga" }, { "key-door", "Ke" }, { "big-chest", "BC" }, { "spot", "..." },
-            { "fairy", "Fa" }, { "fairy-fountain", "FF" }, { "great-fairy", "GF" }, { "shrink", "Sh" },
+            { "fairy", "Fa" }, { "fairy-fountain", "FF" }, { "great-fairy", "GF" }, { "shrink", "Sh" }, { "kinstone", "Ki" }, { "crest", "WC" },
         };
 
         /// <summary>The same for a thing that is on the map. A character has the first letters of the name.</summary>
@@ -63,6 +64,13 @@ namespace MinishMaker.UI
         {
             var id = t.Set["id"];
             return id == "" ? Short(t.Name) : id.Length > 1 ? id.Substring(0, 2) : id;
+        }
+
+        /// <summary>What the lists and menus offer of these: a kinstone comes in three ways. The last part is what it is hidden by.</summary>
+        public static IEnumerable<KeyValuePair<string, Action<Core.WorldLayout.Settings>>> Ways(Thing t)
+        {
+            if (t.Id != "kinstone") return new[] { new KeyValuePair<string, Action<Core.WorldLayout.Settings>>(t.Name, null) };
+            return StoryFields.Hiding.Select(h => new KeyValuePair<string, Action<Core.WorldLayout.Settings>>("Kinstone: " + char.ToLower(h.Value[0]) + h.Value.Substring(1), s => s["hide"] = h.Key));
         }
 
         public static bool IsStory(string id) { return Story.Any(t => t.Id == id); }

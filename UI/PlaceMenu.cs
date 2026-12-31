@@ -24,7 +24,7 @@ namespace MinishMaker.UI
             Group("Upgrades", ItemType.Wallet, ItemType.BombBag, ItemType.LargeQuiver),
             Group("Gear", ItemType.Bow, ItemType.Boomerang, ItemType.GustJar, ItemType.PacciCane, ItemType.MoleMitts, ItemType.RocsCape,
                 ItemType.PegasusBoots, ItemType.GripRing, ItemType.PowerBracelets, ItemType.Flippers, ItemType.SmithSword, ItemType.Shield,
-                ItemType.RemoteBombs, ItemType.LanternOff, ItemType.BottleEmpty),
+                ItemType.RemoteBombs, ItemType.LanternOff, ItemType.Ocarina, ItemType.BottleEmpty),
             Group("Keys", ItemType.SmallKey),
         };
 
@@ -187,7 +187,8 @@ namespace MinishMaker.UI
             foreach (var g in Thing.Story.Where(q => q.Group != "").GroupBy(q => q.Group))
             {
                 var top = new ToolStripMenuItem("Put " + g.Key + " here");
-                foreach (var q in g) { var id = q.Id; add(top.DropDownItems, q.Name, () => PutStory(t, id, null)); }
+                foreach (var q in g)
+                    foreach (var w in Thing.Ways(q)) { var id = q.Id; var way = w; add(top.DropDownItems, way.Key, () => PutStory(t, id, way.Value)); }
                 menu.Items.Add(top);
             }
             add(menu.Items, "Start a cutscene here", () => NewScene(t));

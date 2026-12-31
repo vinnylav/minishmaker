@@ -120,11 +120,11 @@ namespace MinishMaker.UI
             if (keep || changed(DataType.chestData))
                 foreach (var c in room.GetChestData().TakeWhile(c => c.type != 0).Where(c => c.type == 2 || c.type == 3))
                 {
-                    var id = IdOfItem((ItemType)c.itemId);
+                    var id = IdOfItem((ItemType)c.itemId, c.itemSubNumber);
                     facts.Items.Add(new Playthrough.Item
                     {
                         X = c.chestLocation & 63, Y = c.chestLocation >> 6 & 63, Chest = true, Id = id,
-                        Name = Playthrough.IsGear(id) ? "a chest" : "a chest with " + Small(id != null ? Thing.NameOf(id) : MainWindow.Words((ItemType)c.itemId))
+                        Name = Playthrough.IsGear(id) ? "a chest" : "a chest with " + Small(id != null && !id.StartsWith("kinstone") ? Thing.NameOf(id) : MainWindow.Words((ItemType)c.itemId))
                     });
                 }
             foreach (var o in Original.Shown(Original.In(room), world, r.Id).Where(o => o.IsIn(world, r.Id)))
@@ -164,7 +164,7 @@ namespace MinishMaker.UI
             return (info[0] & 4) != 0 ? info[1] : -1;
         }
 
-        static string IdOfItem(ItemType item)
+        static string IdOfItem(ItemType item, int more = 0)
         {
             switch (item)
             {
@@ -182,6 +182,8 @@ namespace MinishMaker.UI
                 case ItemType.PowerBracelets: return "bracelets";
                 case ItemType.RockBreaker: return "rock-breaker";
                 case ItemType.SmallKey: return "small-key";
+                case ItemType.Ocarina: return "ocarina";
+                case ItemType.KinstoneX: return WorldTables.Pieces.Where(p => p.Value == more).Select(p => "kinstone-" + p.Key).FirstOrDefault();
                 default: return null;
             }
         }

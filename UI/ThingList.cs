@@ -53,7 +53,17 @@ namespace MinishMaker.UI
             foreach (var g in ChestItems)
                 foreach (var i in g.Value) { var item = i; yield return new Offer { Group = "Chest with something in it", Name = Words(i), Put = t => PutChest(t, item) }; }
             foreach (var p in People.All) { var look = p; yield return new Offer { Group = "Characters: " + p.Group, Name = p.Name, Put = t => PutStory(t, "person", s => s["look"] = look.Id) }; }
-            foreach (var q in Thing.Story.Where(q => q.Group != "")) { var id = q.Id; yield return new Offer { Group = q.Group.StartsWith("a sign") ? "Signs, switches and gates" : "Fairies and shrink spots", Name = q.Name, Put = t => PutStory(t, id, null) }; }
+            foreach (var q in Thing.Story.Where(q => q.Group != ""))
+                foreach (var w in Thing.Ways(q))
+                {
+                    var id = q.Id;
+                    var way = w;
+                    yield return new Offer
+                    {
+                        Group = q.Group.StartsWith("a sign") ? "Signs, switches and gates" : q.Group.StartsWith("a kinstone") ? "Kinstones and wind crests" : "Fairies and shrink spots",
+                        Name = way.Key, Put = t => PutStory(t, id, way.Value)
+                    };
+                }
             foreach (var q in Thing.All)
             {
                 var thing = q;
