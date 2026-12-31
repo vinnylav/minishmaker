@@ -245,6 +245,7 @@ namespace MinishMaker.UI
             tilePanel.SuspendLayout();
             tileTabControl.Visible = !on;
             if (pickerBar != null) pickerBar.Visible = !on;
+            ShowAddedNote();
             stampPanel.Visible = on;
             tilePanel.ResumeLayout(true);
             if (on) FillStamps(null);

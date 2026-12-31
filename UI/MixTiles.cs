@@ -163,28 +163,62 @@ namespace MinishMaker.UI
             return all;
         }
 
-        /// <summary>The added tiles of a list, in the order of the list. Null if this room has none.</summary>
-        List<Point> AddedPlaces(int layer)
-        {
-            var mix = currentRoom == null ? null : currentRoom.Mix;
-            var box = layer == 1 ? topTileGridBox : bottomTileGridBox;
-            if (mix == null || box.Tiles == null) return new List<Point>();
-            int wide = shownColumns[layer - 1];
-            return Enumerable.Range(0, box.Tiles.Length).Where(i => IsAdded(mix, layer, box.Tiles[i])).Select(i => new Point(i % wide, i / wide)).ToList();
-        }
-
         static bool IsAdded(MixedTiles mix, int layer, int tile) { return tile > 0 && tile < MixedTiles.Tiles && mix.Origin[layer - 1][tile] > 0 && mix.Origin[layer - 1][tile] < 0x2000; }
 
-        void DimOwn(Graphics g, int layer, Rectangle part)
+        // ---- Find > "Added from the other room"
+
+        Panel addedNote;
+        Label addedText;
+        Button addedButton;
+        bool listsAdded; // the lists show only the added tiles now
+
+        bool OnlyAdded { get { return pickerFind != null && (string)pickerFind.SelectedItem == AddedTiles && currentRoom != null && currentRoom.Mix != null; } }
+
+        /// <summary>A note above the tile lists. It says what they show, or offers to combine the two rooms.</summary>
+        void SetUpAddedNote()
         {
-            var added = new HashSet<Point>(AddedPlaces(layer));
-            var box = layer == 1 ? topTileGridBox : bottomTileGridBox;
-            if (box.Tiles == null) return;
-            int wide = shownColumns[layer - 1];
-            using (var dark = new SolidBrush(Color.FromArgb(170, 0, 0, 0)))
-                for (int y = Math.Max(0, part.Top); y < part.Bottom; y++)
-                    for (int x = Math.Max(0, part.Left); x < Math.Min(wide, part.Right); x++)
-                        if (y * wide + x < box.Tiles.Length && !added.Contains(new Point(x, y))) g.FillRectangle(dark, x * 16, y * 16, 16, 16);
+            addedText = new Label { Dock = DockStyle.Fill, Padding = new Padding(6, 4, 6, 4) };
+            addedButton = new Button { Dock = DockStyle.Bottom, Height = 28 };
+            addedButton.Click += (s, e) => { if (OnlyAdded) pickerFind.SelectedIndex = 0; else ToggleMix(); };
+            addedNote = new Panel { Dock = DockStyle.Top, Visible = false };
+            addedNote.Controls.Add(addedText);
+            addedNote.Controls.Add(addedButton);
+            tilePanel.Controls.Add(addedNote);
+            tilePanel.Controls.SetChildIndex(addedNote, 1); // under the bar with Find
+            tilePanel.SizeChanged += (s, e) => { if (addedNote.Visible) SizeAddedNote(); };
+        }
+
+        void ShowAddedNote()
+        {
+            if (addedNote == null) return;
+            bool on = pickerFind.SelectedItem as string == AddedTiles && currentRoom != null && pickerBar.Visible;
+            if (on)
+            {
+                var mix = currentRoom.Mix;
+                bool can = MixedTiles.PartnerOf(currentArea) >= 0;
+                if (mix != null)
+                {
+                    Func<int, int> count = layer => Enumerable.Range(1, MixedTiles.Tiles - 1).Count(t => IsAdded(mix, layer, t));
+                    addedText.Text = "Only the tiles from " + (currentArea == MineArea ? "the Gleerok room" : "the Mine") + " are listed: " + count(1) + " in Top Tiles and " + count(2) + " in Bottom Tiles.";
+                    addedButton.Text = "Show all tiles";
+                }
+                else if (can)
+                {
+                    addedText.Text = "Nothing is added yet: the Mine and Gleerok still have only their own tiles.";
+                    addedButton.Text = "Combine Mine and Gleerok tiles";
+                }
+                else addedText.Text = "Only the Mine and the Gleerok room can have each other's tiles. Open one of them to see the added ones.";
+                addedButton.Visible = mix != null || can;
+                SizeAddedNote();
+            }
+            addedNote.Visible = on;
+        }
+
+        void SizeAddedNote()
+        {
+            int wide = Math.Max(60, tilePanel.ClientSize.Width - 12);
+            int text = TextRenderer.MeasureText(addedText.Text, addedText.Font, new Size(wide, 0), TextFormatFlags.WordBreak).Height + 12;
+            addedNote.Height = text + (MixedTiles.PartnerOf(currentArea) >= 0 ? addedButton.Height : 0);
         }
     }
 
