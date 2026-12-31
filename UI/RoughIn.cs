@@ -13,9 +13,9 @@ namespace MinishMaker.UI
     /// <summary>Which tile an area uses for each kind of rough stroke, worked out from the rooms that it has.</summary>
     static class RoughTiles
     {
-        public const string Kinds = "RWCG";
-        public static readonly string[] Names = { "Road", "Water", "Cliff", "Ground" };
-        public static readonly Color[] Colors = { Color.FromArgb(252, 236, 196), Color.FromArgb(56, 120, 232), Color.FromArgb(120, 84, 64), Color.FromArgb(104, 184, 88) };
+        public const string Kinds = "RWCGT";
+        public static readonly string[] Names = { "Road", "Water", "Cliff", "Ground", "Forest" };
+        public static readonly Color[] Colors = { Color.FromArgb(252, 236, 196), Color.FromArgb(56, 120, 232), Color.FromArgb(120, 84, 64), Color.FromArgb(104, 184, 88), Color.FromArgb(24, 112, 56) };
 
         public class Choice { public int Tile, Uses; public Color Look; public bool Plain, Path; }
 
@@ -125,6 +125,7 @@ namespace MinishMaker.UI
             found[area + "|G"] = ground;
             found[area + "|W"] = sorts['W'].OrderByDescending(c => c.Uses * (c.Plain ? 20L : 1)).ToList();
             found[area + "|C"] = sorts['C'];
+            found[area + "|T"] = new List<Choice>(); // trees are no single tile: Auto edges plants them
             // A road is paving, or else open ground that does not look like the usual ground.
             found[area + "|R"] = ground.Skip(1).OrderByDescending(c => (long)c.Uses * (c.Plain ? 4 : 1) * (c.Path ? 6 : 1) * (Apart(c.Look, ground[0].Look) >= 24 ? 20 : 1)).ToList();
             return found[key];
@@ -175,7 +176,7 @@ namespace MinishMaker.UI
             {
                 char kind = k;
                 int at = RoughTiles.Kinds.IndexOf(k);
-                var b = new ToolStripButton(at < 0 ? "Erase" : RoughTiles.Names[at]) { CheckOnClick = true, ToolTipText = at < 0 ? "Rubs out strokes. It never changes a room." : "Paints this across the whole board. Press it again to stop." };
+                var b = new ToolStripButton(at < 0 ? "Erase" : RoughTiles.Names[at]) { CheckOnClick = true, ToolTipText = at < 0 ? "Rubs out strokes. It never changes a room." : k == 'T' ? "Paints forest across the whole board. Fill rooms plants trees there, where the ground is free.\nPress it again to stop." : "Paints this across the whole board. Press it again to stop." };
                 if (at >= 0) { b.Image = Swatch(RoughTiles.Colors[at]); b.DisplayStyle = ToolStripItemDisplayStyle.ImageAndText; }
                 b.CheckedChanged += (s, e) => PickRough(b.Checked ? kind : roughKind == kind ? '\0' : roughKind);
                 roughTools[k] = b;
@@ -361,7 +362,7 @@ namespace MinishMaker.UI
         /// <summary>Fills the rooms under the strokes, and says what happened.</summary>
         public string FillRooms()
         {
-            if (world.Rough.Count == 0) return "Paint some strokes first: pick Road, Water, Cliff or Ground, and drag on the board.";
+            if (world.Rough.Count == 0) return "Paint some strokes first: pick Road, Water, Cliff, Ground or Forest, and drag on the board.";
             var state = world.ToString();
             var cells = new List<Filled>();
             var done = new List<Point>();
@@ -390,6 +391,7 @@ namespace MinishMaker.UI
                 }
                 foreach (var u in under)
                 {
+                    if (u.Value == 'T') { missing.Add(roughEdges.Checked ? AreaName(r.Area) + " has no trees that Auto edges knows" : "forest strokes need Auto edges on"); continue; }
                     int tile = RoughTile(r.Area, u.Value);
                     if (tile < 0) { missing.Add(AreaName(r.Area) + " has no " + RoughTiles.Names[RoughTiles.Kinds.IndexOf(u.Value)].ToLower() + " tile"); continue; }
                     int at = (u.Key.Y - r.Y) * r.W + u.Key.X - r.X;
@@ -422,10 +424,21 @@ namespace MinishMaker.UI
             if (room.roomSize.X != r.W || room.roomSize.Y != r.H || room.GroundIsPicture) return under;
             var was = Enumerable.Range(0, size).Select(i => room.GetTileData(2, i * 2)).ToArray();
             var now = was;
+            var upWas = top >= 0 ? Enumerable.Range(0, size).Select(i => room.GetTileData(1, i * 2)).ToArray() : null;
+            var upNow = upWas == null ? null : (int[])upWas.Clone();
+            var trees = upWas == null ? null : AutoTrees.For(r.Area, room);
             var left = new List<KeyValuePair<Point, char>>();
             // Strokes cover what was there, all of them at once, so that no old wall or bank gets in the way.
-            Func<char, bool> known = k => k == 'C' ? auto.High() != null : RoughTile(r.Area, k) >= 0 && (k == 'G' || auto.Of(RoughTile(r.Area, k)) != null);
+            Func<char, bool> known = k => k == 'T' ? trees != null && trees.Any : k == 'C' ? auto.High() != null : RoughTile(r.Area, k) >= 0 && (k == 'G' || auto.Of(RoughTile(r.Area, k)) != null);
             var covered = new HashSet<int>(under.GroupBy(u => u.Value).Where(g => known(g.Key)).SelectMany(g => g).Select(u => (u.Key.Y - r.Y) * r.W + u.Key.X - r.X));
+            if (trees != null && trees.Any && covered.Count > 0)
+            {
+                // A tree that a stroke touches goes as a whole, so that no half of it is left standing.
+                int[] bareUp, bareDown;
+                trees.Draw(upNow, now, r.W, covered, true, 0, out bareUp, out bareDown);
+                upNow = bareUp;
+                now = bareDown;
+            }
             now = (int[])auto.Clear(now, r.W, covered).Clone();
             foreach (int i in covered) now[i] = auto.Plain;
             foreach (char kind in "GCWR") // roads last, so that they run over the rest
@@ -443,10 +456,25 @@ namespace MinishMaker.UI
                     if (kind != 'G') now = auto.Draw(family, now, r.W, places, false);
                     else { now = (int[])now.Clone(); foreach (int i in places) now[i] = tile; }
                 }
-                foreach (int i in places)
-                    if (top >= 0) cells.Add(new Filled { Area = r.Area, Room = r.Room, W = r.W, Layer = 1, At = i, Old = room.GetTileData(1, i * 2), New = top });
+                if (upNow != null) foreach (int i in places) upNow[i] = top;
                 done.AddRange(part.Select(u => u.Key));
             }
+            // Forest last: trees stand on the ground that the other strokes left, where it is free.
+            var forest = under.Where(u => u.Value == 'T').ToList();
+            if (forest.Count > 0 && !known('T')) left.AddRange(forest);
+            else if (forest.Count > 0)
+            {
+                var places = new HashSet<int>(forest.Select(u => (u.Key.Y - r.Y) * r.W + u.Key.X - r.X));
+                int[] newUp, newDown;
+                foreach (int i in places) upNow[i] = top;
+                trees.Draw(upNow, now, r.W, places, false, places.Min(), out newUp, out newDown, 5);
+                upNow = newUp;
+                now = newDown;
+                done.AddRange(forest.Select(u => u.Key));
+            }
+            if (upNow != null)
+                for (int i = 0; i < size; i++)
+                    if (upNow[i] != upWas[i]) cells.Add(new Filled { Area = r.Area, Room = r.Room, W = r.W, Layer = 1, At = i, Old = upWas[i], New = upNow[i] });
             for (int i = 0; i < size; i++)
                 if (now[i] != was[i]) cells.Add(new Filled { Area = r.Area, Room = r.Room, W = r.W, Layer = 2, At = i, Old = was[i], New = now[i] });
             return left;
@@ -499,6 +527,7 @@ namespace MinishMaker.UI
             for (int i = 0; i < RoughTiles.Kinds.Length; i++)
             {
                 char kind = RoughTiles.Kinds[i];
+                if (kind == 'T') continue; // trees are planted, not filled with one tile
                 string name = RoughTiles.Names[i];
                 int now = RoughTile(area, kind);
                 var top = new ToolStripMenuItem(name + (now < 0 ? " (none found)" : ""));

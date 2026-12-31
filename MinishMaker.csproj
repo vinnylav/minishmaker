@@ -104,6 +104,7 @@
     <Compile Include="Core\ChangeTypes\RoomMetadataChange.cs" />
     <Compile Include="Core\ChangeTypes\WarpDataChange.cs" />
     <Compile Include="Core\Project.cs" />
+    <Compile Include="Core\Playthrough.cs" />
     <Compile Include="Core\WorldLayout.cs" />
     <Compile Include="Core\WorldBuild.cs" />
     <Compile Include="Core\WorldStory.cs" />
@@ -124,6 +125,7 @@
     <Compile Include="UI\Originals.cs" />
     <Compile Include="UI\Marks.cs" />
     <Compile Include="UI\Collision.cs" />
+    <Compile Include="UI\PlayCheck.cs" />
     <Compile Include="UI\Paint.cs" />
     <Compile Include="UI\CopyPaste.cs" />
     <Compile Include="UI\Climb.cs" />
@@ -138,6 +140,7 @@
     <Compile Include="UI\WorldLook.cs" />
     <Compile Include="UI\AutoBrush.cs" />
     <Compile Include="UI\AutoHills.cs" />
+    <Compile Include="UI\AutoTrees.cs" />
     <Compile Include="UI\AutoLessons.cs" />
     <Compile Include="UI\Stamps.cs" />
     <Compile Include="UI\Play.cs" />
