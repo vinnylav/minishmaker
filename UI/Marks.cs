@@ -95,7 +95,7 @@ namespace MinishMaker.UI
             var board = worldWindow;
             var mark = new MapMark
             {
-                Key = "thing", Name = thing.Set["id"] != "" ? thing.Set["id"] : Thing.NameOf(thing.Name), Text = Thing.Short(thing), Color = Thing.ColorOf(thing.Name),
+                Key = "thing", Name = thing.Set["id"] != "" ? thing.Set["id"] : Thing.NameOf(thing), Text = Thing.Short(thing), Color = Thing.ColorOf(thing.Name),
                 Remove = () => board.RemoveThing(thing),
                 Move = to =>
                 {

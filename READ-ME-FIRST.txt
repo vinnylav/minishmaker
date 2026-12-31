@@ -35,6 +35,10 @@ Selecting many rooms (World window): use Box select or Lasso select, or hold Shi
 - Help > "Update app from a zip": pick a newer MinishMaker-World.zip, still zipped. MinishMaker saves your work, swaps itself for the new version and opens the same room again.
 - "Place things" has a panel beside the drawing map: "Things" sets up what you clicked, "Room" has music, light and more, and "Cutscenes" has the cutscenes of the room.
 - "Place things": characters and signs with your own words, switches, floor buttons, gates, big chests, hidden spots, fairies, the Great Fairy, shrink stumps, small keys, and gear such as the glider, bombs, shield and gust jar.
+- Sword teachers: any character can teach one of the 11 sword skills, ask Link to show it, and turn on a signal once he can. Sword skills can also be in chests or be given by characters and cutscenes.
+- Figurines: put one down to find, a machine that takes mysterious shells, and a shelf that shows the collection.
+- Minigames: a character who offers a game, with targets to hit, flags to touch, pufflings to catch and enemies to beat. Set the price, the time, a first prize and a reward for later wins.
+- 36 more enemies, such as Keaton, Armos, Lakitu, golden enemies and red and black darknuts. Wisps, sparks and charging blocks can't be beaten, so they don't count for "Beating every enemy".
 - Signals join things together. A signal is a name you make up. A switch, a talk, a cutscene or beating all enemies turns it on, and a gate, a character or a cutscene can wait for it.
 - Puzzle pieces, in the list of "Place things": blocks to push, levers to hit or pull, torches, eye switches, clone tiles, minecarts with rails and moving platforms. Click the path of a cart or platform on the map. "Rule that joins signals" opens a gate when several things are done, in the right order, or for a while. Floor buttons can need a block or a copy of Link. The White Swords and the Four Sword can lie on the ground or in a chest.
 - The insides of the tiny Minish houses show on the map. They are one picture, so you can place things in them but not draw.
