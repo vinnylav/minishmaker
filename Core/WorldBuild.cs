@@ -57,6 +57,8 @@ namespace MinishMaker.Core
         readonly Func<int, string> name;
         readonly Dictionary<int, HashSet<int>> usedFlags = new Dictionary<int, HashSet<int>>();
         readonly Dictionary<int, int[]> types = new Dictionary<int, int[]>();
+        readonly Dictionary<int, MixedTiles> mixes = new Dictionary<int, MixedTiles>();
+        readonly string folder;
 
         public static int KeyOf(string id)
         {
@@ -73,6 +75,7 @@ namespace MinishMaker.Core
             Layout = layout;
             this.rom = rom;
             this.name = name;
+            this.folder = folder;
             var areas = Path.Combine(folder, "Areas");
             if (Directory.Exists(areas))
                 foreach (var a in Directory.GetDirectories(areas, "Area *").OrderBy(p => p, StringComparer.Ordinal))
@@ -175,12 +178,22 @@ namespace MinishMaker.Core
             return found;
         }
 
+        /// <summary>The tiles of two areas together, for an area that has them, or null.</summary>
+        public MixedTiles MixOf(int area)
+        {
+            MixedTiles mix;
+            if (!mixes.TryGetValue(area, out mix)) mixes[area] = mix = MixedTiles.Load(folder, area);
+            return mix;
+        }
+
         /// <summary>The type of each tile of an area, or null. Layer 2 is the ground, 1 the top.</summary>
         int[] Types(int area, int layer)
         {
             int[] found;
             int key = area << 2 | layer;
             if (types.TryGetValue(key, out found)) return found;
+            var mix = MixOf(area);
+            if (mix != null) return types[key] = mix.Types[layer == 2 ? 1 : 0].Select(t => (int)t).ToArray();
             foreach (var e in Entries(rom, Address(AreaTiles + area * 4)))
                 if (e[1] == (layer == 2 ? 0x0202AEB4 : 0x02010654))
                 {
