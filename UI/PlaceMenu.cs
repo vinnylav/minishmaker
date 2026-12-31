@@ -24,8 +24,8 @@ namespace MinishMaker.UI
             Group("Upgrades", ItemType.Wallet, ItemType.BombBag, ItemType.LargeQuiver),
             Group("Gear", ItemType.Bow, ItemType.Boomerang, ItemType.GustJar, ItemType.PacciCane, ItemType.MoleMitts, ItemType.RocsCape,
                 ItemType.PegasusBoots, ItemType.GripRing, ItemType.PowerBracelets, ItemType.Flippers, ItemType.SmithSword, ItemType.RedSword, ItemType.BlueSword, ItemType.FourSword, ItemType.Shield,
-                ItemType.RemoteBombs, ItemType.LanternOff, ItemType.BottleEmpty),
-            Group("Keys", ItemType.SmallKey),
+                ItemType.RemoteBombs, ItemType.LanternOff, ItemType.Ocarina, ItemType.BottleEmpty),
+            Group("Keys, maps and compasses", ItemType.SmallKey, ItemType.BigKey, ItemType.DungeonMap, ItemType.Compass),
             Group("Sword skills", ItemType.SpinAttack, ItemType.RollAttack, ItemType.DashAttack, ItemType.RockBreaker, ItemType.SwordBeam, ItemType.PerilBeam, ItemType.GreatSpin,
                 ItemType.DownThrust, ItemType.FastSpin, ItemType.FastSplit, ItemType.LongSpin),
         };
@@ -195,7 +195,8 @@ namespace MinishMaker.UI
                     continue;
                 }
                 var top = new ToolStripMenuItem("Put " + g.Key + " here");
-                foreach (var q in g) { var id = q.Id; add(top.DropDownItems, q.Name, () => PutStory(t, id, null)); }
+                foreach (var q in g)
+                    foreach (var w in Thing.Ways(q)) { var id = q.Id; var way = w; add(top.DropDownItems, way.Key, () => PutStory(t, id, way.Value)); }
                 menu.Items.Add(top);
             }
             var pieces = new ToolStripMenuItem("Put a minigame piece here");
@@ -271,7 +272,7 @@ namespace MinishMaker.UI
             var panel = mapGridBox.Parent as ScrollableControl;
             float z = mapGridBox.Zoom;
             if (panel != null)
-                panel.AutoScrollPosition = new Point(Math.Max(0, (int)(x * 16 * z) - panel.ClientSize.Width / 2), Math.Max(0, (int)(y * 16 * z) - panel.ClientSize.Height / 2));
+                panel.AutoScrollPosition = new Point(Math.Max(0, (int)((rimLeft + x) * 16 * z) - panel.ClientSize.Width / 2), Math.Max(0, (int)((rimTop + y) * 16 * z) - panel.ClientSize.Height / 2));
         }
 
         // ---- chests
@@ -353,6 +354,7 @@ namespace MinishMaker.UI
         void DrawPlaced(Graphics g)
         {
             if (currentRoom == null) return;
+            if (ShowsOriginal) { DrawOriginalMarks(g); return; }
             DrawCollision(g);
             foreach (var o in Originals()) o.Draw(g, PlaceOf(o), 7, o.IsIn(World, HereId));
             foreach (var w in BombWalls.In(currentRoom)) BombWalls.Draw(g, new PointF(w.X * 16 + 8, w.Y * 16 - 8), 5);

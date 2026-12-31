@@ -49,6 +49,7 @@ namespace MinishMaker.UI
             box.Zoom = zoom;
             if (box != mapGridBox && wrapButton.Checked) LayOutTiles(true);
             panel.PerformLayout();
+            if (box == mapGridBox) { x += rimLeft * 16; y += rimTop * 16; }
             panel.AutoScrollPosition = new Point(Math.Max(0, (int)(x * zoom) - spot.X), Math.Max(0, (int)(y * zoom) - spot.Y));
             if (box == mapGridBox) zoomLabel.Text = (int)(zoom * 100) + "%";
         }
@@ -91,6 +92,7 @@ namespace MinishMaker.UI
         protected override bool ProcessCmdKey(ref Message msg, Keys keys)
         {
             if (keys == Keys.F5) { PlayOpenRoom(); return true; }
+            if (keys == Keys.F6) { FlipOriginal(); return true; }
             if (WorldShowing) return worldWindow.Key(keys) || base.ProcessCmdKey(ref msg, keys);
             if (DrawingKey(keys)) return true;
             switch (keys)
