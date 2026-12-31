@@ -134,6 +134,16 @@ static class LookTest
         ((Control)Get(main, "detailPanel")).Visible = true;
         Call(main, "ShowThingList", true);
         Shot("7-things");
+        ((Control)Get(main, "detailPanel")).Visible = false;
+        ((Control)Get(main, "tilePanel")).Visible = true;
+        ((ToolStripButton)Get(main, "stampButton")).PerformClick();
+        Pump();
+        Say("the stamps take the place of the tiles", ((Control)Get(main, "stampList")).Visible && !((Control)Get(main, "tileTabControl")).Visible);
+        Shot("7b-stamps");
+        ((ToolStripButton)Get(main, "drawTool")).PerformClick();
+        ((ToolStripButton)Get(main, "selectButton")).PerformClick();
+        Shot("7c-select");
+        ((ToolStripButton)Get(main, "drawTool")).PerformClick();
         Call(main, "PickLook", false);
         Shot("8-light");
         Call(main, "PickLook", true);

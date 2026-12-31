@@ -63,3 +63,4 @@ Selecting many rooms (World window): use Box select or Lasso select, or hold Shi
 - The Show panel stays open until you press Show again, also after a visit to the World board and after a restart. Drag its left edge, lower edge or corner to resize it.
 - The box under the mouse and the picked tile stay visible over your sketch.
 - Tile lists: "Show what tiles do", "Views", "Hide blanks", "Hide pink" and "Fit to width" are under "Options".
+- Stamps: select a house, some trees or a cave mouth and press "Save as stamp". The Stamps tool on the left lists what you saved, with pictures: pick one and click the map, in any room. The list says how many tiles of a stamp look different in the open room, and the ones that fit come first. "Leave out its ground" keeps the ground of the room around it. A stamp holds tiles, not the things placed on them or Climbable marks. Stamps are kept in the project (Stamps.txt).
