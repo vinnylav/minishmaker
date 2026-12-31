@@ -16,7 +16,9 @@ namespace MinishMaker.UI
     {
         ToolStrip rail, optionBar;
         ToolStripButton drawTool, worldTab, roomTab, showButton, packButton;
-        ToolStripLabel toolName, sizeLabel, placeHint;
+        ToolStripLabel toolName, sizeLabel, placeHint, wallLabel;
+        ToolStripButton bucketEdges;
+        readonly ToolStripButton[] wallButtons = new ToolStripButton[4];
         readonly List<ToolStripButton> sizeButtons = new List<ToolStripButton>(), selectOptions = new List<ToolStripButton>(), autoOptions = new List<ToolStripButton>();
         readonly ToolStripButton[] fillWays = new ToolStripButton[2], layerButtons = new ToolStripButton[3];
         readonly List<ToolStrip> sideTabs = new List<ToolStrip>();
@@ -162,6 +164,15 @@ namespace MinishMaker.UI
                 fillWays[i] = option(all ? "Replace everywhere" : "Fill touching", all ? "A click replaces that tile in the whole room. Hold Shift for the other way." : "A click fills all touching tiles that look the same. Hold Shift for the other way.", null);
                 fillWays[i].Click += (s, e) => { fillEverywhere = all; SyncTools(); };
             }
+            bucketEdges = option("Auto edges", "On: the fill gets the edges and corners of the picked tile, as with the Auto edges tool.\nOff: it fills with the picked tile as it is.", null);
+            bucketEdges.Click += (s, e) => { bucketAuto = !bucketAuto; TellAuto(); };
+            optionBar.Items.Add(wallLabel = new ToolStripLabel("Wall:") { Margin = new Padding(10, 1, 0, 2) });
+            for (int i = 0; i < wallButtons.Length; i++)
+            {
+                int tall = i + 1;
+                wallButtons[i] = option(tall.ToString(), "The wall under a hill is drawn " + tall + (tall == 1 ? " tile" : " tiles") + " tall.", null);
+                wallButtons[i].Click += (s, e) => { wallHeight = tall; TellAuto(); };
+            }
             selectOptions.Add(option("Cut", "Ctrl + X", CutSelection));
             selectOptions.Add(option("Copy", "Ctrl + C", () => CopySelection()));
             selectOptions.Add(option("Paste", "Ctrl + V", StartPasting));
@@ -187,7 +198,7 @@ namespace MinishMaker.UI
         void SyncTools()
         {
             if (optionBar == null) return;
-            var on = Tools().LastOrDefault(t => t.Checked); // the bucket can fill with automatic edges, and then both are on
+            var on = Tools().LastOrDefault(t => t.Checked);
             drawTool.Checked = on == null;
             ShowOptions(on ?? drawTool);
             SyncSide();
@@ -210,6 +221,17 @@ namespace MinishMaker.UI
             {
                 fillWays[i].Visible = tool == bucketButton;
                 fillWays[i].Checked = fillEverywhere == (i == 1);
+            }
+            bucketEdges.Visible = tool == bucketButton;
+            bucketEdges.Checked = bucketAuto;
+            AutoTiles auto = null;
+            AutoTiles.Family family = null;
+            bool hill = tool == autoButton && PickedFamily(out auto, out family) && family != null && family.Raised;
+            wallLabel.Visible = hill;
+            for (int i = 0; i < wallButtons.Length; i++)
+            {
+                wallButtons[i].Visible = hill;
+                wallButtons[i].Checked = hill && family.Tall == i + 1;
             }
             foreach (var b in selectOptions) b.Visible = tool == selectButton;
             foreach (var b in autoOptions) b.Visible = tool == autoButton;
