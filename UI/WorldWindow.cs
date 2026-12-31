@@ -63,6 +63,7 @@ namespace MinishMaker.UI
         readonly Timer drawMore = new Timer { Interval = 15 };
         readonly Dictionary<string, WarpData[]> warps = new Dictionary<string, WarpData[]>();
         List<Joint> joints; // worked out again after a change
+        readonly CheckBox showEntrances = new CheckBox { Text = "Show entrances (purple)", Checked = true, Dock = DockStyle.Top, Height = 23 };
         readonly CheckBox showOriginal = new CheckBox { Text = "Show the original game's warps", Checked = true, Dock = DockStyle.Top, Height = 23 };
 
         double zoom = 4, viewX, viewY; // screen pixels per tile, and the tile at the top left
@@ -127,6 +128,7 @@ namespace MinishMaker.UI
             side.Controls.Add(showWalls);
             side.Controls.Add(showShrink);
             side.Controls.Add(showContents);
+            side.Controls.Add(showEntrances);
             side.Controls.Add(showOriginal);
             side.Controls.Add(showCaves);
             side.Controls.Add(showGrid);
@@ -158,6 +160,7 @@ namespace MinishMaker.UI
             board.MouseWheel += BoardWheel;
             board.MouseDoubleClick += BoardDoubleClick;
             showPictures.CheckedChanged += (s, e) => board.Invalidate();
+            showEntrances.CheckedChanged += (s, e) => board.Invalidate();
             showOriginal.CheckedChanged += (s, e) => board.Invalidate();
             showWalls.CheckedChanged += (s, e) => board.Invalidate();
             showShrink.CheckedChanged += (s, e) => board.Invalidate();
@@ -254,6 +257,7 @@ namespace MinishMaker.UI
 
         bool Visible(Door d)
         {
+            if (!d.Ring && !showEntrances.Checked) return false;
             if (showCaves.Checked) return true;
             PlacedRoom a = world.Find(d.From), b = world.Find(d.To);
             return a != null && b != null && Visible(a) && Visible(b);
@@ -785,6 +789,7 @@ namespace MinishMaker.UI
 
         void BeginDoor(PlacedRoom r, Point tile, bool ring = false)
         {
+            if (!ring) showEntrances.Checked = true; // so that the new one can be seen
             pending = new Door { Ring = ring, From = r.Id, FromX = tile.X - r.X, FromY = tile.Y - r.Y };
             hint.Text = PickEnd;
             board.Invalidate();
@@ -929,6 +934,7 @@ namespace MinishMaker.UI
             if (Loaded(to.Area, to.Room) == null) throw new InvalidOperationException("The room that this leads to can't be opened.");
             if (world.Find(to.Id) == null) AddRoom(to.Area, to.Room);
             to = world.Find(to.Id);
+            showEntrances.Checked = true;
             Remember();
             world.Doors.Add(new Door
             {

@@ -76,6 +76,7 @@ namespace MinishMaker.UI
             SetUpDetails();
             SetUpTilePanel();
             SetUpUpdating();
+            WindowPlaces.Remember(this, "main");
             EnableEditor(false);
             UpdateWindowTitle();
             /*
@@ -551,6 +552,7 @@ namespace MinishMaker.UI
             }
             chestEditor.FormClosed += new FormClosedEventHandler(OnChestEditorClose);
             chestEditorStripMenuItem.Checked = true;
+            WindowPlaces.Remember(chestEditor, "chests");
             chestEditor.Show();
         }
 
@@ -589,6 +591,7 @@ namespace MinishMaker.UI
 
             metatileEditor.FormClosed += new FormClosedEventHandler(OnMetaTileEditorClose);
             metatileEditorToolStripMenuItem.Checked = true;
+            WindowPlaces.Remember(metatileEditor, "metatiles");
             metatileEditor.Show();
         }
 
@@ -615,6 +618,7 @@ namespace MinishMaker.UI
 
             areaEditor.FormClosed += new FormClosedEventHandler(OnAreaEditorClose);
             areaEditorToolStripMenuItem.Checked = true;
+            WindowPlaces.Remember(areaEditor, "areas");
             areaEditor.Show();
         }
 
@@ -635,6 +639,7 @@ namespace MinishMaker.UI
             warpEditor = new WarpEditorWindow();
             warpEditor.FormClosed += new FormClosedEventHandler(OnWarpEditorClose);
             warpEditorToolStripMenuItem.Checked = true;
+            WindowPlaces.Remember(warpEditor, "warps");
             warpEditor.Show();
         }
 
@@ -656,6 +661,7 @@ namespace MinishMaker.UI
             objectPlacementEditor = new ObjectPlacementEditorWindow();
             objectPlacementEditor.FormClosed += new FormClosedEventHandler(OnObjectPlacementEditorClose);
             objectPlacementEditorToolStripMenuItem.Checked = true;
+            WindowPlaces.Remember(objectPlacementEditor, "objects");
             objectPlacementEditor.Show();
         }
 
@@ -830,6 +836,7 @@ namespace MinishMaker.UI
             {
                 worldWindow = new WorldWindow(this, Project.Instance.projectPath);
                 worldWindow.FormClosed += (s, e) => { worldWindow = null; placeButton.Checked = false; };
+                WindowPlaces.Remember(worldWindow, "world");
                 worldWindow.Show(); // not owned by this window, so that either can be in front
             }
             worldWindow.Activate();

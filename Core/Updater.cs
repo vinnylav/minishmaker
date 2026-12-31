@@ -28,7 +28,7 @@ namespace MinishMaker.Core
         const long MostBytes = 200L * 1024 * 1024;
 
         /// <summary>Written by the program while it runs. An update never replaces them.</summary>
-        static readonly string[] Yours = { "tile-panel.txt", "crash-report.txt", "settings.cfg" };
+        static readonly string[] Yours = { "tile-panel.txt", "window-places.txt", "crash-report.txt", "settings.cfg" };
 
         public class Release
         {

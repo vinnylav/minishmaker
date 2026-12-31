@@ -153,7 +153,7 @@ namespace MinishMaker.UI
         {
             var old = tileWindow;
             tileWindow = null;
-            if (old != null && side == TileSide.Window) old.Bounds = OnScreen(tileWindowBounds);
+            if (old != null && side == TileSide.Window) old.Bounds = WindowPlaces.OnScreen(tileWindowBounds);
             if (old != null && side == TileSide.Window) { tileWindow = old; return; }
             if (side == TileSide.Window)
             {
@@ -163,7 +163,7 @@ namespace MinishMaker.UI
                     var corner = RectangleToScreen(ClientRectangle);
                     tileWindowBounds = new Rectangle(new Point(corner.Right - TileWindowSize().Width - 30, corner.Top + 80), TileWindowSize());
                 }
-                tileWindow = new TileWindow(this) { Bounds = OnScreen(tileWindowBounds) };
+                tileWindow = new TileWindow(this) { Bounds = WindowPlaces.OnScreen(tileWindowBounds) };
                 tilePanel.Dock = DockStyle.Fill;
                 tilePanel.Parent = tileWindow;
                 tileWindow.Move += (s, e) => KeepTileBounds((Form)s);
@@ -204,14 +204,6 @@ namespace MinishMaker.UI
         void KeepTileBounds(Form window)
         {
             if (window == tileWindow && window.WindowState == FormWindowState.Normal) tileWindowBounds = window.Bounds;
-        }
-
-        /// <summary>Brings a window back into view, for example after a second screen was unplugged.</summary>
-        static Rectangle OnScreen(Rectangle r)
-        {
-            if (Screen.AllScreens.Any(s => s.WorkingArea.IntersectsWith(new Rectangle(r.X + 20, r.Y, Math.Max(1, r.Width - 40), 24)))) return r;
-            var area = Screen.PrimaryScreen.WorkingArea;
-            return new Rectangle(area.X + 60, area.Y + 60, Math.Min(r.Width, area.Width - 80), Math.Min(r.Height, area.Height - 80));
         }
 
         void SaveTilePanel()
