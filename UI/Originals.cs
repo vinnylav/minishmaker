@@ -13,6 +13,8 @@ namespace MinishMaker.UI
     {
         public int X, Y; // pixels in the room
         public int List, Number; // where the room keeps it
+        public int Copy;         // 0 is the one that the room has, and copies count from 1
+        public string Slot { get { return Copy == 0 ? Number.ToString() : Number + "+" + Copy; } }
         public ObjectData Data;
         public string Name, Keep; // Keep is the matching entry of Thing.All, if there is one
         public char Kind;         // E enemy, O object, P person
@@ -20,7 +22,7 @@ namespace MinishMaker.UI
         /// <summary>Where it is in the user's world: its own place, unless it was moved.</summary>
         public Point PlaceIn(WorldLayout world, string room)
         {
-            var own = world == null ? null : world.PeekOwn(room, List, Number);
+            var own = world == null ? null : world.PeekOwn(room, List, Slot);
             return own == null || own["x"] == "" ? new Point(X, Y) : new Point(int.Parse(own["x"]), int.Parse(own["y"]));
         }
 
@@ -28,10 +30,34 @@ namespace MinishMaker.UI
         public bool IsIn(WorldLayout world, string room)
         {
             if (world == null) return false;
-            var own = world.PeekOwn(room, List, Number);
+            var own = world.PeekOwn(room, List, Slot);
             if (own != null && own["in"] != "") return own["in"] == "1";
             WorldLayout.Settings setup;
             return world.Setups.TryGetValue(room, out setup) && setup["keep"] == "1";
+        }
+
+        /// <summary>Whether its mark was hidden. What is in the built game always shows.</summary>
+        public bool HiddenIn(WorldLayout world, string room)
+        {
+            var own = world == null ? null : world.PeekOwn(room, List, Slot);
+            return own != null && own["hide"] == "1" && !IsIn(world, room);
+        }
+
+        /// <summary>The marks of a room: what it holds, without the hidden ones, and the copies that were made.</summary>
+        public static List<Original> Shown(List<Original> all, WorldLayout world, string room)
+        {
+            var found = all.Where(o => !o.HiddenIn(world, room)).ToList();
+            if (world == null) return found;
+            foreach (var key in world.Own.Keys.Where(k => k.StartsWith(room + "|") && k.Contains("+")))
+            {
+                var p = key.Split('|', '+');
+                var from = all.FirstOrDefault(o => o.List.ToString() == p[1] && o.Number.ToString() == p[2]);
+                if (from == null) continue;
+                var copy = (Original)from.MemberwiseClone();
+                copy.Copy = int.Parse(p[3]);
+                found.Add(copy);
+            }
+            return found;
         }
 
         static readonly string[] Objects = {
@@ -192,6 +218,10 @@ namespace MinishMaker.UI
             originalsItem.CheckedChanged += (s, e) => mapGridBox.Invalidate();
             viewToolStripMenuItem.DropDownItems.Add(new ToolStripSeparator());
             viewToolStripMenuItem.DropDownItems.Add(originalsItem);
+            var bring = new ToolStripMenuItem("Bring back hidden marks in this room");
+            bring.Click += (s, e) => TryPlace(BringBack);
+            viewToolStripMenuItem.DropDownItems.Add(bring);
+            viewToolStripMenuItem.DropDownOpening += (s, e) => bring.Enabled = HiddenHere().Count > 0;
             mapGridBox.MouseMove += (s, e) =>
             {
                 int at = mapGridBox.HoverIndex;
@@ -206,7 +236,22 @@ namespace MinishMaker.UI
         {
             if (currentRoom == null || !originalsItem.Checked) return new List<Original>();
             if (originalsOf != currentRoom) { originals = Original.In(currentRoom); originalsOf = currentRoom; }
-            return originals;
+            return Original.Shown(originals, World, HereId);
+        }
+
+        /// <summary>The settings of the marks that were hidden in this room.</summary>
+        List<WorldLayout.Settings> HiddenHere()
+        {
+            return World == null || currentRoom == null ? new List<WorldLayout.Settings>() : World.Own.Where(o => o.Key.StartsWith(HereId + "|") && o.Value["hide"] != "").Select(o => o.Value).ToList();
+        }
+
+        void BringBack()
+        {
+            int count = HiddenHere().Count;
+            if (count == 0) return;
+            OnMarks(() => EditDetails("bring back " + HereId, w => { foreach (var s in HiddenHere()) s["hide"] = ""; }));
+            originalsItem.Checked = true;
+            statusText.Text = count + (count == 1 ? " mark is" : " marks are") + " back.";
         }
 
         List<Original> OriginalsAt(Point tile)
@@ -242,7 +287,7 @@ namespace MinishMaker.UI
             {
                 PointF a = at(r.X, r.Y), b = at(r.X + r.W, r.Y + r.H);
                 if (b.X < 0 || b.Y < 0 || a.X > board.Width || a.Y > board.Height) continue;
-                foreach (var o in OriginalsIn(r))
+                foreach (var o in Original.Shown(OriginalsIn(r), world, r.Id))
                 {
                     var p = o.PlaceIn(world, r.Id);
                     if (p.X < r.W * 16 && p.Y < r.H * 16) o.Draw(g, at(r.X + p.X / 16.0, r.Y + p.Y / 16.0), z >= 8 ? 7 : 3, o.IsIn(world, r.Id));
@@ -254,7 +299,7 @@ namespace MinishMaker.UI
         string OriginalNames(Point tile)
         {
             var r = !showContents.Checked || zoom < 2 ? null : world.Rooms.LastOrDefault(q => Visible(q) && q.Bounds.Contains(tile));
-            return r == null ? "" : string.Join(", ", OriginalsIn(r).Where(o => { var p = o.PlaceIn(world, r.Id); return p.X / 16 == tile.X - r.X && p.Y / 16 == tile.Y - r.Y; })
+            return r == null ? "" : string.Join(", ", Original.Shown(OriginalsIn(r), world, r.Id).Where(o => { var p = o.PlaceIn(world, r.Id); return p.X / 16 == tile.X - r.X && p.Y / 16 == tile.Y - r.Y; })
                 .Select(o => o.Name + (o.IsIn(world, r.Id) ? " (in your game too)" : " (not in your game)")).Distinct());
         }
     }

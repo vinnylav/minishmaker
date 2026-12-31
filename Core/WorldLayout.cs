@@ -66,6 +66,7 @@ namespace MinishMaker.Core
             }
 
             public bool Any { get { return values.Count > 0; } }
+            public List<string> Keys { get { return values.Keys.ToList(); } }
             public Settings Copy() { return Read(ToString().Split('|')); }
 
             /// <summary>"|key=value" for each one. In a value, \n is a new line, \p is | and \\ is \.</summary>
@@ -125,10 +126,10 @@ namespace MinishMaker.Core
         public SortedDictionary<string, Settings> Setups = new SortedDictionary<string, Settings>(StringComparer.Ordinal);
         public List<Scene> Scenes = new List<Scene>();
 
-        /// <summary>What was changed about the things that the original rooms have, by "room|list|number".</summary>
+        /// <summary>What was changed about the things that the original rooms have, by "room|list|number". A copy of one has "number+1" and so on.</summary>
         public SortedDictionary<string, Settings> Own = new SortedDictionary<string, Settings>(StringComparer.Ordinal);
 
-        public Settings OwnOf(string room, int list, int number)
+        public Settings OwnOf(string room, int list, string number)
         {
             Settings s;
             var key = room + "|" + list + "|" + number;
@@ -137,7 +138,7 @@ namespace MinishMaker.Core
         }
 
         /// <summary>The same for looking only: it adds nothing.</summary>
-        public Settings PeekOwn(string room, int list, int number)
+        public Settings PeekOwn(string room, int list, string number)
         {
             Settings s;
             return Own.TryGetValue(room + "|" + list + "|" + number, out s) ? s : null;
