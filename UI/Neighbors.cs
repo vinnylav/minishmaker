@@ -51,12 +51,12 @@ namespace MinishMaker.UI
             mapPanel.MouseMove += (s, e) =>
             {
                 var n = NeighborAt(e.Location);
-                if (n != null) statusText.Text = NameOf(n.Room) + ". Double-click to draw in it.";
+                if (n != null && !RoughOn) statusText.Text = NameOf(n.Room) + ". Double-click to draw in it.";
             };
             mapPanel.MouseDoubleClick += (s, e) =>
             {
                 var n = NeighborAt(e.Location);
-                if (n != null && e.Button == MouseButtons.Left) TryPlace(() => GoToNeighbor(n, e.Location));
+                if (n != null && e.Button == MouseButtons.Left && !RoughOn) TryPlace(() => GoToNeighbor(n, e.Location));
             };
         }
 
@@ -184,6 +184,7 @@ namespace MinishMaker.UI
             // A little darker, so that it is clear where your room ends.
             using (var dim = new SolidBrush(Color.FromArgb(70, 0, 0, 0)))
                 foreach (var n in neighbors) g.FillRectangle(dim, PlaceOf(n));
+            DrawRoughOnNeighbors(g);
         }
 
         Neighbor NeighborAt(Point p) { return neighbors.LastOrDefault(n => PlaceOf(n).Contains(p)); }

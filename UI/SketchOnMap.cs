@@ -225,7 +225,7 @@ namespace MinishMaker.UI
 
         void DrawSketch(Graphics g)
         {
-            if (!sketchButton.Checked || currentRoom == null) return;
+            if (!sketchButton.Checked && !RoughOn || currentRoom == null) return;
             WorldLayout world; Bitmap picture;
             FindSketch(out world, out picture);
             var room = SketchRoom(world);
@@ -234,7 +234,7 @@ namespace MinishMaker.UI
             var all = RectangleF.Intersect(g.VisibleClipBounds, new RectangleF(0, 0, SeenRoom.roomSize.X * 16, SeenRoom.roomSize.Y * 16));
             if (all.Width <= 0 || all.Height <= 0) return;
 
-            if (picture != null)
+            if (picture != null && sketchButton.Checked)
             {
                 // Only the part that shows is drawn, because the whole sketch would be very large at this scale.
                 double scale = world.SketchTilesPerPixel * 16, left = (world.SketchX - room.X) * 16, top = (world.SketchY - room.Y) * 16;
@@ -262,10 +262,7 @@ namespace MinishMaker.UI
                 }
             }
 
-            var here = room.Bounds;
-            foreach (var kind in world.Rough.Where(r => here.Contains(r.Key)).GroupBy(r => r.Value))
-                using (var fill = new SolidBrush(Color.FromArgb(strength * 255 / 100, RoughTiles.Colors[RoughTiles.Kinds.IndexOf(kind.Key)])))
-                    g.FillRectangles(fill, kind.Select(r => new Rectangle((r.Key.X - room.X) * 16, (r.Key.Y - room.Y) * 16, 16, 16)).ToArray());
+            if (!ShowsOriginal || sketchButton.Checked) DrawRoughIn(g, world, room.Bounds, new PointF(-room.X * 16, -room.Y * 16), 16, RoughStrength(world));
         }
     }
 
