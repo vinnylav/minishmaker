@@ -79,3 +79,5 @@ Selecting many rooms (World window): use Box select or Lasso select, or hold Shi
 - Characters can sell or trade: click one and press "Let them sell or trade something". They can ask for rupees, food or materials, or a mix, and give any item for it. With nothing to give it is a toll.
 - Quests: a new tab in the panel on the right. Pick who gives a quest, what Link has to do (signals, things to bring, rupees), who he goes back to, and the reward. Leave the words empty for the usual ones. Your quests show on the Quests page of the game's menu, and gates, characters and other quests can wait for a quest's "(accepted)" or "(done)" signal.
 - "Walk through the world" knows shops, trades and quests: it says when Link can't pay for something or can't finish a quest, and why.
+- Auto edges never puts down a tile that shows pink in the room you are in. Rooms of one area can load different pictures for the same tiles, and it now learns for each kind of room by itself.
+- Edit > "Clean Up Pink Tiles In This Room" replaces every pink tile with the ground around it: pink in water becomes water again, with its banks. Ctrl + Z takes it back.

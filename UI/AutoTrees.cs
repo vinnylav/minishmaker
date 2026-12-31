@@ -18,7 +18,7 @@ namespace MinishMaker.UI
         static readonly int[] Core = { 0x91, 0x92, 0xA1, 0xA2 }; // the middle of the crown, which nothing ever covers
         static readonly int[] Reference = { 0, 3, 0xB };          // areas with many trees, for the ways of touching that an area never shows
         const int Trunk = 0xFFF0;                                  // the parts that stand on the bottom layer
-        static readonly Dictionary<int, AutoTrees> areas = new Dictionary<int, AutoTrees>();
+        static readonly Dictionary<long, AutoTrees> areas = new Dictionary<long, AutoTrees>(); // by area and by the pictures that the room loads
         static ROM of;
 
         readonly Dictionary<int, Dictionary<int, int>> top = new Dictionary<int, Dictionary<int, int>>(), bottom = new Dictionary<int, Dictionary<int, int>>(); // parts over a place, then tile
@@ -39,7 +39,8 @@ namespace MinishMaker.UI
         {
             if (of != ROM.Instance) { areas.Clear(); of = ROM.Instance; }
             AutoTrees trees;
-            if (!areas.TryGetValue(area, out trees)) areas[area] = trees = new AutoTrees(area, room);
+            long key = AutoTiles.Key(area, room);
+            if (!areas.TryGetValue(key, out trees)) areas[key] = trees = new AutoTrees(area, room);
             return trees;
         }
 
@@ -51,6 +52,7 @@ namespace MinishMaker.UI
             if (!first.Bg1Exists) return;
             var looks = AutoTiles.Looks(first, area, 1);
             Look = LookOf(looks);
+            var pinkTop = PinkTiles.Of(first, 1, AutoTiles.Count, (t, i) => looks[t][i]);
             if (!TreeLooks.Contains(Look)) return; // these numbers show something else here
             // The area's own rooms first, with those of the areas that share its tiles.
             foreach (int other in AutoTiles.AlikeOf(area)) Known += LearnArea(other, top, bottom);
@@ -78,7 +80,7 @@ namespace MinishMaker.UI
             }
             // Only tiles that show a piece of a crown here: other areas keep other things under the same numbers.
             var crown = new HashSet<int>(Enumerable.Range(0, Size * Size).SelectMany(p => looks[0x80 + p / Size * 16 + p % Size]).Where(c => (c >> 24 & 255) != 0));
-            Func<int, bool> shows = t => t == 0 || t > 0 && t < AutoTiles.Count && !looks[t].Any(StandIn)
+            Func<int, bool> shows = t => t == 0 || t > 0 && t < AutoTiles.Count && !pinkTop[t] && !looks[t].Any(StandIn)
                 && looks[t].Count(c => (c >> 24 & 255) != 0 && !crown.Contains(c)) * 10 <= looks[t].Count(c => (c >> 24 & 255) != 0) && looks[t].Any(c => (c >> 24 & 255) != 0);
             foreach (var t in top)
             {
@@ -90,7 +92,7 @@ namespace MinishMaker.UI
             var soil = new HashSet<int>(under[ground.Plain]);
             foreach (var t in bottom)
             {
-                var fit = t.Value.Where(n => n.Key >= 0 && n.Key < AutoTiles.Count && !under[n.Key].Any(StandIn)).ToList();
+                var fit = t.Value.Where(n => n.Key >= 0 && n.Key < AutoTiles.Count && !ground.IsPink(n.Key) && !under[n.Key].Any(StandIn)).ToList();
                 if (fit.Count == 0) continue;
                 int most = fit.Max(n => n.Value);
                 bestBottom[t.Key] = fit.Where(n => n.Value * 2 >= most).OrderByDescending(n => under[n.Key].Count(soil.Contains)).ThenByDescending(n => n.Value).ThenBy(n => n.Key).First().Key;

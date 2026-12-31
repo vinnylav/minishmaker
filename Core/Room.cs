@@ -20,6 +20,12 @@ namespace MinishMaker.Core
             get { return tset; }
         }
 
+        /// <summary>Tells apart the pictures and colors that rooms load for their tiles. Rooms of one area can differ in this.</summary>
+        public long TileKey
+        {
+            get { return metadata == null ? -1 : (long)(metadata.tileSetOffset & 0xFFFFF) | (long)metadata.GetPaletteSetID() << 20; }
+        }
+
         public Point roomSize
         {
             get { return new Point(metadata.TileWidth, metadata.TileHeight); }
