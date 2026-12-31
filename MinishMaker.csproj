@@ -117,6 +117,7 @@
     <Compile Include="Core\WorldItems.cs" />
     <Compile Include="Core\ItemSpots.cs" />
     <Compile Include="UI\ItemSpots.cs" />
+    <Compile Include="Core\GamePack.cs" />
     <Compile Include="Core\WorldFile.cs" />
     <Compile Include="Core\Backups.cs" />
     <Compile Include="Core\CrashReport.cs" />
@@ -335,7 +336,6 @@
     </BootstrapperPackage>
   </ItemGroup>
   <ItemGroup>
-    <EmbeddedResource Include="Resources\play-base.bps" />
     <EmbeddedResource Include="Resources\StandardNames.txt">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </EmbeddedResource>
@@ -347,17 +347,15 @@
   <Target Name="GetGitHash" BeforeTargets="WriteGitHash" Condition="'$(BuildHash)' == ''">
     <PropertyGroup>
       <!-- temp file for the git version (lives in "obj" folder)-->
-      <TagFile>$(IntermediateOutputPath)gittag</TagFile>
       <VerFile>$(IntermediateOutputPath)gitver</VerFile>
     </PropertyGroup>
     <!-- write the hash to the temp file.-->
-    <Exec Command="git -C $(ProjectDir) describe --abbrev=0 --tags &gt; $(TagFile)" />
     <Exec Command="git -C $(ProjectDir) rev-parse --short HEAD &gt; $(VerFile)" />
-    <!-- read the version into the GitVersion itemGroup-->
+    <!-- read the hash, and the release number shown in the title from the VERSION file-->
     <ReadLinesFromFile File="$(VerFile)">
       <Output TaskParameter="Lines" ItemName="GitVersion" />
     </ReadLinesFromFile>
-    <ReadLinesFromFile File="$(TagFile)">
+    <ReadLinesFromFile File="$(ProjectDir)VERSION">
       <Output TaskParameter="Lines" ItemName="GitTag" />
     </ReadLinesFromFile>
     <!-- Set the BuildHash property to contain the GitVersion, if it wasn't already set.-->

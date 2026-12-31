@@ -12,7 +12,7 @@ namespace MinishMaker.UI
 
             // This is lazy, do something nicer later
             label1.Text = $"{ProductName}" +
-                $"\n{AssemblyInfo.GetGitTag()}" +
+                $"\n{AssemblyInfo.GetGitTag()} (custom fork of 0.6.1a)" +
                 "\n\nDeveloped by" +
                 "\nMikesky" +
                 "\nwjg999" +

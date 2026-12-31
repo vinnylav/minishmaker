@@ -66,7 +66,7 @@ namespace MinishMaker.UI
                     };
                 }
             foreach (var q in Thing.Pieces) { var piece = q; yield return new Offer { Group = "Minigame pieces", Name = q.Value, Put = t => PutStory(t, "game-piece", s => s["piece"] = piece.Key) }; }
-            yield return new Offer { Group = "Shops", Name = "Character who sells or trades", Put = t => PutStory(t, "person", s => { s["look"] = "stockwell"; if (!WorldLayout.Trades(s)) { s["sells"] = "apple"; s["price"] = "10"; } }) };
+            yield return new Offer { Group = "Shops", Name = "Character who sells or trades", Put = t => PutStory(t, "person", s => { s["look"] = "stockwell"; if (!WorldLayout.Trades(s)) { s["sells"] = QuestFields.First; s["price"] = "10"; } }) };
             foreach (var q in Thing.All)
             {
                 var thing = q;

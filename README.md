@@ -2,7 +2,7 @@
 
 This is a custom fork of [Minish Maker 0.6.1a](https://github.com/minishmaker/minishmaker), the level editor for The Legend of Zelda: The Minish Cap, made by the minishmaker team. We changed it to build our own hack. It isn't the official version, so please don't take problems with this fork to the original team.
 
-There is no release to download yet. You need your own ROM. No game data is included.
+**[Download the newest release](https://github.com/vinnylav/minishmaker/releases/latest)**: get `MinishMaker-World.zip`, unpack it anywhere and run `MinishMaker.exe` (Windows). You need your own ROM. No game data is included.
 
 ## What we changed
 
@@ -48,7 +48,7 @@ There is no release to download yet. You need your own ROM. No game data is incl
 
 **Playing it**
 - Play: opens your world in your emulator, in the room you are drawing or from the start. No other tools needed.
-- It turns your own ROM into the game with a small patch (`Resources/play-base.bps`) and your world's data. No game data is included.
+- Play needs a game to put your world in: a file named `play-base.bps`, next to `MinishMaker.exe`. That is a game of its own, so it isn't part of this repository or the download. Without it, everything but Play works.
 
 **The app**
 - A new look, dark or light, with World and Room as two tabs of one window. The original menus, buttons and editors are all still there.
@@ -57,7 +57,7 @@ There is no release to download yet. You need your own ROM. No game data is incl
 - Windows keep their size and place, and an update opens the ones you had open
 - Stays open after most errors and writes a crash report
 
-What you add in the World window, and most things you place, are saved in our own format (`World.txt`). They appear in the game that Play makes. The original Build button still builds drawn rooms and chests the normal way, without them.
+What you add in the World window, and most things you place, are saved in our own format (`World.txt`). They only appear in a game made with Play. The original Build button still builds drawn rooms and chests the normal way, without them.
 
 [READ-ME-FIRST.txt](READ-ME-FIRST.txt) has the details.
 
