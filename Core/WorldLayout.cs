@@ -389,9 +389,16 @@ namespace MinishMaker.Core
                 if (new[] { "need", "need2", "need3", "wants", "price" }.All(k => q.Set[k] == "") && (alone || q.Set["ender"] == "self"))
                     add(at + " has nothing to do: pick a signal or something to bring.", Person(q.Set["giver"]) == null ? null : Find(Person(q.Set["giver"]).Room));
             }
-            foreach (var room in Things.Where(t => t.Name == "person").GroupBy(t => t.Room))
+            foreach (var room in Things.Where(t => WorldStory.People.Contains(t.Name)).GroupBy(t => t.Room))
                 if (Find(room.Key) != null && room.Select(t => t.Set["look"]).Distinct().Count() > MaxLooks)
                     add(name(Find(room.Key)) + " has more than " + MaxLooks + " different characters, so some may not show.", Find(room.Key));
+            foreach (var room in Things.Where(t => t.Name == "game" || t.Name == "game-piece").GroupBy(t => t.Room).Where(g => Find(g.Key) != null))
+            {
+                int hosts = room.Count(t => t.Name == "game");
+                if (hosts == 0) add("Minigame pieces in " + name(Find(room.Key)) + " never show, because nobody there has a minigame.", Find(room.Key));
+                else if (hosts == room.Count()) add("The minigame in " + name(Find(room.Key)) + " has no pieces, so Link wins at once.", Find(room.Key));
+                if (hosts > 1) add(name(Find(room.Key)) + " has " + hosts + " characters with a minigame. They share all the pieces.", Find(room.Key));
+            }
             foreach (var s in Scenes)
             {
                 var r = Find(s.Room);
@@ -399,7 +406,7 @@ namespace MinishMaker.Core
                 var at = "Cutscene \"" + s.Name + "\" in " + name(r);
                 if (s.Steps.Count == 0) add(at + " has no steps yet.", r);
                 if (s.Set["start"] != "enter" && !Things.Any(t => t.Room == s.Room && Same(t.Set["scene"]) == Same(s.Name))) add(at + " is never started.", r);
-                var people = Things.Where(t => t.Room == s.Room && t.Name == "person").Select(t => Same(t.Set["id"])).ToList();
+                var people = Things.Where(t => t.Room == s.Room && WorldStory.People.Contains(t.Name)).Select(t => Same(t.Set["id"])).ToList();
                 foreach (var who in s.Steps.Select(q => q.Set["who"]).Where(w => w != "" && Same(w) != "link" && !people.Contains(Same(w))).Distinct())
                     add(at + " needs " + who + ", who isn't in the room.", r);
                 foreach (var q in s.Steps.Where(q => (q.What == "walk" || q.What == "put") && q.Set["x"] == "").Take(1))

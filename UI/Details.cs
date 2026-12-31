@@ -160,7 +160,7 @@ namespace MinishMaker.UI
 
         KeyValuePair<string, string>[] WhoIsHere()
         {
-            return new[] { "Link" }.Concat(World.Things.Where(t => t.Room == detailRoom && t.Name == "person" && t.Set["id"] != "").Select(t => t.Set["id"]))
+            return new[] { "Link" }.Concat(World.Things.Where(t => t.Room == detailRoom && WorldStory.People.Contains(t.Name) && t.Set["id"] != "").Select(t => t.Set["id"]))
                 .Select(n => new KeyValuePair<string, string>(n, n)).ToArray();
         }
 
@@ -183,7 +183,7 @@ namespace MinishMaker.UI
                 var thing = DetailThing;
                 var mark = DetailMark;
                 var fields = thing == null ? null : StoryFields.Of(thing.Name, ScenesHere(), thing.Set);
-                detailTitle.Text = mark == null ? "Nothing picked" : fields != null ? Thing.NameOf(thing.Name) : mark.Name;
+                detailTitle.Text = mark == null ? "Nothing picked" : fields != null ? Thing.NameOf(thing) : mark.Name;
                 ShowThingList(mark == null);
                 if (mark == null) thingFields.Fill(new[] { Field.Note("Click a tile to put something there. Click anything that is marked on the map to see and change its properties here.") }, new WorldLayout.Settings());
                 else thingFields.Fill((fields ?? mark.Fields).Concat(thing != null && thing.Name == "person" ? PersonExtras(thing) : new Field[0]).Concat(ButtonsOf(mark, detailTile.Value)), fields != null ? thing.Set : mark.Values);
@@ -234,6 +234,8 @@ namespace MinishMaker.UI
             switch (by == null ? "" : by.Name)
             {
                 case "person": return "Starts after Link talks to " + by.Set["id"];
+                case "teacher": return "Starts once Link has learned the skill from " + by.Set["id"];
+                case "game": return "Starts when Link wins the game of " + by.Set["id"];
                 case "sign": return "Starts after Link reads the sign";
                 case "button": return "Starts when Link steps on the button";
                 case "spot": return "Starts when Link walks over the marked spot";
@@ -548,7 +550,7 @@ namespace MinishMaker.UI
             }
             var scene = DetailScene;
             if (detailTabs.SelectedIndex != 2 || scene == null || scene.Room != id) return;
-            var at = World.Things.Where(t => t.Room == id && t.Name == "person" && t.Set["id"] != "").GroupBy(t => WorldLayout.Same(t.Set["id"])).ToDictionary(t => t.Key, t => new Point(t.First().X, t.First().Y));
+            var at = World.Things.Where(t => t.Room == id && WorldStory.People.Contains(t.Name) && t.Set["id"] != "").GroupBy(t => WorldLayout.Same(t.Set["id"])).ToDictionary(t => t.Key, t => new Point(t.First().X, t.First().Y));
             for (int i = 0; i < scene.Steps.Count; i++)
             {
                 var q = scene.Steps[i];
@@ -658,7 +660,8 @@ namespace MinishMaker.UI
             }
             if (name == "for-sale" && thing.Set["sells"] == "") { thing.Set["sells"] = "apple"; thing.Set["price"] = "10"; }
             if (fill != null) fill(thing.Set);
-            if (name == "person" && thing.Set["id"] == "")
+            if (WorldStory.People.Contains(name) && thing.Set["look"] == "") thing.Set["look"] = name == "teacher" ? "swordsman" : name == "game" ? "tingle" : "";
+            if (WorldStory.People.Contains(name) && thing.Set["id"] == "")
             {
                 var plain = People.Find(thing.Set["look"]).Name.Split(',')[0];
                 var names = world.Things.Where(q => q.Room == r.Id && q != old).Select(q => Core.WorldLayout.Same(q.Set["id"])).ToList();
