@@ -95,7 +95,7 @@ namespace MinishMaker.Core
             { "stick", 0 }, { "apple", 1 }, { "mushroom", 2 }, { "meat", 3 }, { "wood", 4 }, { "stone", 5 }, { "herb", 6 },
         };
 
-        // the ready-made things of the Bag: the name, how many quarters of a heart and seeds of stamina, and the line on the Bag page
+        // the ready-made things of the Bag: the name, how many quarters of a heart and seeds of stamina, and the line on the Items page
         public static readonly Dictionary<string, string[]> Ready = new Dictionary<string, string[]>
         {
             { "stick", new[] { "Stick", "0", "0", "" } }, { "apple", new[] { "Apple", "4", "0", "Apple: restores 1 heart." } },

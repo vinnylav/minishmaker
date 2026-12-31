@@ -167,7 +167,7 @@ namespace MinishMaker.UI
                 case "cook-pot":
                     return new List<Field>
                     {
-                        Field.Note("Link walks up to it and presses A, puts in up to four things from his Bag, and gets what your recipes say. Make those under Items, Recipes."),
+                        Field.Note("Link walks up to it and presses A, puts in up to four of his items, and gets what your recipes say. Make those under Items, Recipes."),
                         Field.Pick("there", "The fire burns", Field.Pairs("", "Always", "day", "Only by day", "night", "Only by night")),
                         Field.Signal("when", "The fire only burns while this signal is on", AboutSignals), Field.Signal("unless", "The fire goes out once this signal is on", AboutSignals),
                         Field.Text("text", "Says when there is no fire", "Leave it empty for the usual words. " + AboutWords)

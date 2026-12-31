@@ -34,13 +34,13 @@ namespace MinishMaker.Core
             return Regex.Replace(text, @"\{(item|price)\}", m => m.Value.ToLowerInvariant() == "{item}" ? item == "" ? "" : Called(item, amount) : Cost(price, want, count), RegexOptions.IgnoreCase);
         }
 
-        /// <summary>The thing of the Bag that Link hands over: its number and how many.</summary>
+        /// <summary>The thing on the Items page that Link hands over: its number and how many.</summary>
         int[] Wanted(string where, WorldLayout.Settings o, out string name)
         {
             int n;
             name = o["wants"];
             if (name == "") return new[] { 0, 0 };
-            if (Bag.TryGetValue(name, out n)) return new[] { BagCode + n, name == "stick" ? 1 : Number(o, "count", 1, 99, 1) };
+            if (Bag.TryGetValue(name, out n)) return new[] { BagCode + n, Number(o, "count", 1, 99, 1) };
             Note(where, "Link can't hand over " + name);
             name = "";
             return new[] { 0, 0 };
@@ -57,7 +57,7 @@ namespace MinishMaker.Core
         int[] BagOrItem(string where, string name, int amount = 1)
         {
             int n;
-            return Bag.TryGetValue(name, out n) ? new[] { BagCode + n, name == "stick" ? 1 : amount } : GameItem(where, name);
+            return Bag.TryGetValue(name, out n) ? new[] { BagCode + n, amount } : GameItem(where, name);
         }
 
         /// <summary>Adds the trade of a thing. Returns its row plus 1, and what it sells.</summary>
