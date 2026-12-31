@@ -102,7 +102,11 @@ namespace MinishMaker.Core
             public int R, X, Y, W = 1, H = 1, Near = 1;
             public bool Below, Report = true, Held, Enter, Beaten;
             public Can NeedsOne; // any of these will do
-            public string[] Also;  // more signals that have to be on
+            public string[] Needs = new string[0]; // more signals
+            public string Want = "", Once;         // what he hands over from the Bag, and a signal of our own that shuts the shop
+            public int Price;
+            public bool Quest;
+            public Target Host;                    // the character who has it to offer
         }
 
         class Block
@@ -311,6 +315,13 @@ namespace MinishMaker.Core
                         q.Who = s["id"];
                         if (s["when"] == "") Put(new Block { R = r, X = t.X, Y = t.Y, Opens = s["unless"], Who = s["id"] });
                         break;
+                    case "for-sale":
+                        if (s["sells"] == "") continue; // the build leaves it out
+                        q.Near = 2;
+                        Offer(q, s);
+                        q.Name = s["id"] != "" ? s["id"] : Called(q.Gives) + " for sale";
+                        if (s["when"] == "") Put(new Block { R = r, X = t.X, Y = t.Y, Opens = q.Once ?? s["unless"] });
+                        break;
                     case "sign":
                         q.Near = 2;
                         if (!Yes(s["hidden"])) Put(new Block { R = r, X = t.X, Y = t.Y });
@@ -351,7 +362,7 @@ namespace MinishMaker.Core
                         if (s["rule"] == "any")
                             foreach (var one in inputs.Skip(1)) targets.Add(new Target { R = r, X = t.X, Y = t.Y, Name = q.Name, Sets = q.Sets, When = one, Enter = true, Report = false });
                         if (s["rule"] != "not") q.When = inputs[0];
-                        if (s["rule"] != "not" && s["rule"] != "any") q.Also = inputs;
+                        if (s["rule"] != "not" && s["rule"] != "any") q.Needs = inputs;
                         break;
                     case "spot": q.W = Size(s["w"]); q.H = Size(s["h"]); q.Near = 0; break;
                     case "big-chest":
@@ -375,7 +386,13 @@ namespace MinishMaker.Core
                         break;
                 }
                 targets.Add(q);
+                if (t.Name != "person" || !WorldLayout.Trades(s)) continue;
+                var trade = new Target { R = r, X = t.X, Y = t.Y, Near = 2, Who = s["id"], When = s["when"], Host = q };
+                Offer(trade, s);
+                trade.Name = trade.Gives == "" ? "what " + q.Name + " asks for" : Called(trade.Gives) + " from " + q.Name;
+                targets.Add(trade);
             }
+            foreach (var q in world.Quests) Place(q);
             foreach (var s in world.Scenes.Where(s => s.Set["start"] == "enter" && number.ContainsKey(s.Room)))
                 targets.Add(new Target { R = number[s.Room], Name = "the cutscene " + s.Name, Scene = s.Name, When = s.Set["when"], Enter = true, Report = false });
             foreach (var s in world.Setups.Where(s => s.Value["beaten"] != "" && number.ContainsKey(s.Key)))
@@ -416,6 +433,48 @@ namespace MinishMaker.Core
                     r.Rides.Add(new Ride { Bridge = true, From = new Rectangle(at.X, at.Y, w, h), When = t.Set["when"] });
                 }
             }
+        }
+
+        /// <summary>What a shop or a trade asks and gives.</summary>
+        static void Offer(Target q, WorldLayout.Settings s)
+        {
+            q.Gives = s["sells"];
+            q.Sets = s["sold"];
+            q.Want = s["wants"];
+            q.Price = Rupees(s["price"]);
+            if (s["stock"] == "once") q.Once = "\tsold " + q.R + ":" + q.X + "," + q.Y;
+        }
+
+        static int Rupees(string v) { int n; return int.TryParse(v, out n) ? Math.Max(0, Math.Min(999, n)) : 0; }
+
+        static string Called(string item)
+        {
+            string[] names;
+            return WorldTables.Names.TryGetValue(item, out names) ? names[0] : item;
+        }
+
+        /// <summary>A quest: where Link hears of it, and where it ends.</summary>
+        void Place(WorldLayout.Quest quest)
+        {
+            var s = quest.Set;
+            string accepted = WorldLayout.Accepted(quest.Name), done = WorldLayout.Done(quest.Name);
+            var from = Host(s["giver"]);
+            if (from != null)
+                targets.Add(new Target { R = from.R, X = from.X, Y = from.Y, Near = 2, Who = from.Who, When = from.When, Host = from, Quest = true, Report = false,
+                    Name = "the quest \"" + quest.Name + "\"", Needs = new[] { s["when"] }, Gives = s["start"], Sets = accepted });
+            var to = s["ender"] == "" ? from : Host(s["ender"]);
+            var end = new Target { R = startRoom, Name = "the quest \"" + quest.Name + "\"", Quest = true, Needs = new[] { accepted, s["need"], s["need2"], s["need3"] }, Want = s["wants"], Price = Rupees(s["price"]),
+                Gives = s["item"], Sets = done };
+            if (to != null) { end.R = to.R; end.X = to.X; end.Y = to.Y; end.Near = 2; end.Who = to.Who; end.When = to.When; end.Host = to; }
+            else if (s["ender"] == "self" || s["ender"] == "" && s["giver"] == "") { end.Enter = true; end.X = start.X; end.Y = start.Y; }
+            else return; // the one who ends it isn't in the world, and the checks say so
+            targets.Add(end);
+        }
+
+        Target Host(string who)
+        {
+            var p = who == "" ? null : world.Person(who);
+            return p == null || !number.ContainsKey(p.Room) ? null : targets.FirstOrDefault(t => t.Host == null && t.Who == p.Set["id"] && t.R == number[p.Room] && t.X == p.X && t.Y == p.Y);
         }
 
         /// <summary>Whether a thing by this name opens the way to others.</summary>
@@ -472,7 +531,9 @@ namespace MinishMaker.Core
             public bool[] Been;
             public List<int> Edge = new List<int>();                // steps from which something was in the way
             public Stack<int> Next = new Stack<int>();
-            public bool AllSignals, AllKeys, Tireless;
+            public HashSet<string> Got = new HashSet<string>();     // things of the Bag. They come back, so one is as good as many
+            public int Wallets;
+            public bool AllSignals, AllKeys, Tireless, Rich;
             public List<KeyValuePair<int, int>> Drops = new List<KeyValuePair<int, int>>(); // one-way
 
             public State Copy()
@@ -481,6 +542,7 @@ namespace MinishMaker.Core
                 s.On = new HashSet<string>(On);
                 s.Held = new HashSet<string>(Held);
                 s.Away = new HashSet<string>(Away);
+                s.Got = new HashSet<string>(Got);
                 s.Scenes = new HashSet<string>(Scenes);
                 s.Steps = new HashSet<WorldLayout.Step>(Steps);
                 s.Done = (bool[])Done.Clone();
@@ -739,11 +801,15 @@ namespace MinishMaker.Core
             return false;
         }
 
+        static readonly int[] Purse = { 100, 300, 500, 999 }; // what each wallet holds
+
+        bool CanPay(State s, Target t) { return s.Rich || (t.Price <= Purse[Math.Min(s.Wallets, 3)] && (t.Want == "" || s.Got.Contains(t.Want))); }
+
         bool CanDo(State s, Target t)
         {
             if (!s.Been[t.R] || (t.NeedsOne != 0 && (t.NeedsOne & s.Can) == 0)) return false;
+            if (!CanPay(s, t) || !t.Needs.All(n => SignalOn(s, n))) return false;
             if (!SignalOn(s, t.When) && !(t.Who != null && s.Away.Contains(t.Room + Key(t.Who)))) return false;
-            if (t.Also != null && !t.Also.All(q => SignalOn(s, q))) return false;
             if (t.Beaten) return rooms[t.R].Facts.Enemies;
             if (t.Enter) return true;
             if (t.Below) return IsNear(s, t.R, t.X, t.Y + 1, 1, 1, 1);
@@ -755,6 +821,8 @@ namespace MinishMaker.Core
             Can can;
             if (item == null) return;
             if (Abilities.TryGetValue(item, out can)) s.Can |= can;
+            if (item == "wallet") s.Wallets++;
+            s.Got.Add(item);
             if (item == "hat" && !world.Things.Any(t => t.Name == "ghost")) s.Can |= Can.Sword; // the build hands it over with the hat then
             if (item != "small-key") return;
             int ring = rooms[room].Facts.KeyRing, have;
@@ -766,6 +834,7 @@ namespace MinishMaker.Core
         {
             Give(s, t.Gives, t.R);
             if (!string.IsNullOrEmpty(t.Sets)) (t.Held ? s.Held : s.On).Add(Key(t.Sets));
+            if (t.Once != null) s.On.Add(Key(t.Once));
             if (!string.IsNullOrEmpty(t.Scene)) s.Scenes.Add(t.Room + Key(t.Scene));
         }
 
@@ -885,23 +954,26 @@ namespace MinishMaker.Core
             return gift == t.Name ? gift : t.Name == "a chest" ? gift + " (in a chest)" : gift + " from " + t.Name;
         }
 
-        class Reason { public Can Needs; public bool Either, Signals, Keys, Far; } // Either: one of them is enough
+        class Reason { public Can Needs; public bool Either, Signals, Keys, Far, Pay; } // Either: one of them is enough
 
         /// <summary>Tells what Link never gets to, and what he would need for it.</summary>
         void Missing(State s)
         {
-            var left = Enumerable.Range(0, targets.Count).Where(i => !s.Done[i] && targets[i].Report).ToList();
+            var left = Enumerable.Range(0, targets.Count).Where(i => !s.Done[i] && targets[i].Report)
+                .Where(i => targets[i].Host == null || IsGear(targets[i].Gives) || s.Done[targets.IndexOf(targets[i].Host)]).ToList(); // someone out of reach is one note
             var never = Enumerable.Range(0, rooms.Count).Where(r => !s.Been[r]).ToList();
             if (left.Count == 0 && never.Count == 0) return;
             var why = new Dictionary<int, Reason>(); // targets, and rooms after them
             Func<IEnumerable<int>> open = () => left.Concat(never.Select(r => targets.Count + r)).Where(k => !why.ContainsKey(k));
             Func<State, int, bool> has = (t, k) => k < targets.Count ? t.Done[k] : t.Been[k - targets.Count];
+            bool rich = false;
             Func<Can, bool, bool, State> with = (can, signals, keys) =>
             {
                 var t = s.Copy();
                 t.Can |= can;
                 t.AllSignals = signals;
                 t.AllKeys = keys;
+                t.Rich = rich;
                 t.Retry();
                 Run(t, null, null, 0);
                 return t;
@@ -919,6 +991,11 @@ namespace MinishMaker.Core
             {
                 var t = with(0, false, true);
                 foreach (var k in open().Where(k => has(t, k)).ToList()) why[k] = new Reason { Keys = true };
+                t = s.Copy();
+                t.Rich = true;
+                t.Retry();
+                Run(t, null, null, 0);
+                foreach (var k in open().Where(k => has(t, k)).ToList()) why[k] = new Reason { Pay = true };
                 t = with(0, true, false);
                 foreach (var k in open().Where(k => has(t, k)).ToList()) why[k] = new Reason { Signals = true };
                 t = s.Copy();
@@ -929,27 +1006,31 @@ namespace MinishMaker.Core
             }
             if (open().Any())
             {
+                rich = true;
                 var t = with(Can.All, true, true);
                 // Several things at once: leave out one after another, and keep what makes a difference.
                 while (open().Any(k => has(t, k)))
                 {
                     int k = open().First(q => has(t, q));
                     var need = new Reason { Needs = Can.All & ~s.Can, Signals = true, Keys = true };
+                    rich = false;
+                    rich = need.Pay = !has(with(need.Needs, true, true), k);
                     if (has(with(need.Needs, false, true), k)) need.Signals = false;
                     if (has(with(need.Needs, need.Signals, false), k)) need.Keys = false;
                     foreach (var c in lacks) if (has(with(need.Needs & ~c, need.Signals, need.Keys), k)) need.Needs &= ~c;
                     var enough = with(need.Needs, need.Signals, need.Keys);
                     foreach (var q in open().Where(q => has(enough, q)).ToList()) why[q] = need;
                     if (!why.ContainsKey(k)) why[k] = need;
+                    rich = true;
                 }
             }
             Func<int, string> because = k =>
             {
                 Reason y;
-                return why.TryGetValue(k, out y) ? Because(s, y) : "nothing leads there.";
+                return why.TryGetValue(k, out y) ? Because(s, y, k < targets.Count ? targets[k] : null) : "nothing leads there.";
             };
             foreach (var i in left.Where(i => s.Been[targets[i].R]).OrderBy(i => targets[i].Gives != null && Abilities.ContainsKey(targets[i].Gives) ? 0 : 1))
-                Tell(targets[i].Room, targets[i].X, targets[i].Y, "Link can't get to " + What(targets[i]) + " in " + Name(targets[i].R) + ": " + because(i));
+                Tell(targets[i].Room, targets[i].X, targets[i].Y, (targets[i].Quest ? "Link can't finish " : "Link can't get to ") + What(targets[i]) + " in " + Name(targets[i].R) + ": " + because(i));
             // A room that he never gets into is one note, with what waits inside.
             var busy = never.Where(r => rooms[r].Facts.Drawn || left.Any(i => targets[i].R == r)).ToList();
             foreach (var r in busy)
@@ -970,11 +1051,21 @@ namespace MinishMaker.Core
 
         static string List(List<string> parts, string last) { return parts.Count < 2 ? string.Concat(parts) : string.Join(", ", parts.Take(parts.Count - 1)) + " " + last + " " + parts.Last(); }
 
-        string Because(State s, Reason y)
+        string Because(State s, Reason y, Target what)
         {
             if (y.Far) return "it is too far for his stamina.";
+            if (y.Pay && y.Needs == 0 && !y.Signals && !y.Keys)
+            {
+                // Himself, or something else that is in the way of it.
+                bool own = what != null && !CanPay(s, what);
+                var t = own ? what : targets.Where((q, i) => !s.Done[i] && !CanPay(s, q)).FirstOrDefault();
+                if (t == null) return "he can't pay for it.";
+                string pay = t.Price > Purse[Math.Min(s.Wallets, 3)] ? "it costs " + t.Price + " rupees, and his wallet holds " + Purse[Math.Min(s.Wallets, 3)] : "it takes " + Called(t.Want) + ", and he can't get any";
+                return own ? pay + "." : "it waits for " + t.Name + ", and there " + pay + ".";
+            }
             var parts = Single.Where(c => (y.Needs & c) != 0).Select(Words).ToList();
             if (y.Keys) parts.Add("a small key");
+            if (y.Pay) parts.Add("something to pay with");
             string text = parts.Count == 0 ? "" : "he needs " + List(parts, y.Either ? "or" : "and");
             if (y.Signals) text = (text == "" ? "it waits" : text + ", and it waits") + " for a signal that he can't turn on";
             if (!y.Signals && (y.Either || parts.Count == 1))
