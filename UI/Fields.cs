@@ -27,7 +27,7 @@ namespace MinishMaker.UI
         public static Field Pick(string key, string label, KeyValuePair<string, string>[] choices, string empty = "", string help = "") { return new Field { Kind = As.Pick, Key = key, Label = label, Choices = choices, Else = empty, Help = help }; }
         public static Field Signal(string key, string label, string help = "") { return new Field { Kind = As.Signal, Key = key, Label = label, Help = help }; }
         public static Field Tick(string key, string label, string help = "") { return new Field { Kind = As.Tick, Key = key, Label = label, Help = help }; }
-        public static Field Number(string key, string label, int min, int max) { return new Field { Kind = As.Number, Key = key, Label = label, Min = min, Max = max }; }
+        public static Field Number(string key, string label, int min, int max, string empty = "", string help = "") { return new Field { Kind = As.Number, Key = key, Label = label, Min = min, Max = max, Else = empty, Help = help }; }
         public static Field Path(string label, string help) { return new Field { Kind = As.Path, Key = "path", Label = label, Help = help }; }
         public static Field Note(string text) { return new Field { Kind = As.Note, Label = text }; }
 
