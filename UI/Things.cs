@@ -52,10 +52,8 @@ namespace MinishMaker.UI
                 "sword", "Sword", "white-sword-1", "White Sword (1 copy of Link)", "white-sword-2", "White Sword (2 copies)", "four-sword", "Four Sword (3 copies)", "shield", "Shield", "bombs", "Bombs", "bow", "Bow", "boomerang", "Boomerang", "gust-jar", "Gust jar", "glider", "Glider",
                 "lantern", "Lantern", "cane", "Cane of Pacci", "mole-mitts", "Mole mitts", "boots", "Pegasus boots", "flippers", "Flippers",
                 "bracelets", "Power bracelets", "bottle", "Empty bottle", "bomb-bag", "Bigger bomb bag", "quiver", "Bigger quiver", "wallet", "Bigger wallet", "ocarina", "Ocarina of Wind"))
-            .Concat(Make(false, "Weapons, food and materials",
-                "stick", "Stick", "apple", "Apple", "mushroom", "Mushroom", "meat", "Roasted meat", "wood", "Wood", "stone", "Stone", "herb", "Herb"))
-            .Concat(Make(false, "People and quests",
-                "ghost", "Someone"))
+            .Concat(Core.GamePack.Bag.Keys.Select(k => new Thing { Id = k, Name = Core.GamePack.Ready[k][0].Substring(0, 1) + Core.GamePack.Ready[k][0].Substring(1).ToLowerInvariant(), Group = "Weapons, food and materials" }))
+            .Concat(Core.GamePack.Objects.Select(o => new Thing { Id = o.Key, Name = o.Value, Group = "People and quests" }))
             .ToList();
 
         /// <summary>The world that is open, for the items that were made in it.</summary>
@@ -173,7 +171,7 @@ namespace MinishMaker.UI
                 throw new InvalidOperationException("A room can have " + most + (thing.Enemy ? " enemies" : " objects") + " at most.");
             Remember();
             world.Things.Remove(old);
-            if (thing.Id == "ghost") world.Things.RemoveAll(q => q.Name == "ghost"); // there is only one: a new spot moves him
+            if (Core.GamePack.Objects.ContainsKey(thing.Id)) world.Things.RemoveAll(q => q.Name == thing.Id); // there is only one of each: a new spot moves it
             var put = new Core.WorldLayout.PlacedThing { Room = r.Id, Name = thing.Id, X = t.X, Y = t.Y };
             put.Set["there"] = there;
             if (old != null && Core.ItemSpots.CanBe(old.Name) && Core.ItemSpots.CanBe(thing.Id)) // it stays the same item spot, with something else in it

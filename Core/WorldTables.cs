@@ -87,45 +87,8 @@ namespace MinishMaker.Core
         public static readonly Dictionary<string, int[]> Objects = new Dictionary<string, int[]>
         {
             { "pot", new[] { 5, 0 } }, { "pot-heart", new[] { 5, 95 } }, { "pot-bombs", new[] { 5, 93 } }, { "pot-arrows", new[] { 5, 94 } },
-            { "statue", new[] { 39, 0 } }, { "ghost", new[] { 6, 3 } },
+            { "statue", new[] { 39, 0 } },
         };
-
-        public static readonly Dictionary<string, int> Bag = new Dictionary<string, int>
-        {
-            { "stick", 0 }, { "apple", 1 }, { "mushroom", 2 }, { "meat", 3 }, { "wood", 4 }, { "stone", 5 }, { "herb", 6 },
-        };
-
-        // the ready-made things of the Bag: the name, how many quarters of a heart and seeds of stamina, and the line on the Items page
-        public static readonly Dictionary<string, string[]> Ready = new Dictionary<string, string[]>
-        {
-            { "stick", new[] { "Stick", "0", "0", "" } }, { "apple", new[] { "Apple", "4", "0", "" } },
-            { "mushroom", new[] { "Mushroom", "2", "8", "" } },
-            { "meat", new[] { "Roasted Meat", "12", "0", "" } },
-            { "wood", new[] { "Wood", "0", "0", "" } },
-            { "stone", new[] { "Stone", "0", "0", "" } },
-            { "herb", new[] { "Herb", "0", "0", "" } },
-        };
-
-        // and their pictures, 16 digits for each row
-        public static readonly Dictionary<string, string> ReadyPictures = new Dictionary<string, string>
-        {
-           
-            { "stick", "" },
-            { "apple", "" },
-            { "mushroom", "" },
-            { "meat", "" },
-            { "wood", "" },
-            { "stone", "" },
-            { "herb", "" },
-        };
-
-        public static readonly Dictionary<string, int> ReadyColors = new Dictionary<string, int>
-        {
-            { "stick", 4 }, { "apple", 0 }, { "mushroom", 4 }, { "meat", 4 }, { "wood", 4 }, { "stone", 4 }, { "herb", 2 },
-        };
-
-        // the colors that a picture of an item can have. The first one is see-through
-        public static readonly Dictionary<int, string> ItemColors = new Dictionary<int, string> { { 0, "" }, { 2, "" }, { 4, "" } };
 
         // what one is called, and several
         public static readonly Dictionary<string, string[]> Names = new Dictionary<string, string[]>
@@ -143,9 +106,7 @@ namespace MinishMaker.Core
             { "rupee-200", new[] { "200 Rupees", "" } }, { "heart", new[] { "Heart", "" } }, { "arrows-10", new[] { "10 Arrows", "" } },
             { "arrows-30", new[] { "30 Arrows", "" } }, { "red-potion", new[] { "Red Potion", "" } }, { "blue-potion", new[] { "Blue Potion", "" } },
             { "milk", new[] { "Milk", "" } }, { "bottled-fairy", new[] { "Fairy", "" } }, { "ocarina", new[] { "Ocarina of Wind", "" } },
-            { "stick", new[] { "Stick", "Sticks" } }, { "apple", new[] { "Apple", "Apples" } }, { "mushroom", new[] { "Mushroom", "Mushrooms" } },
-            { "meat", new[] { "Roasted Meat", "Roasted Meat" } }, { "wood", new[] { "Wood", "Wood" } }, { "stone", new[] { "Stone", "Stones" } },
-            { "herb", new[] { "Herb", "Herbs" } }, { "shells-30", new[] { "30 Mysterious Shells", "" } },
+            { "shells-30", new[] { "30 Mysterious Shells", "" } },
             { "spin-attack", new[] { "Spin Attack", "" } }, { "roll-attack", new[] { "Roll Attack", "" } },
             { "dash-attack", new[] { "Dash Attack", "" } }, { "rock-breaker", new[] { "Rock Breaker", "" } },
             { "sword-beam", new[] { "Sword Beam", "" } }, { "peril-beam", new[] { "Peril Beam", "" } }, { "great-spin", new[] { "Great Spin", "" } },

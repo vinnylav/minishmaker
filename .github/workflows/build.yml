@@ -14,13 +14,23 @@ jobs:
   build:
     runs-on: windows-2022
     steps:
+      - name: A release needs a number of its own
+        if: github.event_name == 'workflow_dispatch'
+        shell: bash
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          version=$(gh api "repos/$GITHUB_REPOSITORY/contents/VERSION?ref=$GITHUB_SHA" -H "Accept: application/vnd.github.raw" | tr -d '\r\n')
+          if gh release view "$version" --repo "$GITHUB_REPOSITORY"; then echo "$version is already released. Raise the number in VERSION first."; exit 1; fi
       - uses: actions/checkout@v7
         with: { submodules: true, fetch-depth: 0 }
+      - name: Only the tool, no game
+        shell: bash
+        run: |
+          if git ls-files | grep -iE '\.(gba|bps|ips|ups|sav|mmproj)$|play-base|World\.txt'; then echo "Games, patches and projects don't belong in this repository."; exit 1; fi
       - uses: microsoft/setup-msbuild@v3
       - name: Get packages
         shell: bash
         run: |
-          git describe --tags --abbrev=0 || git tag v0.6.1a # the version it is based on, shown in the title; forks don't copy tags
           nuget restore packages.config -PackagesDirectory packages
           nuget install Microsoft.NETFramework.ReferenceAssemblies.net45 -Version 1.0.3 -OutputDirectory packages
       - name: Build
@@ -92,4 +102,4 @@ jobs:
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           tag=$(sed -n 's/^tag=//p' dist/latest.txt)
-          gh release create "$tag" dist/MinishMaker-World.zip dist/latest.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest --title "$tag" --notes-file release-notes.txt
+          gh release create "$tag" dist/MinishMaker-World.zip dist/latest.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest --title "MinishMaker $tag (custom fork)" --notes-file release-notes.txt

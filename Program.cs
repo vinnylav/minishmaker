@@ -12,6 +12,7 @@ namespace MinishMaker
         static void Main(string[] args)
         {
             Core.CrashReport.Install();
+            Core.GamePack.Load();
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             var main = new UI.MainWindow();

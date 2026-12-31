@@ -20,7 +20,7 @@ namespace MinishMaker.Core
         const uint Rom = 0x8000000;
 
         [Flags]
-        public enum Way { File = 0, HasCap = 1, HasGhost = 2, HasPool = 4, Now = 8, WithCap = 16, WithEverything = 32 }
+        public enum Way { File = 0, HasCap = 1, HasSword = 2, HasPool = 4, Now = 8, WithCap = 16, WithEverything = 32 }
 
         public class Made { public byte[] Game; public string Start; public List<string> Notes; }
 
@@ -35,7 +35,7 @@ namespace MinishMaker.Core
             var way = Way.File;
             if (world.Cap != null) way |= Way.HasCap;
             if (world.Pool >= 0) way |= Way.HasPool;
-            if (world.Rooms.Values.Any(m => m.Things.Any(t => t.Key.Name == "ghost"))) way |= Way.HasGhost;
+            if (GamePack.SwordFromSomeone(layout)) way |= Way.HasSword;
             if (play >= 0)
             {
                 way |= Way.Now;
@@ -58,14 +58,8 @@ namespace MinishMaker.Core
         {
             uint from = Bps.Crc(rom, rom.Length);
             if (ready != null && readyFrom == from) return ready;
-            byte[] patch;
-            using (var s = Assembly.GetExecutingAssembly().GetManifestResourceStream("MinishMaker.Resources.play-base.bps"))
-            {
-                patch = new byte[s.Length];
-                for (int n = 0; n < patch.Length;) n += s.Read(patch, n, patch.Length - n);
-            }
-            var made = Bps.Apply(rom, patch, "Play needs the original US version of the game, unchanged, as baserom.gba in your project folder.");
-            if (Encoding.ASCII.GetString(made, Place, 4) != "RWPB" || WorldBuild.U32(made, Place + 4) != Version) throw new InvalidDataException("The ready-made game in this MinishMaker is from another version.");
+            var made = Bps.Apply(rom, GamePack.Patch(), "Play needs the original US version of the game, unchanged, as baserom.gba in your project folder.");
+            if (Encoding.ASCII.GetString(made, Place, 4) != "RWPB" || WorldBuild.U32(made, Place + 4) != Version) throw new InvalidDataException("The game next to MinishMaker.exe (" + GamePack.PatchName + ") belongs to another version of MinishMaker. Put the one for this version there.");
             ready = made;
             readyFrom = from;
             return ready;

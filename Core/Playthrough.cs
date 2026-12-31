@@ -430,8 +430,8 @@ namespace MinishMaker.Core
                         q.Crest = rooms[r].G.Nearest(t.X, t.Y + 2) ?? rooms[r].G.Nearest(t.X, t.Y) ?? new Point(t.X, t.Y);
                         Put(new Block { R = r, X = t.X, Y = t.Y });
                         break;
-                    case "ghost": q.Gives = "sword"; q.Near = 2; break;
                     default:
+                        if (GamePack.GivesSword(t.Name)) { q.Gives = "sword"; q.Near = 2; break; }
                         if (!Abilities.ContainsKey(t.Name) && !Pickups.Contains(t.Name) && WorldLayout.ItemNumber(t.Name) == 0) continue; // enemies, pots and the like
                         q.Gives = t.Name;
                         if (IsGear(t.Name)) q.Name = GearName(t.Name);
@@ -571,7 +571,7 @@ namespace MinishMaker.Core
         static readonly Can[] Single = Enumerable.Range(0, 18).Select(n => (Can)(1 << n)).ToArray();
 
         static readonly HashSet<string> Pickups = new HashSet<string> { "rupee-1", "rupee-5", "rupee-20", "rupee-50", "rupee-100", "rupee-200", "heart-piece", "heart-container", "small-key", "big-key", "dungeon-map", "compass",
-            "bottle", "bomb-bag", "quiver", "wallet", "apple", "mushroom", "meat", "wood", "stone", "herb", "fairy", "fairy-fountain" };
+            "bottle", "bomb-bag", "quiver", "wallet", "fairy", "fairy-fountain" };
 
         static string Words(Can c)
         {
@@ -932,7 +932,7 @@ namespace MinishMaker.Core
             if (Abilities.TryGetValue(item, out can)) s.Can |= can;
             if (item == "wallet") s.Wallets++;
             s.Got.Add(item);
-            if (item == "hat" && !world.Things.Any(t => t.Name == "ghost")) s.Can |= Can.Sword; // the build hands it over with the hat then
+            if (item == "hat" && !GamePack.SwordFromSomeone(world)) s.Can |= Can.Sword; // the build hands it over with the hat then
             if (item == "big-key") s.On.Add(BigKey(room));
             if (item != "small-key") return;
             int ring = rooms[room].Facts.KeyRing, have;

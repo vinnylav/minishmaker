@@ -66,6 +66,9 @@ static class PlayTest
 
     static int Main()
     {
+        // A made-up game to play in, as in Core/GamePack.cs.
+        System.IO.File.WriteAllLines(System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, GamePack.ListName), new[] {
+            "item|apple|1|Apple|Apples|4|0|An apple.|0|" + new string('1', 256), "item|wood|4|Wood|Wood|0|0|Some wood.|4|" + new string('2', 256), "object|guide|6|3|Someone with a sword|sword" });
         New(); Room("01-00", 0, 0, "#######/#S..dc#/###.###/###p###/#######", "p=person|id=Ann|sells=bombs|price=60|sold=paid", "d=door|when=paid", "c=heart-piece");
         Walk("a gate that opens once Link bought something");
 
@@ -146,7 +149,7 @@ static class PlayTest
         Walk("a button that opens a gate");
         New(); Room("01-00", 0, 0, "#######/#S..dab#/#######".Replace("dab#", "db#"), "b=button|sets=x", "d=door|when=x");
         Walk("a button behind its own gate", "the button*signal");
-        New(); Room("01-00", 0, 0, "########/#h.Sb.d#/########", "h=hat", "b=switch|sets=x", "d=door|when=x"); Room("02-00", 50, 0, "###/#g#/###", "g=ghost");
+        New(); Room("01-00", 0, 0, "########/#h.Sb.d#/########", "h=hat", "b=switch|sets=x", "d=door|when=x"); Room("02-00", 50, 0, "###/#g#/###", "g=guide");
         Walk("a switch without a sword", "the switch*he needs", "can't get into room 02-00");
         New(); Room("01-00", 0, 0, "#######/#Sp.da#/#######", "a=bow", "p=person|id=Ann|sets=x|item=sword", "d=door|when=x");
         Walk("someone who opens a gate and stands in the way", "the bow*nothing leads there");
@@ -156,7 +159,7 @@ static class PlayTest
         // sword teachers, figurines and minigames
         New(); Room("01-00", 0, 0, "########/#Sw...d#/#...t#a#/########", "w=sword", "t=teacher|id=Ann|sets=x", "d=door|when=x", "a=bow");
         Walk("a gate that opens once Link has learned the spin attack");
-        New(); Room("01-00", 0, 0, "########/#h.S.t#/#.....#/#######".Replace("########", "#######"), "h=hat", "t=teacher|id=Ann"); Room("02-00", 50, 0, "###/#g#/###", "g=ghost");
+        New(); Room("01-00", 0, 0, "########/#h.S.t#/#.....#/#######".Replace("########", "#######"), "h=hat", "t=teacher|id=Ann"); Room("02-00", 50, 0, "###/#g#/###", "g=guide");
         Walk("a teacher, but no sword", "Ann*he needs", "can't get into room 02-00");
         New(); Room("01-00", 0, 0, "#######/#Sw.t.#/#.....#/#######", "w=sword", "t=teacher|id=Ann|skill=dash-attack");
         Walk("a dash attack without boots", "Ann*he needs the Pegasus");
@@ -164,7 +167,7 @@ static class PlayTest
         Walk("a teacher who doesn't ask for them");
         New(); Room("01-00", 0, 0, "########/#hgSf.d#/#.p..#a#/########", "h=hat", "g=game|id=Bo|sets=x", "p=game-piece|piece=flag", "f=figurine", "d=door|when=x", "a=bow");
         Walk("a gate that opens once Link wins a game, and a figurine");
-        world.Things.First(t => t.Name == "game-piece").Set["piece"] = "enemy"; Room("02-00", 50, 0, "###/#g#/###", "g=ghost");
+        world.Things.First(t => t.Name == "game-piece").Set["piece"] = "enemy"; Room("02-00", 50, 0, "###/#g#/###", "g=guide");
         Walk("a game with an enemy, but no weapon", "Bo*he needs", "the bow*he needs the sword", "can't get into room 02-00");
 
         // small keys
@@ -246,7 +249,7 @@ static class PlayTest
         Walk("the big key of another dungeon", "can't get into room 01-02*the big key, and that isn't anywhere");
         New(); Room("01-00", 0, 0, "###########/#S.wd..b.a#/###########", "w=sword", "d=door|when=calm", "b=boss|sets=won|calm=calm|item=heart-container", "a=bow");
         Walk("a boss behind a gate that shuts during the fight");
-        New(); Room("01-00", 0, 0, "########/#h.S.b.#/########", "h=hat", "b=boss|sets=won"); Room("02-00", 50, 0, "###/#g#/###", "g=ghost");
+        New(); Room("01-00", 0, 0, "########/#h.S.b.#/########", "h=hat", "b=boss|sets=won"); Room("02-00", 50, 0, "###/#g#/###", "g=guide");
         Walk("a boss without a weapon", "boss*he needs", "can't get into room 02-00");
 
         // kinstones and wind crests
