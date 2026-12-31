@@ -36,6 +36,7 @@ namespace MinishMaker.UI
             int at = ChestAt(from);
             var c = list[at];
             list[at] = new ChestData(c.type, c.chestId, c.itemId, c.itemSubNumber, (ushort)(to.Y << 6 | to.X), c.unknown);
+            ChestNumbers.Move(HereId, from.Y << 6 | from.X, to.Y << 6 | to.X);
             ChestsChanged();
         }
 
