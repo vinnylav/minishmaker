@@ -11,7 +11,25 @@ namespace MinishMaker.Core
             { "sword", 1 }, { "shield", 13 }, { "bombs", 8 }, { "bow", 9 }, { "boomerang", 11 }, { "gust-jar", 17 }, { "glider", 20 },
             { "lantern", 15 }, { "cane", 18 }, { "mole-mitts", 19 }, { "boots", 21 }, { "flippers", 70 }, { "bracelets", 69 }, { "bottle", 32 },
             { "bomb-bag", 101 }, { "quiver", 102 }, { "wallet", 100 }, { "small-key", 83 }, { "heart-piece", 99 }, { "heart-container", 98 },
-            { "rupee-1", 84 }, { "rupee-5", 85 }, { "rupee-20", 86 }, { "rupee-50", 87 }, { "rupee-100", 88 }, { "rupee-200", 89 },
+            { "rupee-1", 84 }, { "rupee-5", 85 }, { "rupee-20", 86 }, { "rupee-50", 87 }, { "rupee-100", 88 }, { "rupee-200", 89 }, { "ocarina", 23 },
+            { "kinstone-green-1", 92 }, { "kinstone-green-2", 92 }, { "kinstone-green-3", 92 }, { "kinstone-blue-1", 92 }, { "kinstone-blue-2", 92 },
+            { "kinstone-red-1", 92 }, { "kinstone-red-2", 92 }, { "kinstone-red-3", 92 }, { "kinstone-gold-1", 92 }, { "kinstone-gold-2", 92 },
+            { "kinstone-gold-3", 92 }, { "kinstone-gold-4", 92 }, { "kinstone-gold-5", 92 }, { "kinstone-gold-6", 92 }, { "kinstone-gold-7", 92 },
+        };
+
+        public static readonly Dictionary<string, int> Amounts = new Dictionary<string, int>
+        {
+            { "kinstone-green-1", 115 }, { "kinstone-green-2", 116 }, { "kinstone-green-3", 117 }, { "kinstone-blue-1", 113 },
+            { "kinstone-blue-2", 114 }, { "kinstone-red-1", 110 }, { "kinstone-red-2", 111 }, { "kinstone-red-3", 112 }, { "kinstone-gold-1", 101 },
+            { "kinstone-gold-2", 102 }, { "kinstone-gold-3", 103 }, { "kinstone-gold-4", 106 }, { "kinstone-gold-5", 107 },
+            { "kinstone-gold-6", 108 }, { "kinstone-gold-7", 109 },
+        };
+
+        public static readonly Dictionary<string, int> Pieces = new Dictionary<string, int>
+        {
+            { "green-1", 115 }, { "green-2", 116 }, { "green-3", 117 }, { "blue-1", 113 }, { "blue-2", 114 }, { "red-1", 110 }, { "red-2", 111 },
+            { "red-3", 112 }, { "gold-1", 101 }, { "gold-2", 102 }, { "gold-3", 103 }, { "gold-4", 106 }, { "gold-5", 107 }, { "gold-6", 108 },
+            { "gold-7", 109 },
         };
 
         public static readonly Dictionary<string, int> FairyGifts = new Dictionary<string, int>

@@ -285,6 +285,7 @@ namespace MinishMaker.Core
             foreach (var t in Things)
             {
                 tell(on, t.Set["sets"], t.Room);
+                if (t.Set["fuse"] != "") tell(on, t.Set["fused"], t.Room);
                 foreach (var key in new[] { "when", "unless", "done" }) tell(waits, t.Set[key], t.Room);
             }
             foreach (var s in Setups) tell(on, s.Value["beaten"], s.Key);
@@ -314,6 +315,18 @@ namespace MinishMaker.Core
                 if (t.X >= r.W || t.Y >= r.H) add("Something you placed is outside " + name(r) + ".", r);
                 if (t.Set["scene"] != "" && !Scenes.Any(s => s.Room == t.Room && Same(s.Name) == Same(t.Set["scene"])))
                     add("The cutscene \"" + t.Set["scene"] + "\" is not in " + name(r) + ".", r);
+            }
+            int kinstones = Things.Count(t => t.Name == "kinstone" && Find(t.Room) != null);
+            foreach (var t in Things.Where(t => t.Name == "person" && Find(t.Room) != null))
+            {
+                int need;
+                var who = t.Set["id"] + " in " + name(Find(t.Room));
+                if (int.TryParse(t.Set["need"], out need) && need > kinstones)
+                    add(who + " waits for " + need + " kinstones, but your world has " + (kinstones == 0 ? "none" : "only " + kinstones) + ".", Find(t.Room));
+                // Enemies and grass drop the others now and then, once Link has found his first one.
+                if (t.Set["fuse"].StartsWith("gold") && !Things.Any(q => q.Set["piece"] == t.Set["fuse"] || q.Set["item"] == "kinstone-" + t.Set["fuse"])
+                    && !Scenes.Any(s => s.Steps.Any(q => q.Set["item"] == "kinstone-" + t.Set["fuse"])))
+                    add(who + " wants the kinstone \"" + t.Set["fuse"].Replace('-', ' ') + "\", and nobody has placed it. Leave this if it is in a chest.", Find(t.Room));
             }
             foreach (var room in Things.Where(t => t.Name == "person").GroupBy(t => t.Room))
                 if (Find(room.Key) != null && room.Select(t => t.Set["look"]).Distinct().Count() > MaxLooks)

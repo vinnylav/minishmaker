@@ -1,0 +1,96 @@
+// Made by tools/hack/csharp_tables.py in the game's source. Change the Python tables there, not this file.
+using System.Collections.Generic;
+
+namespace MinishMaker.Core
+{
+    /// <summary>What the names in World.txt are in the game.</summary>
+    static class WorldTables
+    {
+        public static readonly Dictionary<string, int> Items = new Dictionary<string, int>
+        {
+            { "sword", 1 }, { "shield", 13 }, { "bombs", 8 }, { "bow", 9 }, { "boomerang", 11 }, { "gust-jar", 17 }, { "glider", 20 },
+            { "lantern", 15 }, { "cane", 18 }, { "mole-mitts", 19 }, { "boots", 21 }, { "flippers", 70 }, { "bracelets", 69 }, { "bottle", 32 },
+            { "bomb-bag", 101 }, { "quiver", 102 }, { "wallet", 100 }, { "small-key", 83 }, { "heart-piece", 99 }, { "heart-container", 98 },
+            { "rupee-1", 84 }, { "rupee-5", 85 }, { "rupee-20", 86 }, { "rupee-50", 87 }, { "rupee-100", 88 }, { "rupee-200", 89 }, { "ocarina", 23 },
+            { "kinstone-green-1", 92 }, { "kinstone-green-2", 92 }, { "kinstone-green-3", 92 }, { "kinstone-blue-1", 92 }, { "kinstone-blue-2", 92 },
+            { "kinstone-red-1", 92 }, { "kinstone-red-2", 92 }, { "kinstone-red-3", 92 }, { "kinstone-gold-1", 92 }, { "kinstone-gold-2", 92 },
+            { "kinstone-gold-3", 92 }, { "kinstone-gold-4", 92 }, { "kinstone-gold-5", 92 }, { "kinstone-gold-6", 92 }, { "kinstone-gold-7", 92 },
+        };
+
+        public static readonly Dictionary<string, int> Amounts = new Dictionary<string, int>
+        {
+            { "kinstone-green-1", 115 }, { "kinstone-green-2", 116 }, { "kinstone-green-3", 117 }, { "kinstone-blue-1", 113 },
+            { "kinstone-blue-2", 114 }, { "kinstone-red-1", 110 }, { "kinstone-red-2", 111 }, { "kinstone-red-3", 112 }, { "kinstone-gold-1", 101 },
+            { "kinstone-gold-2", 102 }, { "kinstone-gold-3", 103 }, { "kinstone-gold-4", 106 }, { "kinstone-gold-5", 107 },
+            { "kinstone-gold-6", 108 }, { "kinstone-gold-7", 109 },
+        };
+
+        public static readonly Dictionary<string, int> Pieces = new Dictionary<string, int>
+        {
+            { "green-1", 115 }, { "green-2", 116 }, { "green-3", 117 }, { "blue-1", 113 }, { "blue-2", 114 }, { "red-1", 110 }, { "red-2", 111 },
+            { "red-3", 112 }, { "gold-1", 101 }, { "gold-2", 102 }, { "gold-3", 103 }, { "gold-4", 106 }, { "gold-5", 107 }, { "gold-6", 108 },
+            { "gold-7", 109 },
+        };
+
+        public static readonly Dictionary<string, int> FairyGifts = new Dictionary<string, int>
+        {
+            { "heal", 0 }, { "bomb-bag", 101 }, { "quiver", 102 }, { "wallet", 100 },
+        };
+
+        public static readonly Dictionary<string, int> Music = new Dictionary<string, int>
+        {
+            { "fairy-fountain", 58 }, { "hyrule-field", 25 }, { "hyrule-town", 32 }, { "minish-woods", 29 }, { "minish-village", 28 },
+            { "castor-wilds", 31 }, { "wind-ruins", 59 }, { "mt-crenel", 55 }, { "crenel-storm", 30 }, { "royal-valley", 33 }, { "cloud-tops", 34 },
+            { "hyrule-castle", 26 }, { "dark-castle", 35 }, { "house", 20 }, { "festival", 56 }, { "witch", 22 }, { "cave", 52 }, { "deepwood", 37 },
+            { "cave-of-flames", 38 }, { "fortress", 39 }, { "droplets", 40 }, { "palace", 41 }, { "crypt", 43 }, { "sanctuary", 44 },
+            { "lost-woods", 57 }, { "dojo", 53 }, { "fight", 45 }, { "boss", 46 }, { "vaati", 13 }, { "ezlo", 14 }, { "story", 15 }, { "title", 3 },
+            { "beanstalk", 19 }, { "silence", 0 },
+        };
+
+        public static readonly Dictionary<string, int> Sounds = new Dictionary<string, int>
+        {
+            { "secret", 114 }, { "big-secret", 115 }, { "quest-done", 205 }, { "button", 268 }, { "hit", 254 }, { "jump", 124 }, { "splash", 132 },
+            { "rupee", 111 }, { "heart", 113 }, { "error", 109 }, { "appear", 244 }, { "stairs", 289 }, { "item", 265 }, { "charge", 463 },
+        };
+
+        // the game's number, the form, and 1 if it needs an area to roam in
+        public static readonly Dictionary<string, int[]> Enemies = new Dictionary<string, int[]>
+        {
+            { "octorok", new[] { 0, 0, 0 } }, { "octorok-blue", new[] { 0, 1, 0 } }, { "chuchu-green", new[] { 1, 0, 0 } },
+            { "chuchu-red", new[] { 1, 1, 0 } }, { "chuchu-blue", new[] { 1, 2, 0 } }, { "leever", new[] { 2, 0, 1 } },
+            { "peahat", new[] { 3, 0, 1 } }, { "rollobite", new[] { 4, 0, 0 } }, { "darknut", new[] { 5, 0, 0 } }, { "beetle", new[] { 7, 0, 0 } },
+            { "keese", new[] { 8, 0, 0 } }, { "spiny-chuchu", new[] { 11, 0, 0 } }, { "sluggula", new[] { 16, 0, 0 } },
+            { "pesto", new[] { 17, 0, 0 } }, { "puffstool", new[] { 18, 0, 0 } }, { "like-like", new[] { 20, 0, 0 } },
+            { "moblin-spear", new[] { 21, 0, 0 } }, { "spiked-beetle", new[] { 30, 0, 0 } }, { "helmasaur", new[] { 32, 0, 0 } },
+            { "bob-omb", new[] { 34, 0, 0 } }, { "tektite", new[] { 38, 0, 0 } }, { "wizzrobe", new[] { 39, 0, 1 } }, { "rope", new[] { 44, 0, 0 } },
+            { "crow", new[] { 49, 0, 0 } }, { "gibdo", new[] { 59, 0, 0 } }, { "scissors-beetle", new[] { 64, 0, 0 } },
+            { "stalfos", new[] { 66, 0, 1 } }, { "moblin-bow", new[] { 70, 0, 1 } }, { "ghini", new[] { 78, 0, 1 } },
+        };
+
+        public static readonly Dictionary<string, int[]> Objects = new Dictionary<string, int[]>
+        {
+            { "pot", new[] { 5, 0 } }, { "pot-heart", new[] { 5, 95 } }, { "pot-bombs", new[] { 5, 93 } }, { "pot-arrows", new[] { 5, 94 } },
+            { "statue", new[] { 39, 0 } }, { "ghost", new[] { 6, 3 } },
+        };
+
+        public static readonly Dictionary<string, int> Bag = new Dictionary<string, int>
+        {
+            { "stick", 0 }, { "apple", 1 }, { "mushroom", 2 }, { "meat", 3 }, { "wood", 4 }, { "stone", 5 }, { "herb", 6 },
+        };
+
+        public static readonly Dictionary<string, int> Looks = new Dictionary<string, int>
+        {
+            { "postman", 0 }, { "town-0", 1 }, { "town-1", 2 }, { "town-2", 3 }, { "town-3", 4 }, { "town-4", 5 }, { "town-5", 6 }, { "town-6", 7 },
+            { "town-7", 8 }, { "town-8", 9 }, { "town-9", 10 }, { "town-10", 11 }, { "town-11", 12 }, { "town-12", 13 }, { "town-13", 14 },
+            { "town-14", 15 }, { "town-15", 16 }, { "town-16", 17 }, { "town-17", 18 }, { "town-18", 19 }, { "town-19", 20 }, { "town-20", 21 },
+            { "kid-0", 22 }, { "kid-1", 23 }, { "kid-3", 24 }, { "kid-4", 25 }, { "kid-5", 26 }, { "kid-6", 27 }, { "kid-7", 28 }, { "kid-8", 29 },
+            { "guard", 30 }, { "maid", 31 }, { "smith", 32 }, { "talon", 33 }, { "malon", 34 }, { "farmer", 35 }, { "farmer-2", 36 }, { "mutoh", 37 },
+            { "pita", 38 }, { "brocco", 39 }, { "pina", 40 }, { "stockwell", 41 }, { "anju", 42 }, { "mama", 43 }, { "mayor", 44 },
+            { "minister", 45 }, { "king", 46 }, { "zelda", 47 }, { "din", 48 }, { "nayru", 49 }, { "farore", 50 }, { "tingle", 51 }, { "percy", 52 },
+            { "carlov", 53 }, { "dampe", 54 }, { "teacher", 55 }, { "hurdy", 56 }, { "syrup", 57 }, { "swordsman", 58 }, { "gina", 59 },
+            { "gregal", 60 }, { "wind-1", 61 }, { "wind-2", 62 }, { "wind-3", 63 }, { "wind-4", 64 }, { "goron", 65 }, { "moblin-lady", 66 },
+            { "forest-minish", 67 }, { "gentari", 68 }, { "festari", 69 }, { "mountain-minish", 70 }, { "town-minish", 71 }, { "ezlo", 72 },
+            { "cat", 73 }, { "dog", 74 }, { "cow", 75 }, { "cucco", 76 },
+        };
+    }
+}

@@ -14,7 +14,16 @@ namespace MinishMaker.UI
             "heart-container", "Heart container", "sword", "Sword", "shield", "Shield", "bombs", "Bombs", "bomb-bag", "Bigger bomb bag",
             "bow", "Bow", "quiver", "Bigger quiver", "boomerang", "Boomerang", "gust-jar", "Gust jar", "glider", "Glider", "lantern", "Lantern",
             "cane", "Cane of Pacci", "mole-mitts", "Mole mitts", "boots", "Pegasus boots", "flippers", "Flippers", "bracelets", "Power bracelets",
-            "bottle", "Empty bottle", "wallet", "Bigger wallet");
+            "bottle", "Empty bottle", "wallet", "Bigger wallet", "ocarina", "Ocarina of Wind").Concat(Pieces("kinstone-", "Kinstone: ")).ToArray();
+
+        /// <summary>The kinstone pieces. Two pieces fit only if they have the same name.</summary>
+        static KeyValuePair<string, string>[] Pieces(string key, string label)
+        {
+            return WorldTables.Pieces.Keys.Select(p => new KeyValuePair<string, string>(key + p, label + (label == "" ? char.ToUpper(p[0]) + p.Substring(1) : p).Replace('-', ' '))).ToArray();
+        }
+
+        /// <summary>How a kinstone can be hidden.</summary>
+        public static readonly KeyValuePair<string, string>[] Hiding = Field.Pairs("", "Lies in the open", "touch", "Only a twinkle, until Link steps on it", "cover", "Under a bush, a rock or a place to dig");
 
         static readonly KeyValuePair<string, string>[] Music = Field.Pairs(
             "", "The area's own music", "silence", "No music", "hyrule-field", "Hyrule Field", "hyrule-town", "Hyrule Town", "minish-woods", "Minish Woods",
@@ -40,8 +49,27 @@ namespace MinishMaker.UI
         static readonly Field Unless = Field.Signal("unless", "Gone once this signal is on", AboutSignals);
         static Field Turns(string label) { return Field.Signal("sets", label, AboutSignals); }
 
+        /// <summary>What a character does with kinstones. What they say about fusing shows once there is a piece to fuse.</summary>
+        static IEnumerable<Field> Kinstones(WorldLayout.Settings set)
+        {
+            yield return Field.Pick("fuse", "Fuses kinstones: the piece that fits", Field.Pairs("", "Doesn't fuse").Concat(Pieces("", "")).ToArray());
+            if (set["fuse"] != "")
+            {
+                yield return Field.Signal("fused", "Fusing turns on this signal", "Give a gate or a big chest the same signal, in any room, and the fusion opens it. " + AboutSignals);
+                yield return Field.Text("offer", "Asks for the piece", "Leave this empty for: " + WorldStory.Offer.Replace("\n", " "));
+                yield return Field.Text("fits", "Says when the pieces fit", "Leave this empty for: " + WorldStory.Fits.Replace("\n", " "));
+                yield return Field.Text("decline", "Says when Link doesn't fuse", "Leave this empty for: " + WorldStory.Decline);
+            }
+            yield return new Field { Kind = Field.As.Number, Key = "need", Label = "Waits until Link has found this many kinstones", Min = 0, Max = 999,
+                Help = "Until then they only talk: no gift, signal or cutscene. {found} in their words is how many Link has found." };
+            if (set["need"] != "" && set["need"] != "0") yield return Field.Text("enough", "Says once he has that many", "Leave this empty to say the same as before. {found} is how many Link has found.");
+        }
+
+        /// <summary>Whether other fields come or go with this one.</summary>
+        public static bool ShowsMore(string key, string was, string now) { return (key == "fuse" && (was == "") != (now == "")) || (key == "need" && (was == "" || was == "0") != (now == "" || now == "0")); }
+
         /// <summary>The fields of a thing on the map, or null if it has none.</summary>
-        public static List<Field> Of(string name, KeyValuePair<string, string>[] scenes)
+        public static List<Field> Of(string name, KeyValuePair<string, string>[] scenes, WorldLayout.Settings set)
         {
             var scene = scenes.Length == 0 ? new Field[0] : new[] { Field.Pick("scene", "Starts the cutscene", Field.Pairs("", "None").Concat(scenes).ToArray()) };
             switch (name)
@@ -57,7 +85,7 @@ namespace MinishMaker.UI
                         Field.Text("after", "Says from then on", "What they say after the gift, or once the signal below is on."),
                         Turns("Talking turns on this signal"),
                         Field.Signal("done", "Or says that once this signal is on", AboutSignals),
-                    }.Concat(scene).Concat(new[] { When, Unless }).ToList();
+                    }.Concat(scene).Concat(new[] { When, Unless }).Concat(Kinstones(set)).ToList();
                 case "sign":
                     return new[] { Field.Text("text", "Reads", AboutWords), Field.Tick("hidden", "No picture (I drew the sign myself)"), Turns("Reading it turns on this signal") }
                         .Concat(scene).Concat(new[] { When, Unless }).ToList();
@@ -89,6 +117,21 @@ namespace MinishMaker.UI
                         Field.Note("She rises here when Link steps on the marked tiles below her."),
                         Field.Pick("item", "Gives Link, once", Field.Pairs("heal", "Only full health", "bomb-bag", "Bigger bomb bag", "quiver", "Bigger quiver", "wallet", "Bigger wallet"), "heal"),
                         Field.Text("text", "Says first", AboutWords), Field.Text("after", "Says on later visits, after a gift", AboutWords), Field.Text("bye", "Says when she leaves", AboutWords)
+                    };
+                case "kinstone":
+                    return new List<Field>
+                    {
+                        Field.Pick("piece", "Piece", Pieces("", ""), "green-1", "Enemies and grass can drop green, blue and red ones too. Gold ones are only where you put them."),
+                        Field.Pick("hide", "Hidden", Hiding), When, Unless,
+                        Field.Note("Link finds it once, and it counts. The Map page of his menu shows how many he has found, and a character can wait for a number of them.")
+                    };
+                case "crest":
+                    return new List<Field>
+                    {
+                        Field.Note("Link wakes it by reading it. From then on he can play the Ocarina of Wind anywhere but in a dungeon, and fly back here."),
+                        new Field { Kind = Field.As.Name, Key = "name", Label = "Name on the travel map", Help = "Leave this empty for the name of its region on the World board." },
+                        Field.Text("text", "Reads", "Leave this empty to say that it is awake. " + AboutWords),
+                        Turns("Waking it turns on this signal")
                     };
                 case "fairy": return new List<Field> { Field.Note("A small fairy. She heals Link when he touches her, and is back when he returns to the room.") };
                 case "fairy-fountain": return new List<Field> { Field.Note("Four small fairies. The room plays the fairy fountain music, unless you pick other music under \"This room\".") };
