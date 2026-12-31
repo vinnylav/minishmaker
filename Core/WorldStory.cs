@@ -471,7 +471,7 @@ namespace MinishMaker.Core
                 var t = rows[n];
                 var o = t.Set;
                 if (t.Name != "person") continue;
-                int key = WorldBuild.KeyOf(t.Room), px = t.X * 16 + 8, py = t.Y * 16 + 8, piece, need = Number(o["need"], 0);
+                int key = WorldBuild.KeyOf(t.Room), px = t.X * 16 + 8, py = t.Y * 16 + 8, piece, need = Number(o, "need", 0, 999, 0);
                 if (WorldTables.Pieces.TryGetValue(o["fuse"], out piece))
                 {
                     int fused = Signal(Or(o["fused"], "fused@" + t.Room + ":" + t.X + "," + t.Y)), offer = Text(Or(o["offer"], Offer)), decline = Text(Or(o["decline"], Decline)), who = Text(Or(o["id"], "Friend"));
