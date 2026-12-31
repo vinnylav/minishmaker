@@ -186,6 +186,12 @@ namespace MinishMaker.UI
             menu.Items.Add(people);
             foreach (var g in Thing.Story.Where(q => q.Group != "").GroupBy(q => q.Group))
             {
+                if (g.Count() == 1) // no need for a second menu
+                {
+                    var only = g.First().Id;
+                    add(menu.Items, "Put " + g.Key + " here", () => PutStory(t, only, null));
+                    continue;
+                }
                 var top = new ToolStripMenuItem("Put " + g.Key + " here");
                 foreach (var q in g)
                     foreach (var w in Thing.Ways(q)) { var id = q.Id; var way = w; add(top.DropDownItems, way.Key, () => PutStory(t, id, way.Value)); }

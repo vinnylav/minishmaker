@@ -269,10 +269,10 @@ namespace MinishMaker.UI
             foreach (var panel in new Control[] { tilePanel, detailPanel })
             {
                 var strip = new ToolStrip { GripStyle = ToolStripGripStyle.Hidden, Dock = DockStyle.Top, Padding = new Padding(4, 3, 4, 4) };
-                foreach (var name in new[] { "Tiles", "Things", "Room", "Cutscenes" })
+                foreach (var name in new[] { "Tiles", "Things", "Room", "Cutscenes", "Quests" })
                 {
                     int page = strip.Items.Count - 1;
-                    var b = new ToolStripButton(name) { DisplayStyle = ToolStripItemDisplayStyle.Text, Padding = new Padding(5, 1, 5, 1) };
+                    var b = new ToolStripButton(name) { DisplayStyle = ToolStripItemDisplayStyle.Text, Padding = new Padding(4, 1, 4, 1) };
                     b.Click += (s, e) => PickSide(page);
                     strip.Items.Add(b);
                 }
