@@ -16,7 +16,9 @@ namespace MinishMaker.UI
     {
         ToolStrip rail, optionBar;
         ToolStripButton drawTool, worldTab, roomTab, showButton, packButton;
-        ToolStripLabel toolName, sizeLabel, placeHint, wallLabel;
+        ToolStripLabel toolName, sizeLabel, placeHint, wallLabel, stepsLabel;
+        readonly ToolStripButton[] stepButtons = new ToolStripButton[3];
+        int hillSteps = 1; // how many levels a stroke with a cliff tile draws
         ToolStripButton bucketEdges;
         readonly ToolStripButton[] wallButtons = new ToolStripButton[4];
         readonly List<ToolStripButton> sizeButtons = new List<ToolStripButton>(), selectOptions = new List<ToolStripButton>(), autoOptions = new List<ToolStripButton>(), stampOptions = new List<ToolStripButton>();
@@ -178,6 +180,13 @@ namespace MinishMaker.UI
                 wallButtons[i] = option(tall.ToString(), "The wall under a hill is drawn " + tall + (tall == 1 ? " tile" : " tiles") + " tall.", null);
                 wallButtons[i].Click += (s, e) => { wallHeight = tall; TellAuto(); };
             }
+            optionBar.Items.Add(stepsLabel = new ToolStripLabel("Steps:") { Margin = new Padding(10, 1, 0, 2) });
+            for (int i = 0; i < stepButtons.Length; i++)
+            {
+                int steps = i + 1;
+                stepButtons[i] = option(steps.ToString(), steps == 1 ? "A stroke draws one hill." : "A stroke draws a hill of " + steps + " levels, one on the other like steps. Each level starts as far in as its wall needs, so draw it large.", null);
+                stepButtons[i].Click += (s, e) => { hillSteps = steps; TellAuto(); };
+            }
             thinOption = option("Thin", "On: draws a strip one tile wide. It runs between the tiles, through their corners, as the narrow paths and brooks of the game do.\nOff: what you draw on is filled whole, and the edge goes around it.", null);
             thinOption.Click += (s, e) => { thin = !thin; TellAuto(); };
             SetUpLandOptions(option);
@@ -257,6 +266,12 @@ namespace MinishMaker.UI
             thinOption.Visible = tool == autoButton && AutoTiles.ByCorners(family);
             thinOption.Checked = thin;
             wallLabel.Visible = hill;
+            stepsLabel.Visible = hill && !auto.Floats;
+            for (int i = 0; i < stepButtons.Length; i++)
+            {
+                stepButtons[i].Visible = hill && !auto.Floats;
+                stepButtons[i].Checked = hillSteps == i + 1;
+            }
             ShowLandOptions(tool);
             for (int i = 0; i < wallButtons.Length; i++)
             {

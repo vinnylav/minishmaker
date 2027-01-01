@@ -259,6 +259,218 @@ namespace MinishMaker.UI
             return t;
         }
 
+        /// <summary>The same for a room of several levels. Under each step the wall is as many times taller as the step is high.</summary>
+        internal static Terrain LevelTerrain(int[] level, int w, int h, int tall)
+        {
+            int n = w * h;
+            var t = new Terrain { W = w, H = h, Level = (int[])level.Clone(), FromBottom = new int[n], Tall = new int[n], Out = new sbyte[n] };
+            for (int i = 0; i < n; i++) { t.FromBottom[i] = -1; t.Out[i] = -1; }
+            for (int x = 0; x < w; x++)
+                for (int y = h - 2; y >= 0; y--)
+                {
+                    int i = y * w + x, step = level[i] - level[i + w];
+                    if (step <= 0) continue;
+                    int rows = 0, want = Math.Min(12, tall * step);
+                    while (y - rows >= 0 && level[i - rows * w] == level[i]) rows++;
+                    int wallRows = Math.Min(want, rows > 1 && rows <= want && y - rows >= 0 ? rows - 1 : rows);
+                    for (int k = 0; k < wallRows; k++) { t.FromBottom[i - k * w] = k; t.Tall[i - k * w] = wallRows; }
+                }
+            return t;
+        }
+
+        /// <summary>The pattern of a place if it needs a cliff tile, or 0.</summary>
+        int PlaceOf(Terrain t, int x, int y) { int p = HighPattern(t, x, y); return HighPlace(p) ? p : 0; }
+
+        /// <summary>How many levels a stroke makes: more than one gives a hill with steps, each as far in as its wall needs.</summary>
+        public int Levels = 1;
+
+        /// <summary>
+        /// The levels of a room after a stroke. A stroke that begins on the lower ground under it raises that ground by a level and joins what it touches.
+        /// One that begins on a hill and leaves it makes the hill larger. One that stays on the flat top of a hill, away from its rim, is a hill on that hill.
+        /// Taking away lowers a hill by a level where the stroke stays on it, and cuts down to the lowest ground under the stroke where it does not.
+        /// </summary>
+        int[] Raise(Family f, bool[] walls, int[] was, int w, int h, ICollection<int> places, bool remove, int start)
+        {
+            var now = (int[])was.Clone();
+            int low = places.Min(i => was[i]), from = start >= 0 && start < was.Length ? was[start] : low;
+            bool level = places.All(i => was[i] == from);
+            if (remove)
+            {
+                int to = level ? Math.Max(from - 1, was.Min()) : low;
+                foreach (int i in places) if (now[i] > to) now[i] = to;
+                return now;
+            }
+            bool rim = places.Any(i => walls[i] && was[i] == from); // it touches the rim or the wall of the very hill that it is on
+            int top = from > low ? from : level && rim ? from : from + 1;
+            foreach (int i in places) if (now[i] < top) now[i] = top;
+            if (Levels <= 1) return now;
+            // Steps: how far each place is from the edge of what was drawn.
+            var deep = new int[was.Length];
+            var next = new Queue<int>();
+            var drawn = places as HashSet<int> ?? new HashSet<int>(places);
+            foreach (int i in drawn)
+            {
+                int x = i % w, y = i / w;
+                bool edge = false;
+                for (int dy = -1; dy <= 1; dy++)
+                    for (int dx = -1; dx <= 1; dx++)
+                        if (x + dx < 0 || y + dy < 0 || x + dx >= w || y + dy >= h || !drawn.Contains(i + dy * w + dx)) edge = true;
+                if (edge) { deep[i] = 1; next.Enqueue(i); }
+            }
+            while (next.Count > 0)
+            {
+                int i = next.Dequeue(), x = i % w, y = i / w;
+                for (int dy = -1; dy <= 1; dy++)
+                    for (int dx = -1; dx <= 1; dx++)
+                    {
+                        int o = i + dy * w + dx;
+                        if (x + dx < 0 || y + dy < 0 || x + dx >= w || y + dy >= h || !drawn.Contains(o) || deep[o] != 0) continue;
+                        deep[o] = deep[i] + 1;
+                        next.Enqueue(o);
+                    }
+            }
+            int inset = f.Tall + 2;
+            foreach (int i in drawn)
+            {
+                int more = Math.Min(Levels - 1, (deep[i] - 1) / inset);
+                if (more > 0 && now[i] < top + more) now[i] = top + more;
+            }
+            return now;
+        }
+
+        /// <summary>
+        /// The levels of a room that is being drawn. Ground that walls close in is one piece, and a wall says which of the two pieces beside it is higher.
+        /// Where a wall stands open, so that the same ground lies on both of its sides, only the ground close to it follows it.
+        /// The largest piece is level 0.
+        /// </summary>
+        internal int[] HighLevels(int[] tiles, int w, int h, bool[] known, out bool[] walls)
+        {
+            int n = tiles.Length;
+            if (!Floats) tiles = WithoutBanks(tiles, w, h);
+            var wall = walls = new bool[n];
+            var way = new sbyte[n];
+            for (int i = 0; i < n; i++)
+            {
+                int t = tiles[i];
+                bool any = t >= 0 && t < Count;
+                wall[i] = any && (sorts[t] == Cliff || known[t]);
+                way[i] = (sbyte)(any && sorts[t] == Cliff && acts[t] >= 42 && acts[t] <= 45 ? (acts[t] == 42 ? 1 : acts[t] == 43 ? 0 : acts[t] == 44 ? 3 : 2) : -1);
+            }
+            var stairs = tiles.Select(t => t >= 0 && t < Count && (acts[t] == 38 || acts[t] == 63 || acts[t] == 80 || acts[t] == 81 || acts[t] == 83)).ToArray();
+            // Pieces of ground.
+            var piece = new int[n];
+            var sizes = new List<int>();
+            for (int i = 0; i < n; i++) piece[i] = -1;
+            for (int start = 0; start < n; start++)
+            {
+                if (wall[start] || piece[start] >= 0) continue;
+                var list = new List<int> { start };
+                piece[start] = sizes.Count;
+                for (int k = 0; k < list.Count; k++)
+                    foreach (int o in Next(list[k], w, h))
+                        if (!wall[o] && piece[o] < 0 && stairs[o] == stairs[list[k]]) { piece[o] = sizes.Count; list.Add(o); }
+                sizes.Add(list.Count);
+            }
+            // From a wall to the ground on its low side and on its high side, through the rest of the wall.
+            Func<int, int, int> reach = (i, d) =>
+            {
+                int x = i % w, y = i / w, solids = 0;
+                for (int step = 0; step < 14; step++)
+                {
+                    x += WayX[d]; y += WayY[d];
+                    if (x < 0 || y < 0 || x >= w || y >= h) return -1;
+                    int o = y * w + x;
+                    if (!wall[o]) return o;
+                    if (way[o] < 0) { if (++solids > 2) return -1; }
+                    else if (way[o] != way[i]) return -1;
+                }
+                return -1;
+            };
+            var links = new Dictionary<int, List<KeyValuePair<int, int>>>();
+            var lowAt = new int[n];
+            var highAt = new int[n];
+            var seeds = new Dictionary<int, int>(); // ground beside a wall that stands open: 1 on its high side, 0 on its low side
+            for (int i = 0; i < n; i++)
+            {
+                lowAt[i] = highAt[i] = -1;
+                if (way[i] < 0) continue;
+                int lo = lowAt[i] = reach(i, way[i]), hi = highAt[i] = reach(i, way[i] ^ 1);
+                if (lo < 0 || hi < 0) continue;
+                if (piece[lo] == piece[hi]) { seeds[hi] = 1; if (!seeds.ContainsKey(lo)) seeds[lo] = 0; continue; }
+                List<KeyValuePair<int, int>> list;
+                if (!links.TryGetValue(piece[lo], out list)) links[piece[lo]] = list = new List<KeyValuePair<int, int>>();
+                list.Add(new KeyValuePair<int, int>(piece[hi], 1));
+                if (!links.TryGetValue(piece[hi], out list)) links[piece[hi]] = list = new List<KeyValuePair<int, int>>();
+                list.Add(new KeyValuePair<int, int>(piece[lo], -1));
+            }
+            var of = new int[sizes.Count];
+            var set = new bool[sizes.Count];
+            foreach (int root in Enumerable.Range(0, sizes.Count).OrderByDescending(k => sizes[k]))
+            {
+                if (set[root]) continue;
+                set[root] = true;
+                var queue = new Queue<int>();
+                queue.Enqueue(root);
+                while (queue.Count > 0)
+                {
+                    int k = queue.Dequeue();
+                    List<KeyValuePair<int, int>> list;
+                    if (!links.TryGetValue(k, out list)) continue;
+                    foreach (var l in list) if (!set[l.Key]) { set[l.Key] = true; of[l.Key] = of[k] + l.Value; queue.Enqueue(l.Key); }
+                }
+            }
+            var levels = new int[n];
+            for (int i = 0; i < n; i++) levels[i] = wall[i] ? int.MinValue : of[piece[i]];
+            // Open walls: the ground within three steps of one follows the nearest of them.
+            if (seeds.Count > 0)
+            {
+                var nearest = new Dictionary<int, int>(seeds);
+                var edge = seeds.Keys.ToList();
+                for (int step = 0; step < 3; step++)
+                {
+                    var more = new List<int>();
+                    foreach (int i in edge)
+                        foreach (int o in Next(i, w, h))
+                            if (!wall[o] && piece[o] == piece[i] && stairs[o] == stairs[i] && !nearest.ContainsKey(o)) { nearest[o] = nearest[i]; more.Add(o); }
+                    edge = more;
+                }
+                // A piece whose open walls nearly all have it on their high side is high as a whole.
+                var ups = new int[sizes.Count];
+                var downs = new int[sizes.Count];
+                foreach (var s in seeds) if (s.Value == 1) ups[piece[s.Key]]++; else downs[piece[s.Key]]++;
+                foreach (var s in nearest) if (s.Value == 1 && !(ups[piece[s.Key]] > downs[piece[s.Key]] * 2)) levels[s.Key]++;
+                for (int i = 0; i < n; i++)
+                    if (!wall[i] && ups[piece[i]] > downs[piece[i]] * 2 && links.ContainsKey(piece[i]) == false) levels[i] = of[piece[i]] + 1;
+            }
+            // A wall is as high as the ground on its high side.
+            for (int i = 0; i < n; i++)
+                if (way[i] >= 0) levels[i] = highAt[i] >= 0 ? levels[highAt[i]] : lowAt[i] >= 0 ? levels[lowAt[i]] + 1 : int.MinValue;
+            for (int round = 0; round < 4; round++)
+            {
+                bool left = false;
+                var next = (int[])levels.Clone();
+                for (int i = 0; i < n; i++)
+                {
+                    if (levels[i] != int.MinValue) continue;
+                    int best = int.MinValue, x = i % w, y = i / w;
+                    // Its corners and rocks go with the walls that they stand beside, and with the ground if there is no wall.
+                    for (int pass = 0; pass < 2 && best == int.MinValue; pass++)
+                        for (int dy = -1; dy <= 1; dy++)
+                            for (int dx = -1; dx <= 1; dx++)
+                            {
+                                int o = i + dy * w + dx;
+                                if (x + dx < 0 || y + dy < 0 || x + dx >= w || y + dy >= h || levels[o] == int.MinValue) continue;
+                                if ((pass == 0) == wall[o]) best = Math.Max(best, levels[o]);
+                            }
+                    if (best == int.MinValue) left = true; else next[i] = best;
+                }
+                levels = next;
+                if (!left) break;
+            }
+            for (int i = 0; i < n; i++) if (levels[i] == int.MinValue) levels[i] = 0;
+            return levels;
+        }
+
         // How a place of high ground looks to the tile that stands there:
         // bit 0 is set; bits 1 to 5 are its row in a wall; then two bits for each of the eight places around it, in the order of FlatView:
         // 0 lower, 1 level, 2 higher; then one bit each for a wall to its left and to its right.
