@@ -183,7 +183,7 @@ namespace MinishMaker.Core
             var h = new Bytes();
             var cap = world.Cap ?? new int[4];
             h.Raw(Encoding.ASCII.GetBytes("RWLD"));
-            h.U32(Version, (uint)way);
+            h.U32(Version, (uint)way | (uint)world.StartFace << 8);
             h.U8(world.StartRoom.Area, world.StartRoom.Room, cap[0], cap[1]);
             h.U16(world.Start.X * 16 + 8, world.Start.Y * 16 + 8, cap[2], cap[3]);
             h.U8(Math.Max(0, world.Pool) >> 8, Math.Max(0, world.Pool) & 0xFF);

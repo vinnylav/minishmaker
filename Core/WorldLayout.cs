@@ -325,6 +325,7 @@ namespace MinishMaker.Core
         public HashSet<string> Closed = new HashSet<string>();
         public string StartId = "";
         public int StartX, StartY;
+        public string StartFace = ""; // up, right, down or left, or "" to leave it to the game
         public string CapId = ""; // where the cap lies that unlocks climbing and the menu; empty if Link starts with it
         public int CapX, CapY;
         public string SketchPath = "";
@@ -677,7 +678,7 @@ namespace MinishMaker.Core
             foreach (var m in Markers)
                 sb.Append(string.Format(c, "marker|{0}|{1}|{2}\n", m.X, m.Y, Clean(m.Text)));
             if (StartRoom != null)
-                sb.Append(string.Format(c, "start|{0}|{1}|{2}\n", StartId, StartX, StartY));
+                sb.Append(string.Format(c, "start|{0}|{1}|{2}{3}\n", StartId, StartX, StartY, StartFace == "" ? "" : "|face=" + StartFace));
             if (CapRoom != null)
                 sb.Append(string.Format(c, "cap|{0}|{1}|{2}\n", CapId, CapX, CapY));
             foreach (var t in Things)
@@ -757,6 +758,7 @@ namespace MinishMaker.Core
                         break;
                     case "start":
                         w.StartId = p[1]; w.StartX = int.Parse(p[2], c); w.StartY = int.Parse(p[3], c);
+                        w.StartFace = Settings.Read(p.Skip(4))["face"];
                         break;
                     case "thing":
                         w.Things.Add(new PlacedThing { Room = p[1], Name = p[2], X = int.Parse(p[3], c), Y = int.Parse(p[4], c), Set = Settings.Read(p.Skip(5)) });
