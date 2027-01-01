@@ -61,7 +61,7 @@ namespace MinishMaker.UI
             redoButton.Click += (s, e) => StepDrawing(true);
             toolStrip.Items.AddRange(new ToolStripItem[] { new ToolStripSeparator(), brushButton, bucketButton, undoButton, redoButton });
             mapGridBox.MouseUp += (s, e) => EndStroke();
-            mapGridBox.Paint += (s, e) => DrawBrush(e.Graphics);
+            mapGridBox.Paint += (s, e) => { DrawBrush(e.Graphics); DrawLandRing(e.Graphics); };
             SetUpCopyPaste();
             SetUpClimb();
             SetUpAutoTiles();

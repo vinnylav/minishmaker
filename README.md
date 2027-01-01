@@ -23,6 +23,7 @@ This is a custom fork of [Minish Maker 0.6.1a](https://github.com/minishmaker/mi
 - Stamps: save a piece of a room under a name and place it in any room that has the same tiles. 90 ready-made ones come from your own ROM. A stamp editor changes them or starts new ones on a small map
 - Auto edges: draw a path, water or cliffs, and the edges and corners follow
 - Teach Auto edges your own edges from a patch that you drew by hand, hills included
+- Land, in caves and rooms: draw floor and walls as kinds of land, and the tiles follow, with a ring around the brush that says how far tiles may change
 - Auto trees: pick a tree and draw a forest, on the drawing map or as a Forest stroke on the World board
 - Combine the Mine's and Gleerok's tiles, so that both rooms can use both looks
 - A brush that makes any wall climbable

@@ -70,7 +70,9 @@ namespace MinishMaker.UI
             AutoPieces pieces;
             AutoPieces.Piece piece;
             bool away;
-            if (PickedPiece(out pieces, out piece, out away)) return false;
+            AutoLand l;
+            AutoLand.Kind landIs;
+            if (PickedLand(out l, out landIs) || PickedPiece(out pieces, out piece, out away)) return false;
             if (!AutoOn || currentRoom == null || selectedLayer != 2 || selectedTileData < 0 || !HasLayer(2)) return false;
             var was = Cursor;
             Cursor = Cursors.WaitCursor; // the first time in an area, it reads all of its rooms
@@ -97,6 +99,9 @@ namespace MinishMaker.UI
             pieces = null;
             piece = null;
             takesAway = false;
+            AutoLand l;
+            AutoLand.Kind landIs;
+            if (PickedLand(out l, out landIs)) return false;
             if (!AutoOn || currentRoom == null || selectedTileData < 0 || selectedLayer != 1 && selectedLayer != 2 || !HasLayer(2) || currentRoom.GroundIsPicture) return false;
             pieces = AutoPieces.For(currentArea, currentRoom);
             piece = pieces.Of(selectedLayer, selectedTileData, out takesAway);
@@ -107,6 +112,9 @@ namespace MinishMaker.UI
         bool PickedTrees(out AutoTrees trees)
         {
             trees = null;
+            AutoLand l;
+            AutoLand.Kind landIs;
+            if (PickedLand(out l, out landIs)) return false;
             if (!AutoOn || currentRoom == null || selectedTileData <= 0 || selectedLayer != 1 && selectedLayer != 2 || !HasLayer(1) || !HasLayer(2) || currentRoom.TopIsPicture) return false;
             var was = Cursor;
             Cursor = Cursors.WaitCursor; // the first time in an area, it reads the trees of its rooms
@@ -128,6 +136,18 @@ namespace MinishMaker.UI
             }
         }
 
+        /// <summary>True if the picked tile draws something by itself with Land off: a piece, trees, or a tile with edges.</summary>
+        bool PickedAnything()
+        {
+            AutoTiles auto;
+            AutoTiles.Family family;
+            AutoTrees trees;
+            AutoPieces pieces;
+            AutoPieces.Piece piece;
+            bool away;
+            return PickedPiece(out pieces, out piece, out away) || PickedTrees(out trees) || PickedFamily(out auto, out family);
+        }
+
         void TellAuto()
         {
             SyncTools(); // the smallest brush depends on the tile
@@ -139,7 +159,13 @@ namespace MinishMaker.UI
             AutoPieces pieces;
             AutoPieces.Piece piece;
             bool away;
-            if (PickedPiece(out pieces, out piece, out away)) statusText.Text = !piece.Frame
+            AutoLand l;
+            AutoLand.Kind landIs;
+            string idle;
+            if (PickedLand(out l, out landIs)) statusText.Text = bucket ? landIs.Name + ": click to make the land under the click " + landIs.Name.ToLower() + ", and the tiles around it follow."
+                : landIs.Name + ": draw, and the tiles follow" + (landAround == 0 ? ", only under the brush." : ", also up to " + landAround + (landAround == 1 ? " tile" : " tiles") + " around the brush, inside the outer box.") + " Right-click the map to pick another kind.";
+            else if (LandIdle(out idle) && !PickedAnything()) statusText.Text = idle;
+            else if (PickedPiece(out pieces, out piece, out away)) statusText.Text = !piece.Frame
                     ? piece.Name + ": draw, and it gets its rim at any size" + (piece.Tiles[0] != null && piece.Tiles[1] != null ? ", on both layers" : "") + ". Shift takes it away."
                 : away ? "Walls: draw to fill the room in. The walls move with the floor, on both layers. Shift cuts floor out instead."
                 : "Floor: draw, and the walls of the room follow around it, on both layers. Shift, or drawing with a wall tile picked, fills the room in again.";
@@ -165,6 +191,8 @@ namespace MinishMaker.UI
             autoTiles = null;
             autoTrees = null;
             autoPieces = null;
+            autoLand = null;
+            if (!climbButton.Checked && StartLand(tile)) return true;
             AutoTiles auto;
             AutoTrees trees;
             AutoPieces pieces;
@@ -221,7 +249,7 @@ namespace MinishMaker.UI
 
         void AutoLine(Point from, Point to)
         {
-            if (ThinNow && autoTrees == null && autoPieces == null) { var c = CornerNear(to); AutoThin(lastCorner, c); lastCorner = c; }
+            if (ThinNow && autoTrees == null && autoPieces == null && autoLand == null) { var c = CornerNear(to); AutoThin(lastCorner, c); lastCorner = c; }
             else AutoDraw(LineOf(from, to));
         }
 
@@ -247,6 +275,7 @@ namespace MinishMaker.UI
             autoTiles = auto;
             autoTrees = null;
             autoPieces = null;
+            autoLand = null;
             autoRemove = false;
             autoFrom = before[1];
             autoPlaces.Clear();
@@ -276,6 +305,7 @@ namespace MinishMaker.UI
             int w = currentRoom.roomSize.X, had = autoPlaces.Count;
             foreach (var t in tiles) autoPlaces.Add(t.Y * w + t.X);
             if (autoPlaces.Count == had && !more) return 0;
+            if (autoLand != null) return DrawLand();
             if (autoPieces != null)
             {
                 int[] up, down;

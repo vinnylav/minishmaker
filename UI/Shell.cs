@@ -180,6 +180,7 @@ namespace MinishMaker.UI
             }
             thinOption = option("Thin", "On: draws a strip one tile wide. It runs between the tiles, through their corners, as the narrow paths and brooks of the game do.\nOff: what you draw on is filled whole, and the edge goes around it.", null);
             thinOption.Click += (s, e) => { thin = !thin; TellAuto(); };
+            SetUpLandOptions(option);
             selectOptions.Add(cutOption = option("Cut", "Ctrl + X", CutSelection));
             selectOptions.Add(option("Copy", "Ctrl + C", () => CopySelection()));
             selectOptions.Add(option("Paste", "Ctrl + V", StartPasting));
@@ -255,6 +256,7 @@ namespace MinishMaker.UI
             thinOption.Visible = tool == autoButton && AutoTiles.ByCorners(family);
             thinOption.Checked = thin;
             wallLabel.Visible = hill;
+            ShowLandOptions(tool);
             for (int i = 0; i < wallButtons.Length; i++)
             {
                 wallButtons[i].Visible = hill;
