@@ -10,7 +10,7 @@ namespace MinishMaker.Core
     public enum Can
     {
         None = 0, Climb = 1, Sword = 2, Stick = 4, Bombs = 8, Bow = 16, Boomerang = 32, GustJar = 64, Glider = 128, Lantern = 256, Cane = 512,
-        MoleMitts = 1024, Boots = 2048, Flippers = 4096, Bracelets = 8192, RockBreaker = 16384, Shield = 32768, Copies = 65536, Ocarina = 131072, HushBell = 262144, All = 524287
+        MoleMitts = 1024, Boots = 2048, Flippers = 4096, Bracelets = 8192, RockBreaker = 16384, Shield = 32768, Copies = 65536, Ocarina = 131072, HushBell = 262144, RimeLily = 524288, All = 1048575
     }
 
     /// <summary>The ground of one room, as far as walking goes.</summary>
@@ -578,10 +578,10 @@ namespace MinishMaker.Core
         {
             { "hat", Can.Climb }, { "sword", Can.Sword }, { "white-sword-1", Can.Sword | Can.Copies }, { "white-sword-2", Can.Sword | Can.Copies }, { "four-sword", Can.Sword | Can.Copies }, { "stick", Can.Stick }, { "bombs", Can.Bombs }, { "bow", Can.Bow }, { "boomerang", Can.Boomerang }, { "gust-jar", Can.GustJar },
             { "glider", Can.Glider }, { "lantern", Can.Lantern }, { "cane", Can.Cane }, { "mole-mitts", Can.MoleMitts }, { "boots", Can.Boots }, { "flippers", Can.Flippers },
-            { "bracelets", Can.Bracelets }, { "rock-breaker", Can.RockBreaker }, { "shield", Can.Shield }, { "ocarina", Can.Ocarina }, { "hush-bell", Can.HushBell }
+            { "bracelets", Can.Bracelets }, { "rock-breaker", Can.RockBreaker }, { "shield", Can.Shield }, { "ocarina", Can.Ocarina }, { "hush-bell", Can.HushBell }, { "rime-lily", Can.RimeLily }
         };
 
-        static readonly Can[] Single = Enumerable.Range(0, 19).Select(n => (Can)(1 << n)).ToArray();
+        static readonly Can[] Single = Enumerable.Range(0, 20).Select(n => (Can)(1 << n)).ToArray();
 
         static readonly HashSet<string> Pickups = new HashSet<string> { "rupee-1", "rupee-5", "rupee-20", "rupee-50", "rupee-100", "rupee-200", "heart-piece", "heart-container", "small-key", "big-key", "dungeon-map", "compass",
             "bottle", "bomb-bag", "quiver", "wallet", "fairy", "fairy-fountain" };
@@ -600,6 +600,7 @@ namespace MinishMaker.Core
                 case Can.RockBreaker: return "the Rock Breaker skill";
                 case Can.Cane: return "the Cane of Pacci";
                 case Can.HushBell: return "the Hush Bell";
+                case Can.RimeLily: return "the Rime Lily";
                 case Can.Boots: return "the Pegasus boots";
                 case Can.Bracelets: return "the power bracelets";
                 default: return "the " + c.ToString().ToLowerInvariant();
@@ -730,6 +731,7 @@ namespace MinishMaker.Core
             {
                 case PlayGround.Does.Water:
                     if (startInWater && room == startRoom) return 0;
+                    if (who == Big && (s.Can & Can.RimeLily) != 0) return 0; // he freezes it ahead of him, and rests on the ice. See src/hackIce.c
                     return Swim(s);
                 case PlayGround.Does.Shallow: return who == Tiny ? Swim(s) : 0;
                 case PlayGround.Does.Hole: return -1;

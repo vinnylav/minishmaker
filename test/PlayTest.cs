@@ -198,7 +198,7 @@ static class PlayTest
         Walk("the same lake, with flippers");
         string wall = new string('#', 76), left = "#" + new string('#', 72) + "~~#";
         New(); Room("01-00", 0, 0, wall + "/#S." + lake + "~~#/" + left + "/#.a" + lake + "~~#/" + wall, "a=bow");
-        Walk("a lake too wide even with flippers", "the bow*too far for his stamina");
+        Walk("a lake too wide even with flippers", "the bow*the Rime Lily*isn't anywhere");
         New(); Room("01-00", 0, 0, "##########/#Sgoooo.a#/##########", "a=bow", "g=glider");
         Walk("a glide over holes");
         New(); Room("01-00", 0, 0, "####################/#Sgoooooooooooooo.a#/####################", "a=bow", "g=glider");
@@ -227,6 +227,12 @@ static class PlayTest
         p = Walk("rooms that were not touched are one note, and no problem");
         Say("and that note is there", p.Notes.Any(n => n.Text.Contains("3 rooms you haven't changed")));
 
+        // the Rime Lily
+        string shore = new string('#', 56), river = shore + "/#Sa" + new string('~', 50) + ".b#/" + shore;
+        New(); Room("01-00", 0, 0, river, "a=rime-lily", "b=heart-piece");
+        Walk("water too wide to swim, with the Rime Lily");
+        New(); Room("01-00", 0, 0, river, "a=bow", "b=heart-piece");
+        Walk("the same without it", "heart-piece");
         // drift stones
         New(); Room("01-00", 0, 0, "#######/#Sab..s/#######", "a=sword", "b=hush-bell", "s=drift-stone"); Room("02-00", 7, 0, "###/..#/###");
         Walk("a drift stone in the way, with the bell and a sword");
