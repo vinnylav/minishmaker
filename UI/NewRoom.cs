@@ -52,7 +52,7 @@ namespace MinishMaker.UI
             if (node.Parent != null) room = Convert.ToInt32(node.Name, 16);
         }
 
-        static string AreaName(int area)
+        static string AreaTitle(int area)
         {
             string name;
             return Project.Instance.roomNames.TryGetValue(Tuple.Create(area, -1), out name) && name.Trim(' ', '-') != "" ? name : "Area " + area.ToString("X2");
@@ -102,7 +102,7 @@ namespace MinishMaker.UI
                 f.AcceptButton = ok;
                 f.CancelButton = cancel;
 
-                foreach (var a in MapManager.Instance.MapAreas.Where(a => Lenders(a.Index).Count > 0)) areas.Items.Add(new Entry { Number = a.Index, Text = AreaName(a.Index) });
+                foreach (var a in MapManager.Instance.MapAreas.Where(a => Lenders(a.Index).Count > 0)) areas.Items.Add(new Entry { Number = a.Index, Text = AreaTitle(a.Index) });
                 Func<ComboBox, int> number = c => c.SelectedItem == null ? -1 : ((Entry)c.SelectedItem).Number;
                 Action sized = () =>
                 {
@@ -118,7 +118,7 @@ namespace MinishMaker.UI
                     likes.Items.Clear();
                     foreach (var r in Lenders(now)) likes.Items.Add(new Entry { Number = r.Index, Text = NameOfKey(now << 8 | r.Index) });
                     likes.SelectedItem = likes.Items.Cast<Entry>().FirstOrDefault(r => now == area && r.Number == like) ?? likes.Items[0];
-                    left2.Text = free == 0 ? AreaName(now) + " is full: an area can have 64 rooms." : AreaName(now) + " has space for " + free + (free == 1 ? " more room." : " more rooms.") + " They share its tiles, its music and its save space for chests.";
+                    left2.Text = free == 0 ? AreaTitle(now) + " is full: an area can have 64 rooms." : AreaTitle(now) + " has space for " + free + (free == 1 ? " more room." : " more rooms.") + " They share its tiles, its music and its save space for chests.";
                     ok.Enabled = free > 0;
                     if (name.Text == given) name.Text = given = free == 0 ? "" : "New room " + NewRooms.Free(ROM.Instance.plain, Project.Instance.projectPath, now).ToString("X2");
                 };
@@ -146,7 +146,7 @@ namespace MinishMaker.UI
             var from = LoadedRoom(area, like);
             Room room;
             using (from.InPhase(1)) room = Project.Instance.AddRoom(area, from, w, h, RoughTiles.StartOf(area, from), copy, CleanName(name));
-            if (room == null) throw new InvalidOperationException(AreaName(area) + " is full: an area can have 64 rooms.");
+            if (room == null) throw new InvalidOperationException(AreaTitle(area) + " is full: an area can have 64 rooms.");
             var nodes = roomTreeView.Nodes.Cast<TreeNode>().First(n => Convert.ToInt32(n.Name, 16) == area).Nodes;
             nodes.Insert(nodes.Cast<TreeNode>().Count(n => Convert.ToInt32(n.Name, 16) < room.Index), new TreeNode(NameOfKey(area << 8 | room.Index)) { Name = StringUtil.AsStringHex(room.Index, 1) });
             if (onBoard || at != null) Board().AddRoom(area, room.Index, at);
