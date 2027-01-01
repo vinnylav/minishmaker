@@ -31,6 +31,7 @@ namespace MinishMaker.Core
         bg2MetaTileType,
         palette,
         mixedTiles,
+        ownPieces,
         // The other drawings of a room, see PhaseDataChange. Keep them in this order, at the end.
         phase2bg1Data, phase2bg2Data,
         phase3bg1Data, phase3bg2Data,
@@ -416,6 +417,8 @@ namespace MinishMaker.Core
                     return new Bg2MetaTileTypeChange(area);
                 case DataType.mixedTiles:
                     return new MixedTilesChange(area);
+                case DataType.ownPieces:
+                    return new OwnPiecesChange(area);
                 case DataType.palette:
                     return new PaletteChange(area);
                 default:

@@ -204,6 +204,24 @@ namespace MinishMaker.Core
             return mix != null && mix.IsFor(room) ? mix : null;
         }
 
+        readonly Dictionary<int, List<OwnTiles.Row>> owns = new Dictionary<int, List<OwnTiles.Row>>();
+
+        /// <summary>The tiles that were made or changed in an area. They don't count in a room with mixed tiles.</summary>
+        public List<OwnTiles.Row> OwnOf(int area)
+        {
+            List<OwnTiles.Row> own;
+            if (owns.TryGetValue(area, out own)) return own;
+            try { own = OwnTiles.Changed(folder, area, rom); }
+            catch (Exception e) when (e is InvalidDataException || e is IndexOutOfRangeException)
+            {
+                Notes.Add("Area " + area.ToString("X2") + ": the tiles that you made or changed there are left out, because their file is damaged.");
+                own = new List<OwnTiles.Row>();
+            }
+            return owns[area] = own;
+        }
+
+        public SortedDictionary<int, byte[]> PiecesOf(int area) { return OwnTiles.LoadPieces(folder, area); }
+
         /// <summary>The type of each tile of a room, or null. Layer 2 is the ground, 1 the top.</summary>
         int[] Types(int area, int room, int layer)
         {
@@ -219,6 +237,14 @@ namespace MinishMaker.Core
                     found = Enumerable.Range(0, raw.Length / 2).Select(i => U16(raw, i * 2)).ToArray();
                     break;
                 }
+            var own = OwnOf(area).Where(t => t.Layer == layer).ToList();
+            if (own.Count > 0)
+            {
+                int had = found == null ? 0 : found.Length;
+                Array.Resize(ref found, Math.Max(had, own.Max(t => t.Tile) + 1));
+                for (int i = had; i < found.Length; i++) found[i] = OwnTiles.NoType;
+                foreach (var t in own) found[t.Tile] = t.Type;
+            }
             return types[key] = found;
         }
 

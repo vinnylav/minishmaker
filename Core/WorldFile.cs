@@ -16,7 +16,7 @@ namespace MinishMaker.Core
     static class WorldFile
     {
         public const int MaxThings = 2048;
-        const int Place = 0xE80000, Version = 9, MostRom = 0x2000000;
+        const int Place = 0xE80000, Version = 10, MostRom = 0x2000000;
         const uint Rom = 0x8000000;
 
         [Flags]
@@ -78,7 +78,7 @@ namespace MinishMaker.Core
         {
             // What the ready-made game says about itself, see play_base.py.
             uint mapData = WorldBuild.U32(game, Place + 8), nothing = WorldBuild.U32(game, Place + 12), start = WorldBuild.U32(game, Place + 16), change = WorldBuild.U32(game, Place + 20);
-            const int header = 160;
+            const int header = 176;
             const uint here = Rom + Place;
             var o = new Bytes();
             o.Raw(new byte[header]);
@@ -138,6 +138,25 @@ namespace MinishMaker.Core
             foreach (var m in mixes) o.U32(m);
             o.U32(new uint[8]);
 
+            // Tiles that were made or changed, and the small pictures that were drawn for them. An area where every room has mixed tiles needs none.
+            var plain = world.Rooms.Values.Where(m => m.Picture == null && world.MixOf(m.Area, m.Room) == null).Select(m => m.Area).Distinct().OrderBy(a => a).ToList();
+            uint ownTiles = at();
+            foreach (int area in plain)
+                foreach (var t in world.OwnOf(area))
+                {
+                    o.U8(area, t.Layer);
+                    o.U16(t.Tile, t.Parts[0], t.Parts[1], t.Parts[2], t.Parts[3], t.Type, 0);
+                }
+            o.Raw(new byte[16]);
+            uint ownPieces = at();
+            foreach (int area in plain)
+                foreach (var p in world.PiecesOf(area))
+                {
+                    o.U16(area, p.Key);
+                    o.Raw(p.Value);
+                }
+            o.Raw(new byte[36]);
+
             uint pictureList = at();
             foreach (var p in pictures)
             {
@@ -175,6 +194,7 @@ namespace MinishMaker.Core
             h.U32(items, recipes);
             h.U16(story.Items.Count, story.Recipes.Count, startSignal);
             h.Align();
+            h.U32(ownTiles, ownPieces);
             var block = o.ToArray();
             var head = h.ToArray();
             if (head.Length > header) throw new InvalidOperationException("The head of the world is too long.");

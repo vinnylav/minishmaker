@@ -145,6 +145,7 @@ namespace MinishMaker.Core
 
             //build tileset using tile addrs from room metadata
             tset = metadata.GetTileSet();
+            PutPieces();
 
             //palettes
             pset = metadata.GetPaletteSet();
@@ -178,9 +179,53 @@ namespace MinishMaker.Core
             byte[] none1 = new byte[0x2000], none2 = new byte[0x2000];
             tset = mix == null ? metadata.GetTileSet() : new TileSet(mix.Picture);
             pset = mix == null ? metadata.GetPaletteSet() : new PaletteSet(metadata.GetPaletteSetID(), mix);
+            if (mix == null) PutPieces();
             if (mix == null) { metadata.GetBG2Data(ref none2, ref bg2MetaTiles); metadata.GetBG1Data(ref none1, ref bg1MetaTiles); return; }
             if (bg2Exists) bg2MetaTiles = new MetaTileSet(mix, false);
             if (bg1Exists) bg1MetaTiles = new MetaTileSet(mix, true);
+        }
+
+        /// <summary>Puts the small pictures that were drawn for the area's own tiles over the ROM's.</summary>
+        private void PutPieces()
+        {
+            if (fromRom || MapManager.Instance == null) return;
+            foreach (var p in MapManager.Instance.PiecesOf(area)) tset.SetChunk(p.Value, p.Key * 32);
+        }
+
+        /// <summary>Loads the small pictures again, after some were drawn.</summary>
+        public void LoadPieces()
+        {
+            if (!Loaded || picture != null) return;
+            tset = Mix != null ? new TileSet(Mix.Picture) : metadata.GetTileSet();
+            if (Mix == null) PutPieces();
+            partNow = null;
+        }
+
+        /// <summary>Whether this layer (1 is the top one) is made of tiles.</summary>
+        public bool HasTiles(int layer) { return layer == 1 ? bg1Exists && !TopIsPicture && bg1MetaTiles != null : bg2Exists && bg2MetaTiles != null; }
+
+        /// <summary>The places of small pictures that the game uses in this room without a tile: for its clouds, and where it loads others on the way.</summary>
+        public IEnumerable<int> PlacesElsewhere(int areaIndex)
+        {
+            foreach (int p in metadata.CloudPieces()) yield return p;
+            if (!SwapsTiles(areaIndex, Index)) yield break;
+            var r = ROM.Instance.reader;
+            var header = ROM.Instance.headers;
+            bool field = areaIndex == 1;
+            var seen = new HashSet<string>();
+            for (int y = 0; y < metadata.TileHeight; y += 4)
+                for (int x = 0; x < metadata.TileWidth; x += 4)
+                    foreach (int chunk in GetChunks(areaIndex, (ushort)(x * 16), (ushort)(y * 16)).Where(c => c != 0xFF))
+                    {
+                        if (!seen.Add(chunk + "")) continue;
+                        for (int j = 0; j < (field ? 8 : 2); j++)
+                        {
+                            int at = field ? header.area1SwapBase + (chunk << 6) + (j << 3) : (areaIndex != 0x15 ? header.swapBase : header.swapBase + 0x060) + (chunk << 4) + (j << 3);
+                            r.SetPosition(at + 4);
+                            int place = ((int)r.ReadUInt32() & 0xFFFFFF) / 32;
+                            for (int i = 0; i < 0x1000 / 32; i++) yield return place + i;
+                        }
+                    }
         }
 
         /// <summary>The room with its area's own tiles, whatever is mixed in, to make a mix from.</summary>

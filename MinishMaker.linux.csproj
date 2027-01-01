@@ -102,6 +102,7 @@
     <Compile Include="Core\ChangeTypes\List1DataChange.cs" />
     <Compile Include="Core\ChangeTypes\PaletteChange.cs" />
     <Compile Include="Core\ChangeTypes\MixedTilesChange.cs" />
+    <Compile Include="Core\ChangeTypes\OwnPiecesChange.cs" />
     <Compile Include="Core\ChangeTypes\PhaseDataChange.cs" />
     <Compile Include="UI\Phases.cs" />
     <Compile Include="Core\ChangeTypes\RoomMetadataChange.cs" />
@@ -151,6 +152,7 @@
     <Compile Include="UI\Climb.cs" />
     <Compile Include="UI\SketchOnMap.cs" />
     <Compile Include="UI\TilePicker.cs" />
+    <Compile Include="UI\TileMaker.cs" />
     <Compile Include="UI\TileLayout.cs" />
     <Compile Include="UI\ShowPanel.cs" />
     <Compile Include="UI\AutoTiles.cs" />
@@ -249,6 +251,8 @@
     <Compile Include="Core\MetaTileSet.cs" />
     <Compile Include="Core\MixedTiles.cs" />
     <Compile Include="Core\NewRooms.cs" />
+    <Compile Include="Core\OwnTiles.cs" />
+    <Compile Include="Core\TileDraft.cs" />
     <Compile Include="Core\PaletteSet.cs" />
     <Compile Include="Core\ROM.cs" />
     <Compile Include="Core\Room.cs" />
