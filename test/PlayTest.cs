@@ -190,9 +190,15 @@ static class PlayTest
         New(); Room("01-00", 0, 0, "#######/###~###/#.#W#.#/#..#..#/#a....#/#######", "a=bow");
         Walk("a start in water, and a hop out of it");
         New(); Room("01-00", 0, 0, "########/#S.~~.a#/########", "a=bow");
-        Walk("a river, without flippers", "the bow*he needs the glider or the flippers, and your world has none of them");
+        Walk("a river, without flippers");
+        string lake = new string('~', 70);
+        New(); Room("01-00", 0, 0, new string('#', 76) + "/#S." + lake + ".a#/" + new string('#', 76), "a=bow");
+        Walk("a lake too wide to swim without flippers", "the bow*he needs the flippers");
         world.Things.Add(new WorldLayout.PlacedThing { Room = "01-00", Name = "flippers", X = 2, Y = 1 });
-        Walk("a river, with flippers");
+        Walk("the same lake, with flippers");
+        string wall = new string('#', 76), left = "#" + new string('#', 72) + "~~#";
+        New(); Room("01-00", 0, 0, wall + "/#S." + lake + "~~#/" + left + "/#.a" + lake + "~~#/" + wall, "a=bow");
+        Walk("a lake too wide even with flippers", "the bow*too far for his stamina");
         New(); Room("01-00", 0, 0, "##########/#Sgoooo.a#/##########", "a=bow", "g=glider");
         Walk("a glide over holes");
         New(); Room("01-00", 0, 0, "####################/#Sgoooooooooooooo.a#/####################", "a=bow", "g=glider");
