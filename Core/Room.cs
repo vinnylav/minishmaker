@@ -164,7 +164,7 @@ namespace MinishMaker.Core
             picture = metadata.GetPicture();
 
             Loaded = true; //do not load data a 2nd time for this room
-            if (!fromRom) UseMix(areaIndex, MapManager.Instance == null ? null : MapManager.Instance.MixOf(areaIndex));
+            if (!fromRom) UseMix(areaIndex, MapManager.Instance == null ? null : MapManager.Instance.MixOf(areaIndex, Index));
         }
 
         /// <summary>The tiles of two areas together, if this room has them. Null for the ordinary ones.</summary>

@@ -20,6 +20,17 @@ namespace MinishMaker.UI
         int pnum = 0;
         int currentLayer = 1;
         public int currentArea = -1;
+
+        /// <summary>The room whose tiles are edited: any of the area, but the open one if it alone has mixed tiles.</summary>
+        Room EditedRoom
+        {
+            get
+            {
+                var here = MainWindow.currentRoom;
+                if (here != null && here.Mix != null && MainWindow.currentArea == currentArea) return here;
+                return MapManager.Instance.MapAreas.Single(a => a.Index == currentArea).Rooms.First();
+            }
+        }
         bool vFlip = false;
         bool hFlip = false;
 
@@ -69,7 +80,7 @@ namespace MinishMaker.UI
 
             var enlarged = Magnify(metaTiles[currentLayer - 1], new Rectangle(xpos * 16, ypos * 16, 16, 16), 4);
 
-            var room = MapManager.Instance.MapAreas.Single(a => a.Index == currentArea).Rooms.First();
+            var room = EditedRoom;
 
             currentTileInfo = room.GetMetaTileData(ref currentTileType, metaTileGridBox.SelectedIndex, currentLayer);
 
@@ -103,7 +114,7 @@ namespace MinishMaker.UI
 
             pnum -= 1;
 
-            var room = MapManager.Instance.MapAreas.Single(a => a.Index == currentArea).Rooms.First();
+            var room = EditedRoom;
             DrawTileset(room.tileSet, room.palettes);
 
             if (pnum == 0)
@@ -121,7 +132,7 @@ namespace MinishMaker.UI
 
             pnum += 1;
 
-            var room = MapManager.Instance.MapAreas.Single(a => a.Index == currentArea).Rooms.First();
+            var room = EditedRoom;
             DrawTileset(room.tileSet, room.palettes);
 
             if (pnum == 15)
@@ -181,7 +192,7 @@ namespace MinishMaker.UI
 
         private Bitmap DrawTile()
         {
-            var room = MapManager.Instance.MapAreas.Single(a => a.Index == currentArea).Rooms.First();
+            var room = EditedRoom;
             var b = new Bitmap(8, 8);
             var tnum = tileSetGridBox.SelectedIndex;
 
@@ -235,7 +246,7 @@ namespace MinishMaker.UI
             if (metaTileGridBox.SelectedIndex == -1)
                 return;
 
-            var room = MapManager.Instance.MapAreas.Single(a => a.Index == currentArea).Rooms.First();
+            var room = EditedRoom;
             byte[] metatypes = new byte[2];
             var metadata = room.GetMetaTileData(ref metatypes, metaTileGridBox.SelectedIndex, currentLayer);
             var hasTypeChange = !metatypes.SequenceEqual(currentTileType);
@@ -399,7 +410,7 @@ namespace MinishMaker.UI
 
             int palnum = data >> 12;//last 4 bits
 
-            var room = MapManager.Instance.MapAreas.Single(a => a.Index == currentArea).Rooms.First();
+            var room = EditedRoom;
             var b = new Bitmap(8, 8);
 
             if (currentLayer == 1)
@@ -486,7 +497,7 @@ namespace MinishMaker.UI
                 Bitmap inImage = BitmapHandler.LoadBitmap(data);
                 byte[] tsetData = DecodeIndices(inImage);
 
-                var room = MapManager.Instance.MapAreas.Single(a => a.Index == currentArea).Rooms.First();
+                var room = EditedRoom;
                 room.tileSet.SetTileSetData(tsetType, tsetData);
                 RedrawTiles(room);
 
@@ -525,7 +536,7 @@ namespace MinishMaker.UI
         {
             using (SaveFileDialog sfd = new SaveFileDialog())
             {
-                var room = MapManager.Instance.MapAreas.Single(a => a.Index == currentArea).Rooms.First();
+                var room = EditedRoom;
                 sfd.Filter = "Bitmap files|*.png|All Files|*.*";
                 sfd.Title = "Save " + tsetType + " tileset file";
                 sfd.FileName = tsetType + "_" + currentArea.Hex() + ".png";
@@ -548,7 +559,7 @@ namespace MinishMaker.UI
         {
             using (SaveFileDialog sfd = new SaveFileDialog())
             {
-                var room = MapManager.Instance.MapAreas.Single(a => a.Index == currentArea).Rooms.First();
+                var room = EditedRoom;
                 sfd.Filter = "Palette files|*.pal|All Files|*.*";
                 sfd.Title = "Save palette file";
                 sfd.FileName = "palette_" + currentArea.Hex() + ".pal";

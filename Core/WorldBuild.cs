@@ -197,13 +197,20 @@ namespace MinishMaker.Core
             return mix;
         }
 
-        /// <summary>The type of each tile of an area, or null. Layer 2 is the ground, 1 the top.</summary>
-        int[] Types(int area, int layer)
+        /// <summary>The mixed tiles that this room shows, or null.</summary>
+        public MixedTiles MixOf(int area, int room)
+        {
+            var mix = MixOf(area);
+            return mix != null && mix.IsFor(room) ? mix : null;
+        }
+
+        /// <summary>The type of each tile of a room, or null. Layer 2 is the ground, 1 the top.</summary>
+        int[] Types(int area, int room, int layer)
         {
             int[] found;
-            int key = area << 2 | layer;
+            var mix = MixOf(area, room);
+            int key = area << 2 | layer | (mix != null ? 1 << 16 : 0);
             if (types.TryGetValue(key, out found)) return found;
-            var mix = MixOf(area);
             if (mix != null) return types[key] = mix.Types[layer == 2 ? 1 : 0].Select(t => (int)t).ToArray();
             foreach (var e in Entries(rom, Address(AreaTiles + area * 4)))
                 if (e[1] == (layer == 2 ? 0x0202AEB4 : 0x02010654))
@@ -219,7 +226,7 @@ namespace MinishMaker.Core
         int Blocks(int type) { return type < 0x800 ? rom[TileCollision + type] : 15; }
 
         /// <summary>What a tile does to someone who walks there. A tile that the area doesn't have is solid.</summary>
-        int BlocksTile(int area, int layer, int tile) { var t = Types(area, layer); return t != null && tile < t.Length ? Blocks(t[tile]) : 15; }
+        int BlocksTile(int area, int room, int layer, int tile) { var t = Types(area, room, layer); return t != null && tile < t.Length ? Blocks(t[tile]) : 15; }
 
         internal byte[] OriginalEntity(int key, int list, int number)
         {
@@ -319,9 +326,9 @@ namespace MinishMaker.Core
         /// <summary>The layer that Link walks on. Many dungeon rooms have an empty ground layer and walls on the top one.</summary>
         int Floor(BuiltRoom m)
         {
-            var under = Types(m.Area, 2);
-            if (under == null || m.Bg2.Any(t => BlocksTile(m.Area, 2, t) != 0)) return 2;
-            return Types(m.Area, 1) != null && m.Bg1.Any(t => BlocksTile(m.Area, 1, t) != 0) ? 1 : 2;
+            var under = Types(m.Area, m.Room, 2);
+            if (under == null || m.Bg2.Any(t => BlocksTile(m.Area, m.Room, 2, t) != 0)) return 2;
+            return Types(m.Area, m.Room, 1) != null && m.Bg1.Any(t => BlocksTile(m.Area, m.Room, 1, t) != 0) ? 1 : 2;
         }
 
         readonly Dictionary<int, int> floors = new Dictionary<int, int>();
@@ -335,7 +342,7 @@ namespace MinishMaker.Core
             m = m.View(view);
             int floor, which = key << 4 | view;
             if (!floors.TryGetValue(which, out floor)) floors[which] = floor = Floor(m);
-            return Types(m.Area, floor) == null || BlocksTile(m.Area, floor, (floor == 2 ? m.Bg2 : m.Bg1)[y * m.W + x]) == 0;
+            return Types(m.Area, m.Room, floor) == null || BlocksTile(m.Area, m.Room, floor, (floor == 2 ? m.Bg2 : m.Bg1)[y * m.W + x]) == 0;
         }
 
         void PickStart(int play, Point? spot, int phase)
@@ -352,7 +359,7 @@ namespace MinishMaker.Core
             {
                 var drawn = m.View(view);
                 int floor = Floor(drawn), tile = (floor == 2 ? drawn.Bg2 : drawn.Bg1)[s.Y * m.W + s.X];
-                if (BlocksTile(m.Area, floor, tile) == Water) { Pool = key; Start = s; return; } // Link swims there, and hops out over the edge
+                if (BlocksTile(m.Area, m.Room, floor, tile) == Water) { Pool = key; Start = s; return; } // Link swims there, and hops out over the edge
             }
             var near = new List<int[]>();
             for (int y = 1; y < m.H - 1; y++)
@@ -416,7 +423,7 @@ namespace MinishMaker.Core
                 for (int number = 1; number <= 2; number++)
                 {
                     int layer = number == 1 ? 2 : 1;
-                    var kinds = Types(m.Area, layer) ?? new int[0];
+                    var kinds = Types(m.Area, m.Room, layer) ?? new int[0];
                     var g = layer == 2 ? m.Bg2 : m.Bg1;
                     for (int y = 1; y < m.H - 1; y++)
                         for (int x = 1; x < m.W - 1; x++)
@@ -430,7 +437,7 @@ namespace MinishMaker.Core
                             else if (!known.TryGetValue(same, out flag)) flag = FreeFlag(Flags(m.Area));
                             if (flag < 0) { Notes.Add(At(m.Key, x, y) + ": this wall can't be bombed, because there are too many."); continue; }
                             known[same] = flag;
-                            int front = BlocksTile(m.Area, layer, g[(y + d.Y) * m.W + x + d.X]);
+                            int front = BlocksTile(m.Area, m.Room, layer, g[(y + d.Y) * m.W + x + d.X]);
                             m.Walls.Add(new[] { x, y, number, flag, d.X, d.Y, front != 15 && front != 255 ? 1 : 0 });
                         }
                 }
@@ -497,7 +504,7 @@ namespace MinishMaker.Core
                 foreach (var m in own.Views)
                 {
                     int floor = Floor(m), stuck = 0;
-                    Func<Point, bool> open = t => BlocksTile(m.Area, floor, (floor == 2 ? m.Bg2 : m.Bg1)[t.Y * m.W + t.X]) == 0;
+                    Func<Point, bool> open = t => BlocksTile(m.Area, m.Room, floor, (floor == 2 ? m.Bg2 : m.Bg1)[t.Y * m.W + t.X]) == 0;
                     var marked = new HashSet<Point>(climb.Value.Where(t => t.X >= 0 && t.Y >= 0 && t.X < m.W && t.Y < m.H));
                     if (own.Phases.Count > 0) marked.RemoveWhere(t => open(t)); // only where this drawing has a wall
                     foreach (var t in marked.Where(t => !marked.Contains(new Point(t.X, t.Y - 1))).OrderBy(t => t.X).ThenBy(t => t.Y))

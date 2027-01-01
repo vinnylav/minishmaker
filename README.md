@@ -30,7 +30,7 @@ This is a custom fork of [Minish Maker 0.6.1a](https://github.com/minishmaker/mi
 - Auto trees: pick a tree and draw a forest, on the drawing map or as a Forest stroke on the World board. Both kinds of tree in the woods, and thick forest with its vines and light
 - Reanalyze: reads a whole room as a rough drawing and puts its edges right with Auto edges as it is today, in one step that undo takes back. Each room says which auto tiles it was last reanalyzed with
 - Auto trees: pick a tree and draw a forest, on the drawing map or as a Forest stroke on the World board
-- Combine the Mine's and Gleerok's tiles, so that both rooms can use both looks
+- Combine the Mine's and Gleerok's tiles, so that both rooms can use both looks, or give the Crenel Bombs fountain the tiles of Deepwood Shrine
 - A brush that makes any wall climbable
 - Zoom, and a tile panel you can move and resize
 - Show collision: blocked tiles, water, holes and one-way ledges
