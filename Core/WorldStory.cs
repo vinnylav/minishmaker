@@ -23,6 +23,9 @@ namespace MinishMaker.Core
         };
         /// <summary>These have a look, and cutscenes can name them.</summary>
         public static readonly string[] People = { "person", "teacher", "game" };
+        /// <summary>Who speaks the words that nobody in the room says.</summary>
+        public const string Narrator = "narrator";
+        public static bool CanNarrate(string step) { return step == "say" || step == "ask"; }
         public const int LastFigurine = 130, MaxPieces = 16; // in one room
         static readonly string[] StepNames = { "end", "wait", "say", "ask", "camera", "walk", "face", "show", "hide", "emote", "jump", "sound", "music", "fade", "shake",
             "item", "signal", "warp", "heal", "put", "fairy-rise", "fairy-gone" };
@@ -601,11 +604,12 @@ namespace MinishMaker.Core
             return scenes.Count;
         }
 
-        int Who(int key, string name, string where)
+        int Who(int key, string name, string where, bool narrates)
         {
             if (name == "" || name.ToLowerInvariant() == "link") return 0;
             int n;
             if (people.TryGetValue(key + " " + name.ToLowerInvariant(), out n)) return n;
+            if (narrates && WorldLayout.Same(name) == Narrator) return 0xFFFF;
             Note(where, "nobody in this room is called " + name);
             return 0xFFFF;
         }
@@ -641,7 +645,7 @@ namespace MinishMaker.Core
             bool placed = p["x"] != "";
             if (p["px"] != "") { a = Number(p["px"], 0); b = Number(p["py"], 0); }
             else if (placed) { a = Number(p["x"], 0) * 16 + 8; b = Number(p["y"], 0) * 16 + 8; }
-            if (Speaks.Contains(what)) who = what == "camera" && placed && p["who"] == "" ? 0xFFFF : Who(key, p["who"], where);
+            if (Speaks.Contains(what)) who = what == "camera" && placed && p["who"] == "" ? 0xFFFF : Who(key, p["who"], where, CanNarrate(what));
             switch (what)
             {
                 case "wait": a = Clamp(time, 1, 3600); break;
