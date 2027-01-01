@@ -16,7 +16,7 @@ namespace MinishMaker.Core
     static class WorldFile
     {
         public const int MaxThings = 2048;
-        const int Place = 0xE80000, Version = 7, MostRom = 0x2000000;
+        const int Place = 0xE80000, Version = 8, MostRom = 0x2000000;
         const uint Rom = 0x8000000;
 
         [Flags]
@@ -119,11 +119,11 @@ namespace MinishMaker.Core
             uint textList = at();
             o.U32(lines);
 
-            // The areas with tiles of two areas together. A row without a picture ends the list.
-            var mixes = world.Rooms.Values.Select(m => m.Area).Distinct().OrderBy(a => a).Select(world.MixOf).Where(m => m != null).Select(m =>
+            // The areas with tiles of two areas together, or just one room of them (its number + 1 is the second byte). A row without a picture ends the list.
+            var mixes = world.Rooms.Values.Select(m => m.Area).Distinct().OrderBy(a => a).Select(a => world.MixOf(a)).Where(m => m != null && world.Rooms.Values.Any(r => r.Area == m.Area && m.IsFor(r.Room))).Select(m =>
             {
                 Func<byte[], uint> put = b => { uint a = at(); o.Raw(b); return a; };
-                return new[] { (uint)m.Area, put(m.Picture), put(MixedTiles.Bytes(m.Colors).Skip(64).Take(13 * 32).ToArray()), put(MixedTiles.Bytes(m.Parts[1])), put(MixedTiles.Bytes(m.Parts[0])),
+                return new[] { (uint)(m.Area | m.Room + 1 << 8), put(m.Picture), put(MixedTiles.Bytes(m.Colors).Skip(64).Take(13 * 32).ToArray()), put(MixedTiles.Bytes(m.Parts[1])), put(MixedTiles.Bytes(m.Parts[0])),
                     put(MixedTiles.Bytes(m.Types[1])), put(MixedTiles.Bytes(m.Types[0])), put(MixedTiles.Bytes(m.Moving.Concat(new ushort[] { 0xFFFF }).ToArray())) };
             }).ToList();
             uint mixList = at();
