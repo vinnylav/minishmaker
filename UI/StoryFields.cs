@@ -13,7 +13,7 @@ namespace MinishMaker.UI
             "rupee-100", "Big blue rupee (100)", "rupee-200", "Big red rupee (200)", "small-key", "Small key", "big-key", "Big key", "dungeon-map", "Dungeon map", "compass", "Compass", "heart-piece", "Piece of heart",
             "heart-container", "Heart container", "sword", "Sword", "white-sword-1", "White Sword (1 copy of Link)", "white-sword-2", "White Sword (2 copies)", "four-sword", "Four Sword (3 copies)", "shield", "Shield", "bombs", "Bombs", "bomb-bag", "Bigger bomb bag",
             "bow", "Bow", "quiver", "Bigger quiver", "boomerang", "Boomerang", "gust-jar", "Gust jar", "glider", "Glider", "lantern", "Lantern",
-            "cane", "Cane of Pacci", "hush-bell", "Hush Bell", "mole-mitts", "Mole mitts", "boots", "Pegasus boots", "flippers", "Flippers", "bracelets", "Power bracelets",
+            "cane", "Cane of Pacci", "hush-bell", "Hush Bell", "rime-lily", "Rime Lily", "mole-mitts", "Mole mitts", "boots", "Pegasus boots", "flippers", "Flippers", "bracelets", "Power bracelets",
             "bottle", "Empty bottle", "wallet", "Bigger wallet", "ocarina", "Ocarina of Wind", "shells-30", "Mysterious shells (30)").Concat(Pieces("kinstone-", "Kinstone: ")).Concat(Skills("Sword skill: ")).ToArray();
 
         /// <summary>The kinstone pieces. Two pieces fit only if they have the same name.</summary>

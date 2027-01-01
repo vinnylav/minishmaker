@@ -193,6 +193,7 @@ namespace MinishMaker.UI
                 case ItemType.GustJar: return "gust-jar";
                 case ItemType.PacciCane: return "cane";
                 case ItemType.FireRod: return "hush-bell"; // our game gives this number to the bell
+                case ItemType.RimeLily: return "rime-lily"; // and this one to the lily
                 case ItemType.MoleMitts: return "mole-mitts";
                 case ItemType.PegasusBoots: return "boots";
                 case ItemType.Flippers: return "flippers";
