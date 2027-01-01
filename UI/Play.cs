@@ -15,21 +15,23 @@ namespace MinishMaker.UI
     public partial class MainWindow
     {
         ToolStripSplitButton playButton;
-        ToolStripMenuItem playEverything, playTime, playNotes;
+        ToolStripMenuItem playGod, playTime, playNotes;
         List<string> lastNotes = new List<string>();
         Process playing; // the emulator that Play opened last
 
         void SetUpPlay()
         {
-            playButton = Icons.On(new ToolStripSplitButton("Play") { Font = Theme.Bold, ToolTipText = "Saves your work and opens this room in your emulator (F5)" }, "play");
+            playButton = Icons.On(new ToolStripSplitButton("Play") { Font = Theme.Bold }, "play");
             playButton.ButtonClick += (s, e) => PlayOpenRoom();
             Action<string, string, Action> add = (text, tip, act) => playButton.DropDownItems.Add(new ToolStripMenuItem(text, null, (s, e) => act()) { ToolTipText = tip });
             add("Play this room", "Link starts near the middle of what you see, or at the world's start if that is in this room. F5 does the same.", PlayOpenRoom);
-            add("Play from the start", "The whole game, with its title screen and the files Link and God. Your saves in it are kept.", () => Play(-1, null));
+            add("Play from the start", "The whole game, with its title screen and the files Link and God. Your saves in it are kept.\nWith \"Play as God\" ticked, it skips those and goes straight to the start.", () => Play(-1, null));
             playButton.DropDownItems.Add(new ToolStripSeparator());
-            playEverything = new ToolStripMenuItem("Give Link every item") { CheckOnClick = true, Checked = Theme.Setting("playall") == "1", ToolTipText = "For playing one room. From the start, pick the file God instead." };
-            playEverything.CheckedChanged += (s, e) => Theme.Keep("playall", playEverything.Checked ? "1" : "0");
-            playButton.DropDownItems.Add(playEverything);
+            // The setting keeps its old name, so that a tick from before is still there.
+            playGod = new ToolStripMenuItem("Play as God") { CheckOnClick = true, Checked = Theme.Setting("playall") == "1", ToolTipText = "Link has every item and ability, and full hearts, wherever you start to play. It stays ticked until you take it off.\nEvery Play begins anew, and the saves of your whole game stay as they are." };
+            playGod.CheckedChanged += (s, e) => { Theme.Keep("playall", playGod.Checked ? "1" : "0"); ShowPlayer(); };
+            playButton.DropDownItems.Add(playGod);
+            ShowPlayer();
             playTime = new ToolStripMenuItem("Begin at the time of day that shows") { CheckOnClick = true, Checked = Theme.Setting("playtime") != "0", ToolTipText = "For playing one room while \"Time of day\" is ticked under Show" };
             playTime.CheckedChanged += (s, e) => Theme.Keep("playtime", playTime.Checked ? "1" : "0");
             playButton.DropDownItems.Add(playTime);
@@ -37,6 +39,13 @@ namespace MinishMaker.UI
             playNotes = new ToolStripMenuItem("Notes about this game...", null, (s, e) => ShowPlayNotes()) { Enabled = false, ToolTipText = "What the game you played last could not include, and which rooms touch without a way across" };
             playButton.DropDownItems.Add(playNotes);
             add("Choose the emulator...", "Picks the program that Play opens your game with", () => { try { AskEmulator(); } catch (Exception e) { PlayFailed(e); } });
+        }
+
+        /// <summary>The button says who plays, because the tick for it stays on.</summary>
+        void ShowPlayer()
+        {
+            playButton.Text = playGod.Checked ? "Play as God" : "Play";
+            playButton.ToolTipText = "Saves your work and opens this room in your emulator (F5)" + (playGod.Checked ? "\nLink has every item. The arrow has a tick to turn that off." : "");
         }
 
         /// <summary>Plays the room that is open for drawing.</summary>
@@ -58,7 +67,7 @@ namespace MinishMaker.UI
                 statusText.Text = "Making the game...";
                 bottomStatusStrip.Refresh();
                 var game = MakeGame(room, spot);
-                Open(emulator, WriteGame(game, room));
+                Open(emulator, WriteGame(game, room < 0 && !playGod.Checked));
                 TellPlayed(game, room);
                 if (room >= 0 && spot == null && !StartsIn(room)) statusText.Text += " Link is in the middle, because the game's start is not in this room.";
             }
@@ -73,9 +82,12 @@ namespace MinishMaker.UI
             var folder = Project.Instance.projectPath;
             var world = WorldLayout.Load(folder); // a copy, so nothing here can change the board
             if (room >= 0 && playTime.Checked && PreviewTime >= 0) world.Time["start"] = ClockText(PreviewTime);
+            // God goes straight to the start, past the title and the files. Without a start, making the game says so.
+            if (room < 0 && playGod.Checked && world.StartRoom != null)
+                return WorldFile.Make(folder, world, File.ReadAllBytes(Path.Combine(folder, "baserom.gba")), NameOfKey, WorldBuild.KeyOf(world.StartId), null, true);
             bool starts = StartsIn(world, room);
             if (room >= 0 && spot == null && !starts && currentRoom != null && room == (currentArea << 8 | currentRoom.Index)) spot = MiddleOfView();
-            return WorldFile.Make(folder, world, File.ReadAllBytes(Path.Combine(folder, "baserom.gba")), NameOfKey, room, spot, playEverything.Checked,
+            return WorldFile.Make(folder, world, File.ReadAllBytes(Path.Combine(folder, "baserom.gba")), NameOfKey, room, spot, playGod.Checked,
                 currentRoom != null && room == (currentArea << 8 | currentRoom.Index) ? currentRoom.Phase : 1);
         }
 
@@ -98,20 +110,20 @@ namespace MinishMaker.UI
                 mapGridBox.Height < mapPanel.ClientSize.Height ? currentRoom.roomSize.Y / 2 : within(middle.Y, currentRoom.roomSize.Y));
         }
 
-        /// <summary>Writes the game into the Play folder of the project. A single room has a file of its own, so that saves of the whole game stay.</summary>
-        string WriteGame(WorldFile.Made game, int room)
+        /// <summary>Writes the game into the Play folder of the project. A game without files to pick has a name of its own, so that saves of the whole game stay.</summary>
+        string WriteGame(WorldFile.Made game, bool files)
         {
             CloseLastGame();
             var folder = Path.Combine(Path.GetFullPath(Project.Instance.projectPath), "Play");
             Directory.CreateDirectory(folder);
-            var name = room < 0 ? "Whole game" : "Room";
+            var name = files ? "Whole game" : "Room";
             for (int i = 1; ; i++)
             {
                 var path = Path.Combine(folder, name + (i == 1 ? "" : " " + i) + ".gba");
                 try { File.WriteAllBytes(path, game.Game); }
                 catch (IOException) when (File.Exists(path) && i < 9) { continue; } // still open in an emulator
                 // Some emulators save their state when they close and go on from it, which would show the room from last time.
-                if (room >= 0) try { File.Delete(Path.ChangeExtension(path, ".ss0")); } catch (IOException) { }
+                if (!files) try { File.Delete(Path.ChangeExtension(path, ".ss0")); } catch (IOException) { }
                 return path;
             }
         }
@@ -146,14 +158,15 @@ namespace MinishMaker.UI
         void TellPlayed(WorldFile.Made game, int room)
         {
             lastNotes = game.Notes;
+            var god = playGod.Checked ? " as God" : "";
             playNotes.Enabled = lastNotes.Count > 0;
             if (room >= 0)
             {
                 // The rest of the world matters less now. All of it is under "Notes about this game".
                 var here = lastNotes.Where(n => n.StartsWith("The start") || n.Contains("left out") && n.Contains(NameOfKey(room))).ToList();
-                statusText.Text = "Playing " + game.Start + "." + (here.Count == 0 ? "" : " " + here[0] + (here.Count > 1 ? " More under the arrow beside Play." : ""));
+                statusText.Text = "Playing " + game.Start + god + "." + (here.Count == 0 ? "" : " " + here[0] + (here.Count > 1 ? " More under the arrow beside Play." : ""));
             }
-            else statusText.Text = "Playing from the start, " + game.Start + "." + (lastNotes.Count == 0 ? "" : " " + lastNotes.Count + (lastNotes.Count == 1 ? " note" : " notes") + " about it under the arrow beside Play.");
+            else statusText.Text = "Playing from the start, " + game.Start + god + "." + (lastNotes.Count == 0 ? "" : " " + lastNotes.Count + (lastNotes.Count == 1 ? " note" : " notes") + " about it under the arrow beside Play.");
         }
 
         void ShowPlayNotes()

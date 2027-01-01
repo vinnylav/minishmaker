@@ -1128,6 +1128,7 @@ namespace MinishMaker.UI
             FindNeighbors(true);
             NewTileLists();
             StampsForRoom();
+            SyncTools(); // what the tools can draw depends on the room
 
             mapGridBox.Selectable = true;
             mapGridBox.SelectedIndex = -1;

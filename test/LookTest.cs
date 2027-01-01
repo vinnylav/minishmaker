@@ -116,13 +116,19 @@ static class LookTest
         catch (TargetInvocationException e) { Say("Play says what is missing: " + e.InnerException.Message, e.InnerException is FileNotFoundException); }
         var made = Activator.CreateInstance(asm.GetType("MinishMaker.Core.WorldFile").GetNestedType("Made"));
         made.GetType().GetField("Game").SetValue(made, new byte[] { 1, 2, 3 });
-        var path = (string)Call(main, "WriteGame", made, 0x0306);
+        var path = (string)Call(main, "WriteGame", made, false);
         Say("one room has its own file: " + path, File.ReadAllBytes(path).Length == 3 && Path.GetFileName(path) == "Room.gba");
-        Say("the whole game has another", Path.GetFileName((string)Call(main, "WriteGame", made, -1)) == "Whole game.gba");
+        Say("the whole game has another", Path.GetFileName((string)Call(main, "WriteGame", made, true)) == "Whole game.gba");
+        var god = (ToolStripMenuItem)Get(main, "playGod");
+        var button = (ToolStripItem)Get(main, "playButton");
+        god.Checked = true;
+        Say("the button says who plays: " + button.Text, button.Text == "Play as God");
+        god.Checked = false;
+        Say("and only while God is ticked", button.Text == "Play");
         bool windows = Environment.OSVersion.Platform == PlatformID.Win32NT;
         if (windows)
             using (File.Open(path, FileMode.Open, FileAccess.Read, FileShare.Read))
-                Say("a file that is still open is left alone", Path.GetFileName((string)Call(main, "WriteGame", made, 0x0306)) == "Room 2.gba");
+                Say("a file that is still open is left alone", Path.GetFileName((string)Call(main, "WriteGame", made, false)) == "Room 2.gba");
         var program = windows ? Path.Combine(Environment.SystemDirectory, "notepad.exe") : "/usr/bin/tail";
         Call(main, "Open", program, path);
         var opened = (System.Diagnostics.Process)Get(main, "playing");
@@ -243,6 +249,12 @@ static class LookTest
         ((ToolStripButton)Get(main, "drawTool")).PerformClick();
         ((ToolStripButton)Get(main, "selectButton")).PerformClick();
         Shot("7c-select");
+        foreach (var tool in new[] { "autoButton", "bucketButton", "climbButton", "roughMapButton" })
+        {
+            ((ToolStripButton)Get(main, tool)).PerformClick();
+            Shot("7e-" + tool);
+            Say(tool + " says what it does", Get(Get(main, "hintBar"), "words").ToString() != "");
+        }
         ((ToolStripButton)Get(main, "drawTool")).PerformClick();
         Menus();
         Call(main, "PickLook", false);
