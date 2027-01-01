@@ -11,7 +11,7 @@ namespace MinishMaker.UI
         public static readonly KeyValuePair<string, string>[] Items = Field.Pairs(
             "", "Nothing", "rupee-1", "Green rupee (1)", "rupee-5", "Blue rupee (5)", "rupee-20", "Red rupee (20)", "rupee-50", "Big rupee (50)",
             "rupee-100", "Big blue rupee (100)", "rupee-200", "Big red rupee (200)", "small-key", "Small key", "big-key", "Big key", "dungeon-map", "Dungeon map", "compass", "Compass", "heart-piece", "Piece of heart",
-            "heart-container", "Heart container", "sword", "Sword", "white-sword-1", "White Sword (1 copy of Link)", "white-sword-2", "White Sword (2 copies)", "four-sword", "Four Sword (3 copies)", "shield", "Shield", "bombs", "Bombs", "bomb-bag", "Bigger bomb bag",
+            "heart-container", "Heart container", "breath-seed", "Breath Seed (one more section of stamina)", "sword", "Sword", "white-sword-1", "White Sword (1 copy of Link)", "white-sword-2", "White Sword (2 copies)", "four-sword", "Four Sword (3 copies)", "shield", "Shield", "bombs", "Bombs", "bomb-bag", "Bigger bomb bag",
             "bow", "Bow", "quiver", "Bigger quiver", "boomerang", "Boomerang", "gust-jar", "Gust jar", "glider", "Glider", "lantern", "Lantern",
             "cane", "Cane of Pacci", "hush-bell", "Hush Bell", "rime-lily", "Rime Lily", "lodestone", "Lodestone", "mole-mitts", "Mole mitts", "boots", "Pegasus boots", "flippers", "Flippers", "bracelets", "Power bracelets",
             "bottle", "Empty bottle", "wallet", "Bigger wallet", "ocarina", "Ocarina of Wind", "shells-30", "Mysterious shells (30)").Concat(Pieces("kinstone-", "Kinstone: ")).Concat(Skills("Sword skill: ")).ToArray();

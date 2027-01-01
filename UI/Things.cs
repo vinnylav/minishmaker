@@ -45,7 +45,7 @@ namespace MinishMaker.UI
             .Concat(Make(false, "Lying on the ground (once)",
                 "rupee-1", "Green rupee", "rupee-5", "Blue rupee", "rupee-20", "Red rupee", "rupee-50", "Big rupee (50)",
                 "rupee-100", "Big blue rupee (100)", "rupee-200", "Big red rupee (200)",
-                "heart-piece", "Piece of heart", "heart-container", "Heart container"))
+                "heart-piece", "Piece of heart", "heart-container", "Heart container", "breath-seed", "Breath Seed (one more section of stamina)"))
             .Concat(Make(false, "Keys, maps and compasses (once)",
                 "small-key", "Small key", "big-key", "Big key", "dungeon-map", "Dungeon map", "compass", "Compass"))
             .Concat(Make(false, "Gear on the ground (once)",

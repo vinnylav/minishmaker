@@ -144,8 +144,9 @@ namespace MinishMaker.Core
         }
 
         // Link is followed in steps of half a tile, and his stamina is full again on the ground. It lasts for 45 tiles of swimming,
-        // 90 with the flippers, and 30 of climbing, as in the game (240 points there; swimming goes 3 pixels a point).
-        const int Full = 180, SwimStep = 2, FlippersStep = 1, ClimbStep = 3, GlideSteps = 24, HopTiles = 10, Pull = 10, Body = 5, TinyBody = 3;
+        // 90 with the flippers, and 30 of climbing, as in the game (240 points there; swimming goes 3 pixels a point). Each Breath Seed adds
+        // a quarter of that, up to four. Start and SeedAdds are STAMINA_START and STAMINA_SECTION of include/hack_config.h, in the same measure.
+        const int Start = 180, SeedAdds = 45, MostSeeds = 4, SwimStep = 2, FlippersStep = 1, ClimbStep = 3, GlideSteps = 24, HopTiles = 10, Pull = 10, Body = 5, TinyBody = 3;
         const int Big = 0, Tiny = 1, Air = 2;
 
         readonly WorldLayout world;
@@ -639,7 +640,7 @@ namespace MinishMaker.Core
 
         static readonly Can[] Single = Enumerable.Range(0, 21).Select(n => (Can)(1 << n)).ToArray();
 
-        static readonly HashSet<string> Pickups = new HashSet<string> { "rupee-1", "rupee-5", "rupee-20", "rupee-50", "rupee-100", "rupee-200", "heart-piece", "heart-container", "small-key", "big-key", "dungeon-map", "compass",
+        static readonly HashSet<string> Pickups = new HashSet<string> { "rupee-1", "rupee-5", "rupee-20", "rupee-50", "rupee-100", "rupee-200", "heart-piece", "heart-container", "breath-seed", "small-key", "big-key", "dungeon-map", "compass",
             "bottle", "bomb-bag", "quiver", "wallet", "fairy", "fairy-fountain" };
 
         static string Words(Can c)
@@ -676,12 +677,13 @@ namespace MinishMaker.Core
             public bool[] Done, Open;                               // targets, and blocks
             public Dictionary<int, int> Keys = new Dictionary<int, int>();
             public Dictionary<string, int> Pieces = new Dictionary<string, int>(); // kinstones he has
-            public byte[][] Best;                                   // stamina left at each step, by room * 3 + who. 0 is not reached
+            public ushort[][] Best;                                 // stamina left at each step, by room * 3 + who. 0 is not reached
             public bool[] Been;
             public List<int> Edge = new List<int>();                // steps from which something was in the way
             public Stack<int> Next = new Stack<int>();
             public HashSet<string> Got = new HashSet<string>();     // things of the Bag. They come back, so one is as good as many
-            public int Wallets;
+            public int Wallets, Seeds;
+            public int Full { get { return Start + Seeds * SeedAdds; } } // all his stamina
             public bool AllSignals, AllKeys, AllBig, Tireless, Rich;
             public List<KeyValuePair<int, int>> Drops = new List<KeyValuePair<int, int>>(); // one-way
 
@@ -699,7 +701,7 @@ namespace MinishMaker.Core
                 s.Been = (bool[])Been.Clone();
                 s.Keys = new Dictionary<int, int>(Keys);
                 s.Pieces = new Dictionary<string, int>(Pieces);
-                s.Best = Best.Select(b => b == null ? null : (byte[])b.Clone()).ToArray();
+                s.Best = Best.Select(b => b == null ? null : (ushort[])b.Clone()).ToArray();
                 s.Edge = new List<int>(Edge);
                 s.Next = new Stack<int>(Next.Reverse());
                 s.Drops = new List<KeyValuePair<int, int>>(Drops);
@@ -710,7 +712,7 @@ namespace MinishMaker.Core
             public State Elsewhere()
             {
                 var s = Copy();
-                s.Best = new byte[Best.Length][];
+                s.Best = new ushort[Best.Length][];
                 s.Been = new bool[Been.Length];
                 s.Edge.Clear();
                 s.Next.Clear();
@@ -730,15 +732,15 @@ namespace MinishMaker.Core
         void Reach(State s, int room, int who, int i, int j, int left)
         {
             var best = s.Best[room * 3 + who];
-            if (best == null) best = s.Best[room * 3 + who] = new byte[rooms[room].Wide * rooms[room].G.H * 2];
+            if (best == null) best = s.Best[room * 3 + who] = new ushort[rooms[room].Wide * rooms[room].G.H * 2];
             int at = j * rooms[room].Wide + i;
             if (best[at] >= left) return;
-            best[at] = (byte)left;
+            best[at] = (ushort)left;
             s.Been[room] = true;
             s.Next.Push(Pack(room, who, i, j));
         }
 
-        void Arrive(State s, Trip t, int who) { Reach(s, t.R, who, t.X * 2 + 1, t.Y * 2 + 1, Full); }
+        void Arrive(State s, Trip t, int who) { Reach(s, t.R, who, t.X * 2 + 1, t.Y * 2 + 1, s.Full); }
 
         bool Blocked(State s, int number)
         {
@@ -829,12 +831,12 @@ namespace MinishMaker.Core
                     continue;
                 }
                 int cost = Cost(s, room, who, ni, nj);
-                if (cost == 0) Reach(s, room, who, ni, nj, Full);
-                else if (cost > 0 && (left > cost || s.Tireless)) Reach(s, room, who, ni, nj, s.Tireless ? Full : left - cost);
+                if (cost == 0) Reach(s, room, who, ni, nj, s.Full);
+                else if (cost > 0 && (left > cost || s.Tireless)) Reach(s, room, who, ni, nj, s.Tireless ? s.Full : left - cost);
                 else
                 {
                     stopped = true;
-                    if (cost < 0 && who == Big && left == Full && (s.Can & Can.Glider) != 0 && AirFits(s, r, i, j, ni, nj)) Reach(s, room, Air, ni, nj, GlideSteps);
+                    if (cost < 0 && who == Big && left == s.Full && (s.Can & Can.Glider) != 0 && AirFits(s, r, i, j, ni, nj)) Reach(s, room, Air, ni, nj, GlideSteps * s.Full / Start);
                 }
             }
             if ((i & j & 1) != 0)
@@ -847,9 +849,9 @@ namespace MinishMaker.Core
                 if (r.Rings.TryGetValue(at, out trips)) foreach (var t in trips) Arrive(s, t, Big);
             }
             if (who == Big)
-                foreach (var q in r.Rides.Where(q => !q.Bridge && q.From.Contains(i >> 1, j >> 1))) Reach(s, room, who, q.To.X * 2 + 1, q.To.Y * 2 + 1, Full);
+                foreach (var q in r.Rides.Where(q => !q.Bridge && q.From.Contains(i >> 1, j >> 1))) Reach(s, room, who, q.To.X * 2 + 1, q.To.Y * 2 + 1, s.Full);
             foreach (var p in r.Stumps)
-                if (Math.Abs(p.Key.X * 2 + 1 - i) <= p.Value && Math.Abs(p.Key.Y * 2 + 1 - j) <= p.Value) Reach(s, room, 1 - who, i, j, Full);
+                if (Math.Abs(p.Key.X * 2 + 1 - i) <= p.Value && Math.Abs(p.Key.Y * 2 + 1 - j) <= p.Value) Reach(s, room, 1 - who, i, j, s.Full);
             return stopped;
         }
 
@@ -862,7 +864,7 @@ namespace MinishMaker.Core
                     int tx = x + DX[d] * k, ty = y + DY[d] * k;
                     if (tx < 1 || ty < 1 || tx >= r.G.W - 1 || ty >= r.G.H - 1 || (k == 1 && (r.G.IsOpen(tx, ty) || r.G.Tiles[ty * r.G.W + tx].Does == PlayGround.Does.Water))) break;
                     if (!r.G.IsOpen(tx, ty)) continue;
-                    Reach(s, startRoom, Big, tx * 2 + 1, ty * 2 + 1, Full);
+                    Reach(s, startRoom, Big, tx * 2 + 1, ty * 2 + 1, s.Full);
                     s.Drops.Add(new KeyValuePair<int, int>(n, Pack(startRoom, Big, tx * 2 + 1, ty * 2 + 1)));
                     break;
                 }
@@ -894,7 +896,7 @@ namespace MinishMaker.Core
                 int cost = Cost(s, room, who, tx * 2 + 1, ty * 2 + 1);
                 if (cost < 0 && (on.Does == PlayGround.Does.Water || on.Does == PlayGround.Does.Hole) && on.Solid == null) return false;
                 if (cost < 0) continue;
-                Reach(s, room, who, tx * 2 + 1, ty * 2 + 1, cost == 0 ? Full : Full - cost);
+                Reach(s, room, who, tx * 2 + 1, ty * 2 + 1, cost == 0 ? s.Full : s.Full - cost);
                 s.Drops.Add(new KeyValuePair<int, int>(n, Pack(room, who, tx * 2 + 1, ty * 2 + 1)));
                 return true;
             }
@@ -923,8 +925,8 @@ namespace MinishMaker.Core
         {
             var r = rooms[room];
             int cost = Cost(s, room, Big, i, j);
-            if (cost == 0) Reach(s, room, Big, i, j, Full);
-            else if (cost > 0) Reach(s, room, Big, i, j, Full - cost);
+            if (cost == 0) Reach(s, room, Big, i, j, s.Full);
+            else if (cost > 0) Reach(s, room, Big, i, j, s.Full - cost);
             bool stopped = false;
             for (int d = 0; d < 4; d++)
             {
@@ -1007,6 +1009,7 @@ namespace MinishMaker.Core
             }
             if (Abilities.TryGetValue(item, out can)) s.Can |= can;
             if (item == "wallet") s.Wallets++;
+            if (item == "breath-seed" && s.Seeds < MostSeeds) Grow(s);
             s.Got.Add(item);
             if (item == "hat" && !GamePack.SwordFromSomeone(world)) s.Can |= Can.Sword; // the build hands it over with the hat then
             if (item == "big-key") s.On.Add(BigKey(room));
@@ -1014,6 +1017,20 @@ namespace MinishMaker.Core
             int ring = rooms[room].Facts.KeyRing, have;
             s.Keys.TryGetValue(ring, out have);
             s.Keys[ring] = have + 1;
+        }
+
+        /// <summary>Link gets more stamina. Wherever he was rested he now has all of it, and he sets out from there again.</summary>
+        void Grow(State s)
+        {
+            int before = s.Full;
+            s.Seeds++;
+            for (int b = 0; b < s.Best.Length; b++)
+            {
+                if (s.Best[b] == null || b % 3 == Air) continue;
+                int wide = rooms[b / 3].Wide;
+                for (int at = 0; at < s.Best[b].Length; at++)
+                    if (s.Best[b][at] == before) Reach(s, b / 3, b % 3, at % wide, at / wide, s.Full);
+            }
         }
 
         /// <summary>A signal of our own: Link has the big key of this room's dungeon.</summary>
@@ -1048,10 +1065,10 @@ namespace MinishMaker.Core
                     else if ((q.What == "signal" && q.Set["off"] != "1") || q.What == "ask") { if (q.Set["signal"] != "") s.On.Add(Key(q.Set["signal"])); }
                     else if (!link && (q.What == "walk" || q.What == "put" || q.What == "hide" || q.What == "show")) s.Away.Add(c.Room + Key(q.Set["who"]));
                     else if (!place) { }
-                    else if (link && (q.What == "walk" || q.What == "put") && rooms[room].G.Has(x, y)) Reach(s, room, Big, x * 2 + 1, y * 2 + 1, Full); // nothing stops him then
+                    else if (link && (q.What == "walk" || q.What == "put") && rooms[room].G.Has(x, y)) Reach(s, room, Big, x * 2 + 1, y * 2 + 1, s.Full); // nothing stops him then
                     else if (q.What == "warp" && number.TryGetValue(q.Set["room"], out to) && rooms[to].G.Has(x, y))
                     {
-                        Reach(s, to, Big, x * 2 + 1, y * 2 + 1, Full);
+                        Reach(s, to, Big, x * 2 + 1, y * 2 + 1, s.Full);
                         int at = s.Best[room * 3 + Big] == null ? -1 : Array.FindIndex(s.Best[room * 3 + Big], b => b > 0);
                         if (at >= 0) s.Drops.Add(new KeyValuePair<int, int>(Pack(room, Big, at % rooms[room].Wide, at / rooms[room].Wide), Pack(to, Big, x * 2 + 1, y * 2 + 1)));
                     }
@@ -1119,9 +1136,9 @@ namespace MinishMaker.Core
 
         void Walk()
         {
-            var s = new State { Done = new bool[targets.Count], Open = new bool[blocks.Count], Been = new bool[rooms.Count], Best = new byte[rooms.Count * 3][] };
+            var s = new State { Done = new bool[targets.Count], Open = new bool[blocks.Count], Been = new bool[rooms.Count], Best = new ushort[rooms.Count * 3][] };
             if (world.CapRoom == null || !number.ContainsKey(world.CapId)) Give(s, "hat", startRoom); // he starts with it on
-            Reach(s, startRoom, Big, start.X * 2 + 1, start.Y * 2 + 1, Full);
+            Reach(s, startRoom, Big, start.X * 2 + 1, start.Y * 2 + 1, s.Full);
             var rounds = new List<State>();
             var trail = new List<Target>();
             Run(s, r => { if (r.Drops.Count > 0) rounds.Add(r.Copy()); }, trail.Add);
@@ -1311,7 +1328,7 @@ namespace MinishMaker.Core
                         t.Steps.ExceptWith(c.Steps);
                         for (int k = 0; k < targets.Count; k++) if (targets[k].Room == c.Room && !string.IsNullOrEmpty(targets[k].Scene) && Key(targets[k].Scene) == Key(c.Name)) t.Done[k] = false;
                     }
-                    Reach(t, room, who, i, j, Full);
+                    Reach(t, room, who, i, j, t.Full);
                     Run(t, null, null, 0);
                     if (Enumerable.Range(0, t.Best.Length).All(b => b % 3 == Air || t.Best[b] == null)) continue; // he never lands
                     var lost = Enumerable.Range(0, targets.Count).Where(k => end.Done[k] && !s.Done[k] && !t.Done[k] && targets[k].Report).ToList();
