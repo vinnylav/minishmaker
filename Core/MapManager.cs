@@ -60,6 +60,17 @@ namespace MinishMaker.Core
             return mix != null && mix.IsFor(room) ? mix : null;
         }
 
+        readonly Dictionary<int, SortedDictionary<int, byte[]>> pieces = new Dictionary<int, SortedDictionary<int, byte[]>>();
+
+        /// <summary>The small pictures that were drawn for an area's own tiles, as they are now, saved or not. See OwnTiles.</summary>
+        public SortedDictionary<int, byte[]> PiecesOf(int area)
+        {
+            SortedDictionary<int, byte[]> found;
+            if (!pieces.TryGetValue(area, out found))
+                pieces[area] = found = Project.Instance == null ? new SortedDictionary<int, byte[]>() : OwnTiles.LoadPieces(Project.Instance.projectPath, area);
+            return found;
+        }
+
         public void SetMix(int area, MixedTiles mix)
         {
             mixes[area] = mix;

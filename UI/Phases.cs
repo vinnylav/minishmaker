@@ -142,6 +142,8 @@ namespace MinishMaker.UI
             return all;
         }
 
+        WorldLayout.Settings RoomValues() { var all = PhaseValues(); EventValues(all); return all; }
+
         /// <summary>A change on the Room tab. False if it is not about phases.</summary>
         bool ChangePhase(string key, string value)
         {

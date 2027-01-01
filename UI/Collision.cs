@@ -48,6 +48,16 @@ namespace MinishMaker.UI
             act = known ? acts[type] : 0;
         }
 
+        /// <summary>What a type does, in words. Empty for open ground.</summary>
+        public static string TypeWords(int type)
+        {
+            var one = new Collision();
+            one.tiles[0, 0] = Read(type);
+            return one.Words(Point.Empty);
+        }
+
+        Collision() { w = h = 1; tiles = new Tile[1, 1]; }
+
         static Tile ReadKind(int type)
         {
             if (of != ROM.Instance)
@@ -162,6 +172,9 @@ namespace MinishMaker.UI
                 default: return true;
             }
         }
+
+        /// <summary>How many places of a list hold a tile.</summary>
+        public int Tiles { get { return tiles.Cast<Tile>().Count(t => t.Type >= 0); } }
 
         public List<Point> Find(string sort)
         {

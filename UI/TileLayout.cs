@@ -52,6 +52,10 @@ namespace MinishMaker.UI
             LayOutTiles();
         }
 
+        bool listsMade; // the lists show only the tiles that were made or changed now
+
+        bool OnlyMade { get { return pickerFind != null && (string)pickerFind.SelectedItem == MadeTiles && currentRoom != null; } }
+
         int ColumnsFor(GridBoxComponent box)
         {
             if (!wrapButton.Checked) return TilesPerRow;
@@ -66,6 +70,7 @@ namespace MinishMaker.UI
             if (tileMaps == null || currentRoom == null || standIns[0] == null) return;
             bool any = false;
             listsAdded = OnlyAdded;
+            listsMade = OnlyMade;
             for (int i = 0; i < 2; i++)
             {
                 var box = i == 0 ? topTileGridBox : bottomTileGridBox;
@@ -87,6 +92,7 @@ namespace MinishMaker.UI
         {
             bool hide = blanksButton.Checked, noPink = pinkButton.Checked;
             Func<int, bool> shown = t => stand[t] >= 0 && (!hide || stand[t] == t) && !(noPink && pink[t]);
+            if (OnlyMade) { var made = OwnTiles.Made(currentArea, currentRoom, layer); shown = t => made.Contains(t); hide = true; }
             if (added != null) { shown = t => stand[t] >= 0 && IsAdded(added, layer, t); hide = true; }
             if (wrapButton.Checked)
             {

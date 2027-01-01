@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using MinishMaker.Utilities;
 
 namespace MinishMaker.Core
@@ -348,6 +349,16 @@ namespace MinishMaker.Core
         public TileSet GetTileSet()
         {
             return new TileSet(tileSetAddrs, roomPath);
+        }
+
+        /// <summary>The places of the small pictures that the clouds are made of. Their map is loaded along with the tiles.</summary>
+        public IEnumerable<int> CloudPieces()
+        {
+            foreach (var map in tileSetAddrs.Where(a => a.dest == 0xF000))
+            {
+                var raw = DataHelper.GetData(map);
+                for (int i = 0; i + 1 < raw.Length; i += 2) yield return MixedTiles.Half + ((raw[i] | raw[i + 1] << 8) & 0x3FF);
+            }
         }
 
         public PaletteSet GetPaletteSet()

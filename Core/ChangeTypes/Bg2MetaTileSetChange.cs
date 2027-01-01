@@ -18,11 +18,11 @@ namespace MinishMaker.Core.ChangeTypes
         public override string GetEAString(out byte[] binDat)
         {
             var sb = new StringBuilder();
-            var room = MapManager.Instance.MapAreas.Single(a => a.Index == areaId).Rooms.First();
+            var room = OwnTiles.Holder(areaId, 2);
             var pointerLoc = room.GetPointerLoc(changeType, areaId);
             var gfxOffset = ROM.Instance.headers.gfxSourceBase;
             byte[] data = null;
-            var size = MapManager.Instance.MapAreas.Single(a => a.Index == areaId).Rooms.First().GetSaveData(ref data, changeType);
+            var size = OwnTiles.Holder(areaId, 2).GetSaveData(ref data, changeType);
             var bitSet = ROM.Instance.reader.ReadByte(pointerLoc + 3) == 0x80;
 
             sb.AppendLine("PUSH");  //save cursor location
