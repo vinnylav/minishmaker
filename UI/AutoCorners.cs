@@ -21,6 +21,7 @@ namespace MinishMaker.UI
             public readonly Dictionary<int, byte[]> Sides = new Dictionary<int, byte[]>(); // tile, then what each pixel on its rim shows: top, bottom, left, right
             public double[] MeanFill, MeanGround;
             public double Apart;
+            public bool FromRooms; // read from how the rooms lay it, not from the pictures
             public double Misfit; // how badly its pieces meet each other at best, in pixels of a rim, on average
             /// <summary>How many of the fourteen mixed pieces there are.</summary>
             public int Pieces { get { return Enumerable.Range(1, 14).Count(c => Tiles[c].Count > 0); } }
@@ -199,6 +200,116 @@ namespace MinishMaker.UI
             return s;
         }
 
+        /// <summary>
+        /// Reads a set from how the rooms of the game lay it, for sets whose pictures don't say it clearly: the town's paths have bricks strewn over
+        /// every edge. Where four tiles meet, they show the same thing. So the plain ground and the middles say what the corners of their neighbours
+        /// are, those say it of theirs, and a tile that the rooms always lay the same way is a piece of the set.
+        /// </summary>
+        CornerSet RoomCorners(int fill, int ground)
+        {
+            var s = FindCorners(fill, ground);
+            if (s == null) return null;
+            var code = new Dictionary<int, int>();
+            foreach (int t in s.Tiles[0]) code[t] = 0;
+            foreach (int t in s.Tiles[15]) code[t] = 15;
+            var may = new bool[Count];
+            for (int t = 0; t < Count; t++)
+                may[t] = !pink[t] && !code.ContainsKey(t) && Math.Abs(t - fill) <= 0x60 && sorts[t] != Cliff && sorts[t] != Solid
+                    && (acts[t] == acts[fill] && blocks[t] == blocks[fill] || acts[t] == acts[ground] && blocks[t] == blocks[ground]);
+            // The tiles around a point, and which of their corners lies on it.
+            int[] dx = { -1, 0, -1, 0 }, dy = { -1, -1, 0, 0 }, bit = { 8, 4, 2, 1 };
+            Func<Sample, int, int, int, int> at = (m, x, y, k) =>
+            {
+                int tx = x + dx[k], ty = y + dy[k];
+                return tx < 0 || ty < 0 || tx >= m.W || ty >= m.H ? -1 : m.Tiles[ty * m.W + tx];
+            };
+            for (int round = 0; round < 6; round++)
+            {
+                var votes = new Dictionary<int, int[]>();
+                foreach (var m in samples)
+                    for (int y = 0; y <= m.H; y++)
+                        for (int x = 0; x <= m.W; x++)
+                        {
+                            int yes = 0, no = 0, open = 0;
+                            for (int k = 0; k < 4; k++)
+                            {
+                                int t = at(m, x, y, k), c;
+                                if (t < 0) continue;
+                                if (code.TryGetValue(t, out c)) { if ((c & bit[k]) != 0) yes++; else no++; }
+                                else if (may[t]) open++;
+                            }
+                            if (open == 0 || yes + no == 0 || yes > 0 && no > 0) continue;
+                            for (int k = 0; k < 4; k++)
+                            {
+                                int t = at(m, x, y, k);
+                                if (t < 0 || !may[t] || code.ContainsKey(t)) continue;
+                                int[] v;
+                                if (!votes.TryGetValue(t, out v)) votes[t] = v = new int[8];
+                                v[k * 2 + (yes > 0 ? 1 : 0)]++;
+                            }
+                        }
+                bool any = false;
+                foreach (var v in votes)
+                {
+                    int c = 0;
+                    bool sure = true;
+                    for (int k = 0; k < 4 && sure; k++)
+                    {
+                        int n = v.Value[k * 2], y = v.Value[k * 2 + 1];
+                        if (n + y < 2 || Math.Max(n, y) < (n + y) * .85) sure = false;
+                        else if (y > n) c |= bit[k];
+                    }
+                    if (!sure) continue;
+                    code[v.Key] = c;
+                    any = true;
+                }
+                if (!any) break;
+            }
+            // How well the rooms agree with that, over all the points where a piece of the set lies.
+            int good = 0, bad = 0;
+            foreach (var m in samples)
+                for (int y = 0; y <= m.H; y++)
+                    for (int x = 0; x <= m.W; x++)
+                    {
+                        int yes = 0, no = 0;
+                        bool piece = false;
+                        for (int k = 0; k < 4; k++)
+                        {
+                            int t = at(m, x, y, k), c;
+                            if (t < 0 || !code.TryGetValue(t, out c)) continue;
+                            if ((c & bit[k]) != 0) yes++; else no++;
+                            if (c != 0 && c != 15) piece = true;
+                        }
+                        if (!piece || yes + no < 2) continue;
+                        if (yes > 0 && no > 0) bad++; else good++;
+                    }
+            if (good < 40 || bad > good * .08) return null;
+            // The mixed pieces are what the rooms say, not what the pictures seemed to show.
+            foreach (int t in s.Code.Where(c => c.Value != 0 && c.Value != 15).Select(c => c.Key).ToList())
+            {
+                s.Tiles[s.Code[t]].Remove(t);
+                s.Code.Remove(t);
+                s.Sides.Remove(t);
+            }
+            var shows = new byte[256];
+            foreach (var c in code)
+            {
+                if (c.Value == 0 || c.Value == 15 || !may[c.Key]) continue;
+                var look = looks[c.Key];
+                int foreign = 0;
+                for (int i = 0; i < 256; i++) { shows[i] = (byte)Shows(look[i], s); if (shows[i] == Foreign) foreign++; }
+                if (foreign > 96) continue;
+                s.Tiles[c.Value].Add(c.Key);
+                s.Code[c.Key] = c.Value;
+                var sides = new byte[64];
+                for (int i = 0; i < 16; i++) { sides[i] = shows[i]; sides[16 + i] = shows[240 + i]; sides[32 + i] = shows[i * 16]; sides[48 + i] = shows[i * 16 + 15]; }
+                s.Sides[c.Key] = sides;
+            }
+            s.Misfit = 0;
+            s.FromRooms = true;
+            return s;
+        }
+
         /// <summary>The family of a tile that belongs to a set of corners, or null. Any piece of the set finds it, also an edge.</summary>
         Family CornerFamily(int tile)
         {
@@ -223,7 +334,12 @@ namespace MinishMaker.UI
             if (cornerFamilies.TryGetValue(fill, out f)) return f;
             cornerFamilies[fill] = null;
             var first = ReadCorners(fill, plain);
-            if (first == null || !first.Basic || first.Pieces < 10 || first.Misfit > .7) return null; // pieces that don't meet are no set: the old way draws those
+            if (first == null || !first.Basic || first.Pieces < 10 || first.Misfit > .7)
+            {
+                // Pieces that don't meet are no set by their pictures. A path or shallow water that the rooms lay as one still is.
+                first = sorts[fill] == Ground || acts[fill] == 15 ? RoomCorners(fill, plain) : null;
+                if (first == null || !first.Basic || first.Pieces < 10) return null; // the old way draws those
+            }
             // A set whose middle is one of another set's middles is the same thing.
             foreach (var known in cornerFamilies.Values)
                 if (known != null && known.Member[fill]) return cornerFamilies[fill] = known;

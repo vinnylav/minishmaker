@@ -26,6 +26,7 @@ namespace MinishMaker.UI
             internal bool[] Member;     // tiles that are the ground itself. For high ground, tiles of its edge
             internal bool[] Ring;       // tiles that are its edge, outside of it
             internal bool Soft;         // open ground on open ground: a path
+            internal bool Bare;         // water that the game only lays straight against walls, with no bank of its own
             internal Learned Learned;
             internal int[] Details = new int[0];     // what lies in the middle of a patch that was learned, each as often as it does there
             internal List<AutoLesson> Lessons;
@@ -335,8 +336,37 @@ namespace MinishMaker.UI
             }
             f.Learned = new Learned(this, f);
             if (!f.Learned.Any) return null;
+            if (!f.Raised && !taught && !f.Soft && acts[f.Fill] == 15) Bare(f); // deep water has banks everywhere
             made.Add(f);
             return f;
+        }
+
+        /// <summary>
+        /// Minish Woods' shallow water fills the low ground between ledges and has no bank: what lies beside it in the game is nearly always a wall.
+        /// Edges learned from that are pieces of those walls, and look broken around a pond on open ground. Such water is drawn as it is.
+        /// </summary>
+        void Bare(Family f)
+        {
+            int walls = 0, open = 0;
+            var uses = new Dictionary<int, int>();
+            foreach (var m in samples)
+                for (int i = 0; i < m.Tiles.Length; i++)
+                {
+                    int t = m.Tiles[i];
+                    if (t < 0 || !f.Member[t]) continue;
+                    Add(uses, t, 1);
+                    for (int d = 0; d < 4; d++)
+                    {
+                        int x = i % m.W + (d == 0 ? -1 : d == 1 ? 1 : 0), y = i / m.W + (d == 2 ? -1 : d == 3 ? 1 : 0);
+                        int n = x < 0 || y < 0 || x >= m.W || y >= m.H ? -1 : m.Tiles[y * m.W + x];
+                        if (n < 0 || f.Member[n]) continue;
+                        if (sorts[n] == Solid || sorts[n] == Cliff || sorts[n] == Wet) walls++; else open++;
+                    }
+                }
+            if (walls < 12 || open * 3 > walls) return;
+            f.Bare = true;
+            int most = uses.Where(u => blocks[u.Key] == blocks[f.Fill]).Max(u => u.Value);
+            f.Details = uses.Where(u => u.Value * 4 >= most && blocks[u.Key] == blocks[f.Fill]).OrderBy(u => u.Key).Select(u => u.Key).ToArray();
         }
 
         static readonly Dictionary<int, string> Marked = new Dictionary<int, string>
@@ -932,10 +962,11 @@ namespace MinishMaker.UI
                 }
                 if ((p & 1) != 0 && f.Soft) { if (!(known && f.Member[t])) result[i] = MiddleTile(f, i); continue; }
                 if (Middle(p, false)) { if (!(known && f.Member[t] && IsMiddle(f, t))) result[i] = MiddleTile(f, i); continue; }
+                if ((p & 1) != 0 && f.Bare) { if (!(known && f.Member[t])) result[i] = MiddleTile(f, i); continue; }
                 if ((p & 1) != 0) { open[i] = f.Learned.For(p); result[i] = f.Fill; continue; }
                 bool ring = known && (f.Ring[t] || IsBank(f, tiles, old, w, h, i));
                 if (mine || ring || known && f.Member[t]) result[i] = Around(f, tiles, w, h, i);
-                if (p == 0) continue;
+                if (p == 0 || f.Bare) continue;
                 // Trees, houses, cliffs and so on stay.
                 if (mine || ring || known && sorts[t] == Ground && !IsOtherPath(f, t)) open[i] = f.Learned.For(p);
             }
