@@ -33,8 +33,8 @@ static class PlayTest
                 if (k == '#' || k == 'X' || k == 'G') { t.Solid = t.Tight = PlayGround.Wall; t.ClearedBy = k == 'X' ? Can.Bombs : k == 'G' ? Can.MoleMitts : 0; }
                 else if (k == '~' || k == 'W') t.Does = PlayGround.Does.Water;
                 else if (k == 'o') t.Does = PlayGround.Does.Hole;
-                else if (k == 'C') t.Does = PlayGround.Does.Climb;
-                else if (way >= 0) { t.Does = PlayGround.Does.Ledge; t.Solid = t.Tight = PlayGround.Wall; t.X = way == 1 ? 1 : way == 3 ? -1 : 0; t.Y = way == 0 ? -1 : way == 2 ? 1 : 0; }
+                else if (k == 'C') { t.Does = PlayGround.Does.Climb; t.Down = 4; }
+                else if (way >= 0) { t.Does = PlayGround.Does.Ledge; t.Solid = t.Tight = PlayGround.Wall; t.X = way == 1 ? 1 : way == 3 ? -1 : 0; t.Y = way == 0 ? -1 : way == 2 ? 1 : 0; t.Down = 1 << way; }
                 else t.Open = true;
                 g.Tiles[r * g.W + c] = t;
                 if (k == 'X') g.Walls.Add(new KeyValuePair<Point, Point>(new Point(c, r), new Point(0, 1)));
@@ -293,6 +293,25 @@ static class PlayTest
         Walk("a minecart over the holes");
         New(); Room("01-00", 0, 0, "########/#Sbt.da#/########", "a=bow", "b=button|sets=x|heavy=1|hold=1", "t=torch|sets=y", "d=door|when=x");
         Walk("a heavy button without anything heavy, and a torch without a lantern", "button*White Sword", "torch*lantern", "the bow");
+
+        // jumping off edges, and with the glider up onto low ones
+        New(); Room("01-00", 0, 0, "#####/#S..#/#CCC#/#CCC#/#.a.#/#####", "a=heart-piece");
+        Walk("off a climbable wall without the hat");
+        New(); Room("01-00", 0, 0, "#####/#.a.#/#vvv#/#vvv#/#S..#/#...#/#####", "a=bow");
+        Walk("up 2 tiles without the glider", "the bow*he needs the glider");
+        world.Things.Add(new WorldLayout.PlacedThing { Room = "01-00", X = 2, Y = 4, Name = "glider", Set = WorldLayout.Settings.Read(new string[0]) });
+        Walk("up 2 tiles with the glider");
+        New(); Room("01-00", 0, 0, "#####/#.a.#/#vvv#/#vvv#/#vvv#/#Sg.#/#...#/#####", "a=bow", "g=glider");
+        Walk("3 tiles are too high", "the bow");
+        New(); Room("01-00", 0, 0, "#####/#.a.#/#vvv#/#~~~#/#~~~#/#Sg.#/#...#/#####", "a=bow", "g=glider");
+        Walk("no jump out of water", "the bow");
+        New(); Room("01-00", 0, 0, "#######/#....a#/#S.vvv#/#...~~#/#######".Replace("vvv", ">~~"), "a=bow");
+        Walk("into water, and back to the shore when he is tired");
+        New(); Room("01-00", 0, 0, "#######/#a.S..#/#######/#vvvvv#/#.....#/#######".Replace("#######/#vvvvv#", "#vvvvv#"), "a=bow");
+        Walk("down where there is no way back up", "can get stuck*the bow");
+        New(); Room("01-00", 0, 0, "#####/#S..#/#vvv#/#vvv#/#vvv#/#vvv#/#vvv#/#vvv#/#vvv#/#vvv#/#vvv#/#.a.#/#####", "a=heart-piece");
+        foreach (var y in Enumerable.Range(2, 9)) for (int x = 1; x < 4; x++) facts["01-00"].Ground.Tiles[y * 5 + x].Does = PlayGround.Does.Nothing;
+        Walk("a fall that kills him", "heart-piece*he needs the glider");
 
         // dungeons
         New(); Room("01-00", 0, 0, "#########/#Sk.....#/##d###b##/##a###c##/#########", "k=big-key", "d=boss-door", "a=bow", "b=wood");

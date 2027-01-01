@@ -272,6 +272,7 @@ namespace MinishMaker.UI
             }
             if (act == 17) t.Does = PlayGround.Does.Water;
             if (act == 90) t.Does = PlayGround.Does.Hole;
+            t.Down = DownOf(act);
             if (t.Solid == null) return t;
             t.ClearedBy = act == 86 ? Can.MoleMitts : Clears(type);
             t.Free = t.ClearedBy == Can.All;
@@ -290,6 +291,7 @@ namespace MinishMaker.UI
             var types = upper ? top : low;
             if (types == null) { for (int i = 0; i < g.Tiles.Length; i++) g.Tiles[i].Open = true; return g; }
             var known = new Dictionary<int, PlayGround.Tile>();
+            g.Outdoors = Overworld.Contains(area);
             for (int i = 0; i < types.Length; i++)
             {
                 PlayGround.Tile t;
@@ -297,16 +299,67 @@ namespace MinishMaker.UI
                 if (area == 6 && !upper && i / w > 0 && i / w < h - 2 && i % w > 0 && i % w < w - 1) t.Cliff = CliffOf(room.GetTileData(2, i * 2));
                 // A bridge is on the top layer, over the water or the hole.
                 if (!upper && top != null && top[i] > 0 && (t.Does == PlayGround.Does.Water || t.Does == PlayGround.Does.Hole) && IsBridge(top[i])) t = new PlayGround.Tile { Open = t.Open };
+                if (!g.Outdoors) t.Blank = IsBlank(room, 2, i) && IsBlank(room, 1, i);
                 g.Tiles[i] = t;
             }
+            var sides = new Dictionary<Point, int>();
             foreach (var p in climb.Where(p => g.Has(p.X, p.Y)))
-                g.Tiles[p.Y * w + p.X] = new PlayGround.Tile { Does = PlayGround.Does.Climb, Open = g.Tiles[p.Y * w + p.X].Open, Cliff = g.Tiles[p.Y * w + p.X].Cliff };
+                sides[p] = WallDown(g, p.X, p.Y);
+            foreach (var side in sides)
+            {
+                int i = side.Key.Y * w + side.Key.X;
+                g.Tiles[i] = new PlayGround.Tile { Does = PlayGround.Does.Climb, Open = g.Tiles[i].Open, Cliff = g.Tiles[i].Cliff, Down = side.Value };
+            }
             foreach (var b in BombWalls.Walls(room))
             {
                 g.Walls.Add(new KeyValuePair<Point, Point>(new Point(b.X, b.Y), b.Front));
                 foreach (var p in new[] { new Point(b.X, b.Y), new Point(b.X - b.Front.X, b.Y - b.Front.Y) }.Where(p => g.Has(p.X, p.Y))) g.Tiles[p.Y * w + p.X].ClearedBy |= Can.Bombs;
             }
             return g;
+        }
+
+        // The areas that the game itself counts as its outside world.
+        static readonly HashSet<int> Overworld = new HashSet<int> { 0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 21, 26 };
+
+        /// <summary>The ways that a wall goes down, as a bit for up, right, down and left: its arrows, or the front of a wall that Link climbs.</summary>
+        static int DownOf(int act)
+        {
+            switch (act)
+            {
+                case 42: case 64: case 80: case 81: return 4;
+                case 43: case 65: return 1;
+                case 44: case 66: return 2;
+                case 45: case 67: return 8;
+                case 76: return 1 | 2;
+                case 77: return 4 | 2;
+                case 78: return 1 | 8;
+                case 79: return 4 | 8;
+                default: return 0;
+            }
+        }
+
+        /// <summary>A marked wall without arrows goes down the same way as the wall around it. See HackWallSide in src/hackClimb.c.</summary>
+        static int WallDown(PlayGround g, int x, int y)
+        {
+            Func<int, int, int> at = (i, j) => { int down = g.Has(i, j) ? g.Tiles[j * g.W + i].Down : 0; return (down & down - 1) == 0 ? down : 0; };
+            int found = at(x, y);
+            for (int far = 1; far <= 4 && found == 0; far++)
+                foreach (var p in new[] { new Point(x - far, y), new Point(x + far, y), new Point(x, y - far), new Point(x, y + far) })
+                    if (found == 0) found = at(p.X, p.Y);
+            return found == 0 ? 4 : found;
+        }
+
+        /// <summary>Whether a tile shows nothing: the filler around the original game's indoor rooms is open ground.</summary>
+        static bool IsBlank(Room room, int layer, int i)
+        {
+            if (!(layer == 1 ? room.Bg1Exists && !room.TopIsPicture : room.Bg2Exists)) return true;
+            byte[] type = null;
+            int number = room.GetTileData(layer, i * 2);
+            var look = number < 0 ? null : room.GetMetaTileData(ref type, number, layer);
+            if (look == null || look.Length < 8) return true;
+            int part = look[0] | look[1] << 8;
+            for (int k = 2; k < 8; k += 2) if ((look[k] | look[k + 1] << 8) != part) return false;
+            return (part & 0x3FF) == 0x21F || (part & 0x3FF) == 0x200;
         }
 
         static bool IsOpen(int type) { return type < 0 || (type < Types && blocks[type] == 0); }
