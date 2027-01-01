@@ -497,6 +497,48 @@ namespace MinishMaker.UI
             Put(old, trees, w, newUp, newDown);
         }
 
+        /// <summary>
+        /// For Reanalyze: every tree that still has the middle of its crown is looked at. A place under it that shows a tile
+        /// which the game never has under those parts of trees gets the tile that belongs there, on both layers. Vines and light stay.
+        /// With all, every such place gets the usual tile again, whether or not it fits.
+        /// skip marks places that are not to be touched, such as those under a tree of another kind. Returns the places that trees of this kind cover.
+        /// </summary>
+        public bool[] Redo(int[] up, int[] down, int w, bool[] skip, out int[] newUp, out int[] newDown, bool all = false)
+        {
+            int h = up.Length / w;
+            newUp = (int[])up.Clone();
+            newDown = (int[])down.Clone();
+            var covered = new bool[up.Length];
+            if (!Any) return covered;
+            var cover = Cover(Find(up, w), w, h);
+            for (int i = 0; i < cover.Length; i++)
+            {
+                if (cover[i] == 0) continue;
+                covered[i] = true;
+                if (skip != null && skip[i]) continue;
+                // At the rim of a room a crown is cut by trees that stand outside and can't be seen from here.
+                int x = i % w, y = i / w;
+                if (x < 2 || y < 2 || x >= w - 2 || y >= h - 2) continue;
+                Dictionary<int, int> seen;
+                bool fits = top.TryGetValue(cover[i], out seen) && seen.ContainsKey(up[i]);
+                // A piece of a tree that lies there stays, fitting or not: only a hole or something that is no tree is filled. "Redo it all" picks every piece again.
+                if (!fits && !IsDecor(up[i]) && !IsExtra(up[i]) && (all || up[i] == 0 || !topTile[Math.Min(up[i], AutoTiles.Count - 1)]))
+                {
+                    int tile = TileFor(bestTop, top, cover[i]);
+                    if (tile >= 0) newUp[i] = tile;
+                }
+                if ((cover[i] & Trunk) == 0) continue;
+                // A trunk only goes on open ground, or where a trunk is: never over a cliff or water that a crown hangs over.
+                bool trunk = down[i] > 0 && down[i] < AutoTiles.Count && bottomTile[down[i]];
+                if (trunk ? !all : !ground.IsOpen(down[i])) continue;
+                if (bottom.TryGetValue(cover[i], out seen) && seen.ContainsKey(down[i]) || bottom.TryGetValue(cover[i] & Trunk, out seen) && seen.ContainsKey(down[i])) continue;
+                int under = TileFor(bestBottom, bottom, cover[i]);
+                if (under < 0) under = TileFor(bestBottom, bottom, cover[i] & Trunk);
+                if (under >= 0) newDown[i] = under;
+            }
+            return covered;
+        }
+
         /// <summary>Changes the tiles of every place whose trees changed.</summary>
         internal void Put(List<Point> old, List<Point> trees, int w, int[] newUp, int[] newDown)
         {
