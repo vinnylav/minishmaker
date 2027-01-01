@@ -439,6 +439,9 @@ namespace MinishMaker.Core
         /// <summary>Goes up with every change, so that others can tell when what they know is old.</summary>
         public int Edits { get; private set; }
 
+        /// <summary>Whether a room or an area has changes that are not in its files yet.</summary>
+        public bool HasUnsaved { get { return pendingRomChanges != null && pendingRomChanges.Count > 0; } }
+
         public void AddPendingChange(Change change)
         {
             Edits++;

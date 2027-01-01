@@ -39,7 +39,7 @@ namespace MinishMaker.Core
     class WorldBuild
     {
         const int None = int.MinValue; // a place on the board can be below 0
-        const int EntityTable = 0xD50FC, TileCollision = 0xB3E80, TileActs = 0xB37A0, AreaInfo = 0x127D30;
+        const int EntityTable = 0xD50FC, TileCollision = 0xB3E80, TileActs = 0xB37A0;
         internal const int RoomHeaders = 0x11E214, RoomMaps = 0x107988, MapData = 0x324AE4, AreaTiles = 0x10309C;
         const int Water = 0x30, MostEnemies = 12, MostObjects = 30, Roam = 5;
 
@@ -49,8 +49,6 @@ namespace MinishMaker.Core
             { 175, new Point(0, 1) }, { 255, new Point(0, 1) }, { 191, new Point(0, 1) }, { 261, new Point(0, 1) }, { 236, new Point(-1, 0) },
             { 277, new Point(-1, 0) }, { 204, new Point(0, -1) }, { 264, new Point(0, -1) }, { 223, new Point(1, 0) }, { 272, new Point(1, 0) },
         };
-        // Local flags that the game or our other rooms use from the start.
-        static readonly int[] UsedFlags = { 0x3B, 0x3E, 0x6D, 0x80, 0x81, 0x82, 0x83, 0x84, 0x8B, 0x8D, 0x9F };
 
         public readonly WorldLayout Layout;
         public readonly List<string> Notes = new List<string>();
@@ -60,6 +58,9 @@ namespace MinishMaker.Core
         public readonly List<int[]> Joins = new List<int[]>(), Doors = new List<int[]>(), Rings = new List<int[]>();
         public int[] Cap; // area, room, x, y in pixels
         public WorldStory Story;
+        public ChestGroups Groups; // what the game remembers about chests, walls and things that were taken
+        /// <summary>Only to see how full the groups are: it needs no start, and goes on when one is full.</summary>
+        readonly bool counting;
         public BuiltRoom StartRoom;
         public Point Start; // the tile
         public int StartFace; // 1 up, 2 right, 3 down, 4 left, or 0 to leave it to the game
@@ -67,7 +68,6 @@ namespace MinishMaker.Core
 
         readonly byte[] rom;
         readonly Func<int, string> name;
-        readonly Dictionary<int, HashSet<int>> usedFlags = new Dictionary<int, HashSet<int>>();
         readonly Dictionary<int, int[]> types = new Dictionary<int, int[]>();
         readonly Dictionary<int, MixedTiles> mixes = new Dictionary<int, MixedTiles>();
         readonly string folder;
@@ -82,12 +82,13 @@ namespace MinishMaker.Core
 
         /// <summary>Reads the project from its folder. Layout is changed on the way, so pass one that nothing else uses.
         /// Play is the room to start in, or -1 for the start on the World board. Spot is where in it, or null to pick a place, and Phase which phase of it.</summary>
-        public WorldBuild(string folder, WorldLayout layout, byte[] rom, Func<int, string> name, int play = -1, Point? spot = null, int phase = 1)
+        public WorldBuild(string folder, WorldLayout layout, byte[] rom, Func<int, string> name, int play = -1, Point? spot = null, int phase = 1, bool counting = false)
         {
             Layout = layout;
             this.rom = rom;
             this.name = name;
             this.folder = folder;
+            this.counting = counting;
             var areas = Path.Combine(folder, "Areas");
             if (Directory.Exists(areas))
                 foreach (var a in Directory.GetDirectories(areas, "Area *").OrderBy(p => p, StringComparer.Ordinal))
@@ -104,13 +105,16 @@ namespace MinishMaker.Core
                 if (!Rooms.ContainsKey(key)) Add(key, null);
             }
             if (play >= 0 && !Rooms.ContainsKey(play)) Add(play, null);
-            PickStart(play, spot, phase);
+            if (!counting) PickStart(play, spot, phase);
             foreach (var m in Rooms.Values) m.Exits.RemoveAll(t => !Rooms.ContainsKey(t[6] << 8 | t[7]));
 
             Story = new WorldStory(this);
+            Groups = new ChestGroups(layout, Rooms.Keys, rom, (key, text) => Notes.Add(name(key) + ": " + text));
             FindWalls();
             Story.FinishChests();
             PlaceThings();
+            Groups.Finish(Story.Rooms);
+            if (counting) return;
             ClimbWalls();
             Link();
             Story.PlaceCrests(Nearest);
@@ -416,35 +420,39 @@ namespace MinishMaker.Core
             return best;
         }
 
-        // ---- flags: what the game remembers about chests, walls and things that were taken
+        // ---- chests, walls and things that the game remembers
 
-        /// <summary>Areas share banks of flags.</summary>
-        HashSet<int> Flags(int area)
+        /// <summary>The flags of the original room's own chests and bombable walls: kind, flag and place.</summary>
+        IEnumerable<int[]> OriginalChests(int key)
         {
-            int bank = rom[AreaInfo + area * 4 + 2];
-            HashSet<int> used;
-            if (!usedFlags.TryGetValue(bank, out used)) usedFlags[bank] = used = new HashSet<int>(UsedFlags);
-            return used;
-        }
-
-        static int FreeFlag(HashSet<int> used)
-        {
-            for (int f = 0x10; f < 0xC0; f++) if (used.Add(f)) return f;
-            return -1;
+            uint list = U32(rom, Address(Address(EntityTable + (key >> 8) * 4) + (key & 0xFF) * 4) + 12);
+            if (list == 0) yield break;
+            for (int at = (int)(list - 0x8000000); rom[at] != 0; at += 8)
+                if (rom[at] >= 2 && rom[at] <= 4) yield return new int[] { rom[at], rom[at + 1], U16(rom, at + 4) };
         }
 
         void FindWalls()
         {
-            foreach (var m in Rooms.Values) Flags(m.Area).UnionWith(m.Chests.Select(c => c[1]));
-            var seen = new HashSet<int>();
             var sorted = Rooms.Values.OrderBy(m => m.Key).ToList();
             foreach (var m in sorted)
-                foreach (var c in m.Chests) // number 0 means "pick one", and two chests must not share a number
+            {
+                WorldLayout.Settings setup;
+                if (Groups.Of(m.Key).Own) foreach (var c in m.Chests) c[1] = 0;
+                else if (!m.OwnChests && Layout.Setups.TryGetValue(IdOf(m.Key), out setup) && setup["keep"] == "1") // those of the original room are still there
+                    foreach (var c in OriginalChests(m.Key)) Groups.Take(m.Key, c[1], c[2] & 63, c[2] >> 6, ChestGroups.Original);
+            }
+            // A number of its own stays, if no chest before it has the same. Number 0 means "pick one".
+            var seen = new HashSet<Tuple<ChestGroups.Group, int>>();
+            var fresh = new List<int[]>();
+            foreach (var m in sorted)
+                foreach (var c in m.Chests)
+                    if (c[1] == 0 || !seen.Add(Tuple.Create(Groups.Of(m.Key), c[1]))) fresh.Add(c);
+                    else Groups.Take(m.Key, c[1], c[4] & 63, c[4] >> 6, ChestGroups.Chest);
+            foreach (var m in sorted)
+                foreach (var c in m.Chests.Where(fresh.Contains))
                 {
-                    int bank = rom[AreaInfo + m.Area * 4 + 2] << 8;
-                    if (c[1] == 0 || seen.Contains(bank | c[1])) c[1] = FreeFlag(Flags(m.Area));
-                    if (c[1] < 0) throw new InvalidOperationException(name(m.Key) + ": there are too many chests in this part of the game.");
-                    seen.Add(bank | c[1]);
+                    c[1] = Groups.Free(m.Key, c[4] & 63, c[4] >> 6, ChestGroups.Chest);
+                    if (c[1] < 0 && !counting) throw new InvalidOperationException(name(m.Key) + ": its chest group, \"" + Groups.Of(m.Key).Name + "\", is full. Press \"Chest groups\" on the World board to move rooms to another one.");
                 }
             var known = new Dictionary<string, int>(); // the same wall in another phase stays open there too
             foreach (var m in sorted.SelectMany(r => r.Views))
@@ -462,7 +470,7 @@ namespace MinishMaker.Core
                             var same = m.Key + " " + x + " " + y + " " + number + " " + kinds[t];
                             int flag;
                             if (m.Walls.Count >= 12) flag = -1;
-                            else if (!known.TryGetValue(same, out flag)) flag = FreeFlag(Flags(m.Area));
+                            else if (!known.TryGetValue(same, out flag)) flag = Groups.Free(m.Key, x, y, ChestGroups.Wall);
                             if (flag < 0) { Notes.Add(At(m.Key, x, y) + ": this wall can't be bombed, because there are too many."); continue; }
                             known[same] = flag;
                             int front = BlocksTile(m.Area, m.Room, layer, g[(y + d.Y) * m.W + x + d.X]);
@@ -473,7 +481,7 @@ namespace MinishMaker.Core
 
         void PlaceThings()
         {
-            Story.FlagItems(key => Flags(key >> 8), used => Math.Max(0, FreeFlag(used)));
+            Story.FlagItems();
             var count = new Dictionary<string, int>();
             foreach (var t in Layout.Things.Where(t => !WorldStory.Kinds.ContainsKey(t.Name)))
             {
@@ -486,8 +494,8 @@ namespace MinishMaker.Core
                 count.TryGetValue(key + (enemy ? "E" : "O"), out n);
                 count[key + (enemy ? "E" : "O")] = ++n;
                 if (n > (enemy ? MostEnemies : MostObjects)) { Notes.Add(At(key, t.X, t.Y) + ": " + t.Name + " is left out, because the room is full."); continue; }
-                int flag = item ? FreeFlag(Flags(m.Area)) : 0;
-                if (flag < 0) { Notes.Add(At(key, t.X, t.Y) + ": " + t.Name + " is left out, because this part of the game has too many things to remember."); continue; }
+                int flag = item ? Groups.Free(key, t.X, t.Y, ChestGroups.Item) : 0;
+                if (flag < 0) { Notes.Add(At(key, t.X, t.Y) + ": " + t.Name + " is left out, because its chest group is full."); continue; }
                 m.Things.Add(new KeyValuePair<WorldLayout.PlacedThing, int>(t, flag));
             }
         }

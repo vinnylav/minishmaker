@@ -38,6 +38,7 @@ namespace MinishMaker.UI
             item(add.DropDownItems, "Open everything", "Adds every cave, house and dungeon room of your ROM, with all of its warps as entrances", OpenEverything);
             item(topBar.Items, "Fit", "Shows the whole world", FitView);
             item(topBar.Items, "Day and night", "How long a day takes, and when a new game starts", () => AskTime());
+            item(topBar.Items, "Chest groups", "How many more chests, items and bombable walls fit in your game, and which rooms share a group", OpenGroups);
             topBar.Items.Add(new ToolStripSeparator());
             item(topBar.Items, "Save board", "Ctrl+S", SaveWorld);
             item(topBar.Items, "Save picture", "Saves the whole board as a PNG", SavePicture);
@@ -71,6 +72,7 @@ namespace MinishMaker.UI
             var newRegion = new Button { Text = "New region", Dock = DockStyle.Top, Height = 30 };
             newRegion.Click += (s, e) => Try(NewRegion);
             SetUpWalk();
+            SetUpGroups();
             side.Controls.Add(checks);
             side.Controls.Add(walkButton);
             side.Controls.Add(Heading("Checks"));
@@ -85,6 +87,7 @@ namespace MinishMaker.UI
             SetUpCollision(showPanel);
             main.AddTimePreview(showPanel);
             showPanel.Add(showReach);
+            showPanel.Add(showGroups);
             showPanel.Add(showLines);
             showPanel.Add(Heading("Sketch strength"));
             opacity.AutoSize = false;

@@ -146,6 +146,8 @@
     <Compile Include="UI\RoughOnMap.cs" />
     <Compile Include="UI\Marks.cs" />
     <Compile Include="UI\Collision.cs" />
+    <Compile Include="Core\ChestGroups.cs" />
+    <Compile Include="UI\GroupsWindow.cs" />
     <Compile Include="UI\PlayCheck.cs" />
     <Compile Include="UI\Paint.cs" />
     <Compile Include="UI\CopyPaste.cs" />

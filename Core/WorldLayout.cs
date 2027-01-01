@@ -200,6 +200,8 @@ namespace MinishMaker.Core
         /// <summary>Music, light and so on, by room.</summary>
         public SortedDictionary<string, Settings> Setups = new SortedDictionary<string, Settings>(StringComparer.Ordinal);
         public List<Scene> Scenes = new List<Scene>();
+        /// <summary>The names of the chest groups that were made, see ChestGroups.cs.</summary>
+        public List<string> ChestGroups = new List<string>();
 
         /// <summary>The other drawings of a room, by their number from 2 on: when (the signal that turns it on) and wait (1 if it only changes once
         /// Link comes back). The highest one that is on shows. The tiles are in the folder of the room, see PhaseDataChange.</summary>
@@ -690,6 +692,7 @@ namespace MinishMaker.Core
             foreach (var t in Things)
                 sb.Append(string.Format(c, "thing|{0}|{1}|{2}|{3}{4}\n", t.Room, t.Name, t.X, t.Y, t.Set));
             if (Time.Any) sb.Append("time" + Time + "\n");
+            foreach (var g in ChestGroups) sb.Append("chestgroup|" + Clean(g) + "\n");
             foreach (var s in Setups.Where(s => s.Value.Any))
                 sb.Append("setup|" + s.Key + s.Value + "\n");
             foreach (var r in Phases) foreach (var p in r.Value) sb.Append("phase|" + r.Key + "|" + p.Key.ToString(c) + p.Value + "\n");
@@ -771,6 +774,9 @@ namespace MinishMaker.Core
                         break;
                     case "time":
                         w.Time = Settings.Read(p.Skip(1));
+                        break;
+                    case "chestgroup":
+                        w.ChestGroups.Add(p[1]);
                         break;
                     case "setup":
                         w.Setups[p[1]] = Settings.Read(p.Skip(2));
