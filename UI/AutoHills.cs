@@ -20,6 +20,8 @@ namespace MinishMaker.UI
             public int[] Tall;          // how many rows that wall has
             public sbyte[] Out;         // for a wall that faces the edge of the room: the way it faces, or -1
             public bool[] Open;         // in a room of the game: open ground. Two places of open ground side by side are one level, whatever was worked out.
+            public sbyte[] Low;         // in a room of the game: the side on which a place has lower ground, though rock of its own level stands there. Or null
+            public bool Fringe;         // the high ground of this area has a row of rocks inside its rim, so a place also sees a rim that is one place away
         }
 
         const int Far = int.MinValue; // a level that is not known: open ground away from any cliff
@@ -146,7 +148,7 @@ namespace MinishMaker.UI
                         if (!levels.ContainsKey(l.Key)) { levels[l.Key] = levels[p] + l.Value; next.Enqueue(l.Key); }
                 }
             }
-            var t2 = new Terrain { W = w, H = h, Level = new int[n], FromBottom = new int[n], Tall = new int[n], Out = faces, Open = ground };
+            var t2 = new Terrain { W = w, H = h, Level = new int[n], FromBottom = new int[n], Tall = new int[n], Out = faces, Open = ground, Fringe = crenel };
             const int far = int.MaxValue / 2;
             var dist = new int[n];
             var known = new bool[n];
@@ -174,8 +176,34 @@ namespace MinishMaker.UI
                         else if (dist[o] == dist[i] + 1 && level < t2.Level[o]) t2.Level[o] = level;
                     }
             }
+            // A wall that faces sideways has lower ground on that side, also where rock of its own level goes on there: the face of
+            // the cliff shows beside the high ground, as on Mount Crenel.
+            if (crenel)
+            {
+                t2.Low = new sbyte[n];
+                for (int i = 0; i < n; i++)
+                {
+                    t2.Low[i] = -1;
+                    if (!wall[i] || facing[i] < 2 || t2.Level[i] == Far) continue;
+                    int x = i % w + WayX[facing[i]], o = i + WayX[facing[i]];
+                    if (x >= 0 && x < w && (wall[o] && facing[o] == 1 || solid[o]) && t2.Level[o] == t2.Level[i]) t2.Low[i] = (sbyte)facing[i];
+                }
+            }
+            // On Mount Crenel every row of a rock face is marked as a cliff, so a wall is simply a run of them, whatever stands at its foot.
+            for (int x = 0; crenel && x < w; x++)
+                for (int y = h - 1; y >= 0; y--)
+                {
+                    int i = y * w + x;
+                    if (!(wall[i] && facing[i] == 1)) continue;
+                    int rows = 1;
+                    while (y - rows >= 0 && wall[i - rows * w] && facing[i - rows * w] == 1) rows++;
+                    // A face that the edge of the room cuts off shows neither its foot nor its top there.
+                    int under = y == h - 1 ? 3 : 0, over = y - rows < 0 ? 3 : 0;
+                    for (int k = 0; k < rows; k++) { t2.FromBottom[i - k * w] = k + under; t2.Tall[i - k * w] = rows + under + over; }
+                    y -= rows - 1;
+                }
             // Walls: from the foot of a level up to its topmost tile that faces down.
-            for (int x = 0; x < w; x++)
+            for (int x = 0; !crenel && x < w; x++)
                 for (int y = h - 1; y >= 0; y--)
                 {
                     int i = y * w + x;
@@ -185,7 +213,7 @@ namespace MinishMaker.UI
                     while (y - rows >= 0)
                     {
                         int o = i - rows * w;
-                        if (t2.Level[o] != t2.Level[i] || !(wall[o] && facing[o] == 1 || solid[o])) break;
+                        if (t2.Level[o] != t2.Level[i] || !(wall[o] && facing[o] == 1 || solid[o]) || crenel && Array.IndexOf(CrenelRocks, tiles[o]) >= 0) break;
                         rows++;
                         if (wall[o]) last = rows;
                     }
@@ -226,7 +254,8 @@ namespace MinishMaker.UI
         // How a place of high ground looks to the tile that stands there:
         // bit 0 is set; bits 1 to 5 are its row in a wall; then two bits for each of the eight places around it, in the order of FlatView:
         // 0 lower, 1 level, 2 higher; then one bit each for a wall to its left and to its right.
-        const int BandAt = 1, AroundAt = 6, WallBesideAt = 22;
+        // Where the rim has rocks inside it: one bit each for the top of the wall right below, and for lower ground two places to the left and to the right.
+        const int BandAt = 1, AroundAt = 6, WallBesideAt = 22, FringeAt = 24;
 
         static int HighPattern(Terrain t, int x, int y)
         {
@@ -247,9 +276,20 @@ namespace MinishMaker.UI
                     rel = t.Level[o] == Far || t.Level[i] == Far || t.Level[o] == t.Level[i] ? 1 : t.Level[o] < t.Level[i] ? 0 : 2;
                     // No cliff stands between two places of open ground, so a step there is only where two readings met.
                     if (rel != 1 && t.Open != null && t.Open[i] && t.Open[o] && (k < 4 || t.Open[y * t.W + a] || t.Open[b * t.W + x])) rel = 1;
+                    if (rel == 1 && t.Low != null && t.Low[i] >= 0 && FlatView[k][0] == WayX[t.Low[i]] && !t.Open[o] && t.Level[o] != Far) rel = 0;
                     if ((k == 2 || k == 3) && rel == 1 && t.FromBottom[o] >= 0) p |= 1 << WallBesideAt + k - 2;
                 }
                 p |= rel << AroundAt + 2 * k;
+            }
+            if (t.Fringe && t.FromBottom[i] < 0)
+            {
+                if (y + 1 < t.H && t.FromBottom[i + t.W] >= 0 && t.Level[i + t.W] == t.Level[i]) p |= 1 << FringeAt;
+                for (int k = 0; k < 2; k++)
+                {
+                    int dx = k == 0 ? -1 : 1, a = x + dx, b = x + 2 * dx;
+                    if (b < 0 || b >= t.W || t.Level[i + dx] != t.Level[i] || t.FromBottom[i + dx] >= 0) continue;
+                    if (t.Level[i] != Far && t.Level[y * t.W + b] != Far && t.Level[y * t.W + b] < t.Level[i] || t.Low != null && t.Low[i + dx] >= 0 && WayX[t.Low[i + dx]] == dx) p |= 2 << FringeAt + k;
+                }
             }
             return p;
         }
@@ -281,6 +321,8 @@ namespace MinishMaker.UI
                 if ((p >> AroundAt + 2 * k & 3) != (q >> AroundAt + 2 * k & 3)) apart += k < 4 ? 4 : 2;
             for (int k = 0; k < 2; k++)
                 if ((p >> WallBesideAt + k & 1) != (q >> WallBesideAt + k & 1)) apart += 2;
+            for (int k = 0; k < 3; k++)
+                if ((p >> FringeAt + k & 1) != (q >> FringeAt + k & 1)) apart += 4;
             return apart;
         }
 
@@ -288,7 +330,7 @@ namespace MinishMaker.UI
         /// True for a place of high ground that takes a tile of its own. Among clouds that is also the place beside the top of a rim:
         /// the rim goes on there with a small piece, where a hill has plain grass.
         /// </summary>
-        bool HighPlace(int p) { return HighEdge(p) || (p & 1) != 0 && (p >> WallBesideAt & 3) != 0 && Floats; }
+        bool HighPlace(int p) { return HighEdge(p) || (p & 1) != 0 && ((p >> WallBesideAt & 3) != 0 && Floats || (p >> FringeAt & 7) != 0); }
 
         /// <summary>The pattern of every place of a room of the game, or 0 where no cliff tile is needed.</summary>
         internal int[] HighPatterns(int[] tiles, int w, Dictionary<int, int> talls = null)

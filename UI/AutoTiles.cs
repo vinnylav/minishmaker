@@ -430,14 +430,17 @@ namespace MinishMaker.UI
             Func<int, int, int> act = (x, y) => x < 0 || y < 0 || x >= w || y >= h || tiles[y * w + x] < 0 || tiles[y * w + x] >= Count ? 0 : acts[tiles[y * w + x]];
             for (int i = 0; i < tiles.Length; i++) { mask[i] = -1; wall[i] = tiles[i] >= 0 && tiles[i] < Count && (sorts[tiles[i]] == Cliff || known != null && known[tiles[i]]); }
             Action<int, int, sbyte> seed = (x, y, v) => { if (x >= 0 && y >= 0 && x < w && y < h && !wall[y * w + x] && mask[y * w + x] < 0) mask[y * w + x] = v; };
+            // On Mount Crenel a row of rocks stands inside the rim, so the high ground starts one place further in.
+            Func<int, int, bool> rock = (x, y) => crenel && x >= 0 && y >= 0 && x < w && y < h && Array.IndexOf(CrenelRocks, tiles[y * w + x]) >= 0;
+            Action<int, int, int, int> up = (x, y, dx, dy) => { if (rock(x + dx, y + dy)) seed(x + 2 * dx, y + 2 * dy, 1); else seed(x + dx, y + dy, 1); };
             for (int y = 0; y < h; y++)
                 for (int x = 0; x < w; x++)
                     switch (act(x, y))
                     {
-                        case 42: seed(x, y + 1, 0); seed(x, y - 1, 1); break;
-                        case 43: seed(x, y - 1, 0); seed(x, y + 1, 1); break;
-                        case 44: seed(x + 1, y, 0); seed(x - 1, y, 1); break;
-                        case 45: seed(x - 1, y, 0); seed(x + 1, y, 1); break;
+                        case 42: seed(x, y + 1, 0); up(x, y, 0, -1); break;
+                        case 43: seed(x, y - 1, 0); up(x, y, 0, 1); break;
+                        case 44: seed(x + 1, y, 0); up(x, y, -1, 0); break;
+                        case 45: seed(x - 1, y, 0); up(x, y, 1, 0); break;
                     }
             bool any = false;
             var next = new Queue<int>();
@@ -588,6 +591,7 @@ namespace MinishMaker.UI
                             && (f.Raised ? share >= .5 : sort == Solid ? share >= .5 : sort != Ground || f.Member[t] || share >= .4);
                     if (good[t] && t != area.plain && !f.Member[t] && share >= .4) f.Ring[t] = true;
                 }
+                if (f.Raised && area.crenel) foreach (int t in CrenelRocks) if (uses[t] > 0 && !area.pink[t]) good[t] = true; // the rocks inside its rims
                 if (f.Raised)
                 {
                     // From now on the solid corners count as cliffs too.
@@ -836,6 +840,7 @@ namespace MinishMaker.UI
             var result = (int[])tiles.Clone();
             var near = new HashSet<int>();
             Terrain before = f.Raised ? MaskTerrain(old, w, h, f.Tall) : null, after = f.Raised ? MaskTerrain(mask, w, h, f.Tall) : null;
+            if (f.Raised) before.Fringe = after.Fringe = crenel;
             foreach (int i in places)
                 for (int y = Math.Max(0, i / w - (f.Raised ? f.Tall + 2 : 3)); y <= Math.Min(h - 1, i / w + 2); y++)
                     for (int x = Math.Max(0, i % w - 2); x <= Math.Min(w - 1, i % w + 2); x++) near.Add(y * w + x);
