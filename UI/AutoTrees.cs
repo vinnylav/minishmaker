@@ -243,7 +243,7 @@ namespace MinishMaker.UI
         }
 
         /// <summary>The pink that the ROM shows where an area has no tile. Some areas have it darker than others.</summary>
-        static bool StandIn(int color) { var c = Color.FromArgb(color); return c.A != 0 && c.R > 190 && c.B > 190 && c.G < 40; }
+        internal static bool StandIn(int color) { var c = Color.FromArgb(color); return c.A != 0 && c.R > 190 && c.B > 190 && c.G < 40; }
 
         static int Best(Dictionary<int, int> counts) { return counts.OrderByDescending(c => c.Value).ThenBy(c => c.Key).First().Key; }
 
