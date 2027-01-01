@@ -20,10 +20,12 @@ namespace MinishMaker.Core
     {
         public const string FileName = "mixedTilesDat.bin"; // "Dat.bin" is what packing a world looks for
         public const int Tiles = 0x800, Pictures = 1536, Half = 512;
-        const int Version = 1, UnusedType = 0x3B4;
+        const int Version = 1, OneRoom = 2, UnusedType = 0x3B4;
         const int LavaRow = 11; // the game's own lava animation changes this row of colors
 
         public int Area, From;
+        /// <summary>The only room of the area that has these tiles, or -1 for all of its rooms. Rooms of one area can have different colors.</summary>
+        public int Room = -1;
         /// <summary>The parts of the game's own list of moving pictures that still fit.</summary>
         public ushort[] Moving = new ushort[0];
         public ushort[] Colors = new ushort[256];
@@ -64,9 +66,12 @@ namespace MinishMaker.Core
             {
                 using (var r = new BinaryReader(new MemoryStream(file)))
                 {
-                    if (r.ReadUInt32() != 0x5458494D || r.ReadUInt16() != Version) throw new InvalidDataException("These tiles are from another version.");
+                    bool ours = r.ReadUInt32() == 0x5458494D;
+                    int version = r.ReadUInt16(); // a file for one room has its number as well
+                    if (!ours || version != Version && version != OneRoom) throw new InvalidDataException("These tiles are from another version.");
                     m.Area = r.ReadByte();
                     m.From = r.ReadByte();
+                    if (version == OneRoom) m.Room = r.ReadUInt16();
                     var moving = Enumerable.Range(0, 12).Select(i => r.ReadUInt16()).ToArray();
                     m.Moving = moving.TakeWhile(n => n != 0xFFFF).ToArray();
                     m.Colors = Shorts(r, 256);
@@ -87,9 +92,10 @@ namespace MinishMaker.Core
             using (var w = new BinaryWriter(s))
             {
                 w.Write(0x5458494D); // "MIXT"
-                w.Write((ushort)Version);
+                w.Write((ushort)(Room < 0 ? Version : OneRoom));
                 w.Write((byte)Area);
                 w.Write((byte)From);
+                if (Room >= 0) w.Write((ushort)Room);
                 for (int i = 0; i < 12; i++) w.Write(i < Moving.Length && i < 11 ? Moving[i] : (ushort)0xFFFF);
                 foreach (var c in Colors) w.Write(c);
                 w.Write(Picture);
@@ -101,6 +107,8 @@ namespace MinishMaker.Core
             }
             return s.ToArray();
         }
+
+        public bool IsFor(int room) { return Room < 0 || Room == room; }
 
         static ushort[] Shorts(BinaryReader r, int count) { return Enumerable.Range(0, count).Select(i => r.ReadUInt16()).ToArray(); }
 
@@ -130,7 +138,18 @@ namespace MinishMaker.Core
             public Part(string name, int to, params Block[] blocks) { Name = name; To = to; Blocks = blocks; }
         }
 
-        class Pair { public int Area, From; public int[] Moving; public bool Lava, Lid; public string Never; public Part[] Parts; }
+        class Pair
+        {
+            public int Area, From, Room = -1;
+            public int[] Moving;
+            public bool Lava, Lid;
+            /// <summary>Small leftovers of a block may go anywhere, and doors stay open: under a top tile goes what the other area has under it.</summary>
+            public bool Loose;
+            /// <summary>Colors of the other area that change, from and to, as red, green, blue.</summary>
+            public int[][] Recolor = new int[0][];
+            public string Never;
+            public Part[] Parts;
+        }
 
         const int Top = 0, Bottom = 1;
         static Block B(int first, int wide, int high) { return new Block(Bottom, first, wide, high); }
@@ -174,13 +193,45 @@ namespace MinishMaker.Core
                     new Part("furnace and doors", Bottom, B(0x3E8, 6, 8)),
                 }
             },
+            // The Mt. Crenel fairy's fountain. The raised grass of Deepwood goes on the bottom layer too, so that Link just walks up there.
+            new Pair
+            {
+                Area = 0x29, Room = 2, From = 0x48, Moving = new[] { 21, 22, 23 }, Loose = true, Never = "the big pit",
+                Recolor = new[] { new[] { 16, 18, 13, 13, 14, 9 } }, // the floor gets the color of the fountain's floor
+                Parts = new[]
+                {
+                    new Part(Own, Bottom),
+                    new Part(Own, Top),
+                    new Part("floor", Bottom, B(0x00E, 2, 1), B(0x4B0, 16, 15)),
+                    new Part("sand", Bottom, B(0x020, 8, 1)),
+                    new Part("bridge", Bottom, B(0x02D, 3, 1)),
+                    new Part("pots, blocks, switches and statues", Bottom, B(0x010, 16, 2), B(0x030, 8, 1), B(0x038, 2, 2), B(0x03A, 2, 2), B(0x03C, 2, 2), B(0x05C, 2, 2), B(0x068, 2, 3)),
+                    new Part("walls and stairs", Bottom, B(0x110, 16, 20)),
+                    new Part("more walls", Bottom, B(0x5BB, 5, 4), B(0x5F0, 16, 11)),
+                    new Part("water", Bottom, B(0x330, 16, 12)),
+                    new Part("doorways", Bottom, B(0x0C0, 16, 4), B(0x260, 16, 12)),
+                    new Part("door arches", Top, T(0x2A0, 16, 8)),
+                    new Part("shores between deep and shallow water", Bottom, B(0x6C0, 16, 11)),
+                    new Part("posts and low walls", Bottom, B(0x400, 16, 9)),
+                    new Part("holes and steps in the floor", Bottom, B(0x050, 4, 4), B(0x090, 14, 3)),
+                    new Part("raised grass", Bottom, T(0x400, 16, 9)),
+                    new Part("big leaves", Top, T(0x5B0, 16, 15)),
+                }
+            },
         };
 
-        /// <summary>The area whose tiles can be added to this one, or -1.</summary>
-        public static int PartnerOf(int area)
+        /// <summary>The area whose tiles can be added to this one, or -1. With a room: to that room.</summary>
+        public static int PartnerOf(int area, int room = -1)
+        {
+            var p = Pairs.FirstOrDefault(q => q.Area == area && (room < 0 || q.Room < 0 || q.Room == room));
+            return p == null ? -1 : p.From;
+        }
+
+        /// <summary>The only room of this area that can have mixed tiles, or -1 when all of them can.</summary>
+        public static int OnlyRoomOf(int area)
         {
             var p = Pairs.FirstOrDefault(q => q.Area == area);
-            return p == null ? -1 : p.From;
+            return p == null ? -1 : p.Room;
         }
 
         /// <summary>What one area loads, with all its parts as plain numbers.</summary>
@@ -232,6 +283,12 @@ namespace MinishMaker.Core
                     return false;
                 }
                 return true;
+            }
+
+            /// <summary>Tiles that show only the game's notes to itself, in the colors of the text boxes.</summary>
+            public bool OnlyText(int layer, int tile)
+            {
+                return Enumerable.Range(0, 4).Select(q => (int)Parts[layer][tile * 4 + q]).All(p => p >> 12 < 2 || p >> 12 == 15 || Pixels(Pic(layer, p)).All(c => c == 0));
             }
 
             static bool Pink(ushort c) { return c == 0x7C1F; }
@@ -354,7 +411,9 @@ namespace MinishMaker.Core
             var pair = Pairs.First(p => p.Area == area);
             var mine = new Source(own);
             var theirs = new Source(from);
-            var m = new MixedTiles { Area = area, From = pair.From };
+            foreach (var c in pair.Recolor)
+                for (int i = 32; i < 240; i++) if (theirs.Colors[i] == (c[0] | c[1] << 5 | c[2] << 10)) theirs.Colors[i] = (ushort)(c[3] | c[4] << 5 | c[5] << 10);
+            var m = new MixedTiles { Area = area, From = pair.From, Room = pair.Room };
             var space = new Space();
             var rows = new Rows { Closed = pair.Lava ? LavaRow : -1 };
             var taken = new HashSet<int> { 0, Half }; // these stay empty, for places without a tile
@@ -364,8 +423,12 @@ namespace MinishMaker.Core
             for (int i = 0; i < 5; i++) { rows.Colors[32 + i] = mine.Colors[32 + i]; rows.Used[32 + i] = true; }
 
             // Pictures that the game moves stay where they are.
-            var moving = new Dictionary<int, int>(); // picture to its part of the list
-            var places = new Dictionary<int, int[]> { { 20, new[] { 0x5400, 4 } }, { 24, new[] { 0x5600, 16 } }, { 25, new[] { 0x5800, 12 } }, { 27, new[] { 0x5A00, 16 } }, { 0, new[] { 0x2C00, 5 } } };
+            var moving = new[] { new Dictionary<int, int>(), new Dictionary<int, int>() }; // by whose they are: picture to its part of the list
+            var places = new Dictionary<int, int[]>
+            {
+                { 20, new[] { 0x5400, 4 } }, { 24, new[] { 0x5600, 16 } }, { 25, new[] { 0x5800, 12 } }, { 27, new[] { 0x5A00, 16 } }, { 0, new[] { 0x2C00, 5 } },
+                { 21, new[] { 0x5400, 4, 0x5B40, 6, 0x5720, 7 } }, { 22, new[] { 0x54C0, 19, 0x5800, 12 } }, { 23, new[] { 0x5980, 14 } }, // Deepwood's water
+            };
             var keep = new[] { new HashSet<int>(), new HashSet<int>() };
             for (int layer = 0; layer < 2; layer++)
             {
@@ -379,11 +442,12 @@ namespace MinishMaker.Core
             }
             foreach (int n in pair.Moving)
             {
-                int start = places[n][0] / 32, count = places[n][1];
-                Func<int, int, bool> uses = (layer, t) => Enumerable.Range(0, 4).Any(q => { int p = mine.Pic(layer, mine.Parts[layer][t * 4 + q]); return p >= start && p < start + count; });
-                if (!Enumerable.Range(0, 2).Any(layer => Enumerable.Range(1, Tiles - 1).Any(t => !mine.Empty(layer, t) && uses(layer, t)))) continue;
+                int who = pair.Loose ? 1 : 0;
+                var of = who == 0 ? mine : theirs;
+                var pics = Enumerable.Range(0, places[n].Length / 2).SelectMany(k => Enumerable.Range(places[n][k * 2] / 32, places[n][k * 2 + 1])).ToList();
+                if (!Enumerable.Range(0, 2).Any(layer => Enumerable.Range(1, Tiles - 1).Any(t => !of.Empty(layer, t) && Enumerable.Range(0, 4).Any(q => pics.Contains(of.Pic(layer, of.Parts[layer][t * 4 + q])))))) continue;
                 m.Moving = m.Moving.Concat(new[] { (ushort)n }).ToArray();
-                for (int i = start; i < start + count; i++) { moving[i] = n; taken.Add(i); Buffer.BlockCopy(mine.Picture, i * 32, m.Picture, i * 32, 32); }
+                foreach (int i in pics) { moving[who][i] = n; taken.Add(i); Buffer.BlockCopy(of.Picture, i * 32, m.Picture, i * 32, 32); }
             }
             foreach (int t in taken) space.Free[t / Half]--;
 
@@ -408,12 +472,19 @@ namespace MinishMaker.Core
             foreach (var b in pair.Parts.SelectMany(p => p.Blocks)) theirTiles[b.Layer].AddRange(In(b).Where(t => !theirs.Empty(b.Layer, t)));
             var theirRows = Join(colorsOf(theirs, Top, theirTiles[Top]), colorsOf(theirs, Bottom, theirTiles[Bottom]));
             bool lavaFromThem = pair.Lava && pair.From == 0x51;
+            // Pictures that move keep the places of their colors, and may use others of the row later on.
+            foreach (int row in Enumerable.Range(0, 2).SelectMany(layer => theirTiles[layer].SelectMany(t => Enumerable.Range(0, 4).Select(q => (int)theirs.Parts[layer][t * 4 + q]).Where(p => moving[1].ContainsKey(theirs.Pic(layer, p))))).Select(p => p >> 12).Where(r => r >= 2 && r < 15).Distinct().ToList())
+            {
+                theirRows[row] = Enumerable.Range(1, 15).ToDictionary(c => c, c => theirs.Colors[row * 16 + c]);
+                homes[1][row] = rows.Put(theirRows[row], true);
+            }
             if (lavaFromThem) homes[1][LavaRow] = rows.Put(theirRows[LavaRow], true, LavaRow);
             foreach (var r in ownRows.OrderByDescending(r => r.Value.Count))
             {
                 if (r.Value.Count == 0) { homes[0][r.Key] = Tuple.Create(r.Key, new int[16]); continue; }
                 bool few = r.Value.Count <= 4;
-                homes[0][r.Key] = (few ? rows.Put(r.Value, false) : null) ?? (r.Key == LavaRow && lavaFromThem ? null : rows.Put(r.Value, false, r.Key)) ?? rows.Put(r.Value, true) ?? rows.Put(r.Value, false);
+                homes[0][r.Key] = (few ? rows.Put(r.Value, false) : pair.Loose ? rows.Put(r.Value, false, 2) : null) ?? // the first row has ten free places
+                    (r.Key == LavaRow && lavaFromThem ? null : rows.Put(r.Value, false, r.Key)) ?? rows.Put(r.Value, true) ?? rows.Put(r.Value, false);
                 if (homes[0][r.Key] == null) throw new InvalidOperationException("There are not enough colors for this area's own tiles.");
             }
             var weight = new Dictionary<int, int>();
@@ -428,7 +499,8 @@ namespace MinishMaker.Core
                 var s = who == 0 ? mine : theirs;
                 int pic = s.Pic(layer, part), row = part >> 12, turn = part >> 10 & 3;
                 var p = s.Pixels(pic);
-                if (who == 0 && moving.ContainsKey(pic) && p.Any(c => c > 0)) return Tuple.Create("=" + pic, homes[0].ContainsKey(row) ? homes[0][row].Item1 << 12 | turn << 10 : part & 0xFC00);
+                if (moving[who].ContainsKey(pic) && p.Any(c => c > 0) && (who == 0 || homes[1].ContainsKey(row) && homes[1][row] != null))
+                    return Tuple.Create("=" + pic, homes[who].ContainsKey(row) ? homes[who][row].Item1 << 12 | turn << 10 : part & 0xFC00);
                 if (p.All(c => c == 0)) return Tuple.Create("", 0);
                 int newRow = row;
                 if (row >= 2 && row < 15)
@@ -443,7 +515,7 @@ namespace MinishMaker.Core
                     newRow = home.Item1;
                     p = p.Select(c => (byte)home.Item2[c]).ToArray();
                 }
-                else if (who == 1) return null; // the colors of the text boxes
+                else if (who == 1) return pair.Loose ? Tuple.Create("", 0) : null; // the colors of the text boxes
                 int flip;
                 var same = Same(p, out flip);
                 return Tuple.Create(same, newRow << 12 | (turn ^ flip) << 10);
@@ -453,6 +525,7 @@ namespace MinishMaker.Core
             {
                 var s = who == 0 ? mine : theirs;
                 var q = Enumerable.Range(0, 4).Select(i => quarter(who, layer, s.Parts[layer][tile * 4 + i])).ToArray();
+                if (who == 1 && pair.Loose && q.All(x => x != null && x.Item1 == "")) return false;
                 if (q.Any(x => x == null) || !space.Add(to, q.Select(x => x.Item1).Where(x => x != "" && x[0] != '='))) return false;
                 looks[to][number] = q;
                 m.Types[to][number] = who == 1 && to == Bottom && PutsUp(s.Types[layer][tile]) ? LowFloor : s.Types[layer][tile];
@@ -475,6 +548,9 @@ namespace MinishMaker.Core
             }).ToArray();
             var open = Enumerable.Range(0, 2).Select(layer => Enumerable.Range(0, Tiles).Select(t => t > 0 && !keep[layer].Contains(t) && mine.Empty(layer, t) && !(firsts[layer].ContainsValue(t) && mine.Types[layer][t] != UnusedType)).ToArray()).ToArray();
             var end = Enumerable.Range(0, 2).Select(layer => (Enumerable.Range(0, Tiles).Last(t => mine.Types[layer][t] != 0xFFFF) + 16) / 16).ToArray();
+            Dictionary<int, Dictionary<int, int>> below = null;
+            var inUse = pair.Loose ? InUse(pair.From, out below) : null;
+            var spare = new List<int[]>(); // what the other area has but never uses gets what is left
             foreach (var part in pair.Parts)
             {
                 int all = 0, done = 0;
@@ -484,13 +560,15 @@ namespace MinishMaker.Core
                     if (done < all) m.Report.Add((all - done) + " of this room's own " + (part.To == Top ? "top" : "bottom") + " tiles that the original room never uses and you have not drawn");
                     continue;
                 }
-                foreach (var whole in part.Blocks)
-                    foreach (var b in Pieces(whole))
+                var line = new Queue<Tuple<Block, bool>>(part.Blocks.SelectMany(Pieces).Select(b => Tuple.Create(b, true)));
+                    while (line.Count > 0)
                     {
-                        var tiles = In(b).Select(t => theirs.Empty(b.Layer, t) ? -1 : t).ToArray();
+                        var b = line.Peek().Item1;
+                        bool whole = line.Dequeue().Item2;
+                        var tiles = In(b).Select(t => theirs.Empty(b.Layer, t) || pair.Loose && (theirs.OnlyText(b.Layer, t) || !inUse[b.Layer].Contains(t)) ? -1 : t).ToArray();
                         int count = tiles.Count(t => t >= 0);
                         if (count == 0) continue;
-                        all += count;
+                        if (whole) all += count;
                         Func<int, int, bool> fits = (at, i) =>
                         {
                             int t = tiles[i], n = at + i / b.Wide * 16 + i % b.Wide, first;
@@ -503,11 +581,17 @@ namespace MinishMaker.Core
                             for (int x = 0; x + b.Wide <= 16 && spot < 0; x++) if (Enumerable.Range(0, tiles.Length).All(i => fits(row * 16 + x, i))) spot = row * 16 + x;
                             if (spot >= 0) break;
                         }
+                        if (spot < 0 && pair.Loose && b.Wide * b.High > 1) foreach (var half in Halves(b)) line.Enqueue(Tuple.Create(half, false));
                         if (spot < 0) continue;
                         for (int i = 0; i < tiles.Length; i++)
                         {
                             int n = spot + i / b.Wide * 16 + i % b.Wide;
-                            if (tiles[i] < 0) continue;
+                            if (tiles[i] < 0)
+                            {
+                                int t = b.First + i / b.Wide * 16 + i % b.Wide;
+                                if (pair.Loose && !theirs.Empty(b.Layer, t) && !theirs.OnlyText(b.Layer, t) && !inUse[b.Layer].Contains(t)) spare.Add(new[] { part.To, n, b.Layer, t });
+                                continue;
+                            }
                             if (!add(1, b.Layer, tiles[i], part.To, n)) continue;
                             open[part.To][n] = false;
                             done++;
@@ -516,8 +600,15 @@ namespace MinishMaker.Core
                 if (done < all) m.Report.Add(part.Name + (done == 0 ? "" : " (" + (all - done) + " of " + all + " tiles)"));
             }
 
+            foreach (var s in spare)
+            {
+                int first;
+                if (!open[s[0]][s[1]] || firsts[s[0]].TryGetValue(theirs.Types[s[2]][s[3]], out first) && first > s[1] || !add(1, s[2], s[3], s[0], s[1])) continue;
+                open[s[0]][s[1]] = false;
+            }
+            if (pair.Loose) PutUnder(m, below);
             // Something solid or hot on the top layer needs the same on the bottom one, because that is where Link walks.
-            if (!pair.Lid) foreach (var group in Enumerable.Range(1, Tiles - 1).Where(t => m.Origin[Top][t] != 0 && NeedsUnder(m.Types[Top][t])).GroupBy(t => m.Types[Top][t]).ToList())
+            if (!pair.Lid) foreach (var group in Enumerable.Range(1, Tiles - 1).Where(t => m.Origin[Top][t] != 0 && m.Under[t] == 0 && NeedsUnder(m.Types[Top][t])).GroupBy(t => m.Types[Top][t]).ToList())
             {
                 int first;
                 firsts[Bottom].TryGetValue(group.Key, out first);
@@ -584,6 +675,51 @@ namespace MinishMaker.Core
         }
 
         static IEnumerable<int> In(Block b) { return Enumerable.Range(0, b.Wide * b.High).Select(i => b.First + i / b.Wide * 16 + i % b.Wide); }
+
+        static IEnumerable<Block> Halves(Block b)
+        {
+            int high = b.High / 2, wide = b.Wide / 2;
+            if (b.High > 1) return new[] { new Block(b.Layer, b.First, b.Wide, high), new Block(b.Layer, b.First + high * 16, b.Wide, b.High - high) };
+            return new[] { new Block(b.Layer, b.First, wide, 1), new Block(b.Layer, b.First + wide, b.Wide - wide, 1) };
+        }
+
+        /// <summary>The tiles that an area's original rooms use, by layer, and how often each bottom tile lies under each top one.</summary>
+        static HashSet<int>[] InUse(int from, out Dictionary<int, Dictionary<int, int>> below)
+        {
+            var used = new[] { new HashSet<int>(), new HashSet<int>() };
+            below = new Dictionary<int, Dictionary<int, int>>();
+            foreach (var r in MapManager.Instance.MapAreas.Where(a => a.Index == from).SelectMany(a => a.Rooms).Where(r => !ROM.Instance.IsNew(from, r.Index)))
+            {
+                MinishMaker.Core.Room room;
+                try { room = MinishMaker.Core.Room.Original(from, r.Index); }
+                catch (Exception) { continue; } // some rooms in the list can't be read
+                if (room.GroundIsPicture) continue;
+                for (int i = 0; i < room.roomSize.X * room.roomSize.Y; i++)
+                {
+                    int top = room.Bg1Exists ? room.GetTileData(1, i * 2) : 0, bottom = room.Bg2Exists ? room.GetTileData(2, i * 2) : 0, n;
+                    used[Top].Add(top);
+                    used[Bottom].Add(bottom);
+                    if (top <= 0 || top >= Tiles || bottom <= 0 || bottom >= Tiles) continue;
+                    if (!below.ContainsKey(top)) below[top] = new Dictionary<int, int>();
+                    below[top].TryGetValue(bottom, out n);
+                    below[top][bottom] = n + 1;
+                }
+            }
+            return used;
+        }
+
+        /// <summary>Under each added top tile goes what the other area mostly has under it, so that Link can walk through a door but not through its frame.</summary>
+        static void PutUnder(MixedTiles m, Dictionary<int, Dictionary<int, int>> below)
+        {
+            var now = new Dictionary<int, int>();
+            for (int t = 1; t < Tiles; t++) if (m.Origin[Bottom][t] > 0 && m.Origin[Bottom][t] < 0x1000) now[m.Origin[Bottom][t] - 1] = t;
+            for (int t = 1; t < Tiles; t++)
+            {
+                int o = m.Origin[Top][t], n;
+                if (o < 0x1000 || o >= 0x2000 || !NeedsUnder(m.Types[Top][t]) || !below.ContainsKey((o & 0xFFF) - 1)) continue;
+                if (now.TryGetValue(below[(o & 0xFFF) - 1].OrderByDescending(k => k.Value).First().Key, out n)) m.Under[t] = (ushort)n;
+            }
+        }
 
         /// <summary>High blocks are cut, so that they find a place.</summary>
         static IEnumerable<Block> Pieces(Block b)

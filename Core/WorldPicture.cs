@@ -132,7 +132,7 @@ namespace MinishMaker.Core
         class Painter
         {
             public byte[] Rom;
-            public Func<int, MixedTiles> MixOf;
+            public Func<int, int, MixedTiles> MixOf;
             readonly Dictionary<string, float[][][]> areas = new Dictionary<string, float[][][]>();
 
             /// <summary>For the ground and the top: red, green, blue and how much of it is covered, by tile * 4 + quarter.</summary>
@@ -141,7 +141,9 @@ namespace MinishMaker.Core
                 Func<int, int> address = at => (int)(WorldBuild.U32(Rom, at) - 0x8000000);
                 int variant = WorldBuild.U16(Rom, address(WorldBuild.RoomHeaders + area * 4) + room * 10 + 8);
                 float[][][] found;
-                if (areas.TryGetValue(area + " " + variant, out found)) return found;
+                var mix = MixOf(area, room);
+                string key = area + " " + variant + (mix == null ? "" : " mixed");
+                if (areas.TryGetValue(key, out found)) return found;
                 var vram = new byte[0x10000];
                 var colors = new float[256][];
                 for (int i = 0; i < 256; i++) colors[i] = new float[3];
@@ -165,7 +167,6 @@ namespace MinishMaker.Core
                 }
                 found = new float[2][][];
                 var tiles = new List<KeyValuePair<int, byte[]>>();
-                var mix = MixOf(area);
                 if (mix != null)
                 {
                     Buffer.BlockCopy(mix.Picture, 0, vram, 0, mix.Picture.Length);
@@ -198,7 +199,7 @@ namespace MinishMaker.Core
                         found[layer][i] = sum;
                     }
                 }
-                return areas[area + " " + variant] = found;
+                return areas[key] = found;
             }
 
             public void Room(BuiltRoom m, Rectangle to, float[][] image, int width)

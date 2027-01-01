@@ -53,10 +53,17 @@ namespace MinishMaker.Core
             return mix;
         }
 
+        /// <summary>The mixed tiles that this room shows, or null.</summary>
+        public MixedTiles MixOf(int area, int room)
+        {
+            var mix = MixOf(area);
+            return mix != null && mix.IsFor(room) ? mix : null;
+        }
+
         public void SetMix(int area, MixedTiles mix)
         {
             mixes[area] = mix;
-            foreach (var room in MapAreas.Where(a => a.Index == area).SelectMany(a => a.Rooms)) room.UseMix(area, mix);
+            foreach (var room in MapAreas.Where(a => a.Index == area).SelectMany(a => a.Rooms)) room.UseMix(area, mix != null && mix.IsFor(room.Index) ? mix : null);
         }
 
         public MapManager()
@@ -65,6 +72,19 @@ namespace MinishMaker.Core
 
             RegenerateMapList();
         }
+
+        public bool HasRoom(int area, int room) { return MapAreas.Any(a => a.Index == area && a.Rooms.Any(r => r.Index == room)); }
+
+        /// <summary>Lists a room that was just made, see Project.AddRoom.</summary>
+        internal Room AddRoom(int area, int index)
+        {
+            var rooms = MapAreas.Single(a => a.Index == area).Rooms;
+            var room = new Room(index);
+            rooms.Insert(rooms.Count(r => r.Index < index), room);
+            return room;
+        }
+
+        internal void RemoveRoom(int area, int index) { MapAreas.Single(a => a.Index == area).Rooms.RemoveAll(r => r.Index == index); }
 
         public Room FindRoom(int areaIndex, int roomIndex)
         {

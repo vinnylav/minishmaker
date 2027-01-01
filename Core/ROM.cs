@@ -10,6 +10,8 @@ namespace MinishMaker.Core
         public readonly string path;
 
         public readonly byte[] romData;
+        /// <summary>The ROM without the project's new rooms, see NewRooms.</summary>
+        public readonly byte[] plain;
         public readonly Reader reader;
 
         public RegionVersion version { get; private set; } = RegionVersion.None;
@@ -31,12 +33,19 @@ namespace MinishMaker.Core
                 smallData.CopyTo(romData, 0);
             }
 
+            plain = (byte[])romData.Clone();
             Stream stream = Stream.Synchronized(new MemoryStream(romData));
             reader = new Reader(stream);
             Debug.WriteLine("Read " + stream.Length + " bytes.");
 
             SetupRom();
         }
+
+        /// <summary>Whether the original game doesn't have this room.</summary>
+        public bool IsNew(int area, int room) { return room >= NewRooms.Count(plain, area); }
+
+        /// <summary>Reads the project's new rooms again.</summary>
+        public void FindNewRooms(string project) { NewRooms.AddTo(romData, plain, project); }
 
         public void WriteData(int newSource, long pointerAddress, byte[] data, DataType type, long size = 0)
         {

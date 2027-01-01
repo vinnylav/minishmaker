@@ -16,7 +16,7 @@ namespace MinishMaker.Core
     static class WorldFile
     {
         public const int MaxThings = 2048;
-        const int Place = 0xE80000, Version = 7, MostRom = 0x2000000;
+        const int Place = 0xE80000, Version = 9, MostRom = 0x2000000;
         const uint Rom = 0x8000000;
 
         [Flags]
@@ -32,7 +32,9 @@ namespace MinishMaker.Core
         public static Made Make(string folder, WorldLayout layout, byte[] rom, Func<int, string> name, int play = -1, Point? spot = null, bool everything = false, int phase = 1)
         {
             var game = Ready(rom);
-            var world = new WorldBuild(folder, layout, rom, name, play, spot, phase);
+            var known = (byte[])rom.Clone();
+            NewRooms.AddTo(known, rom, folder);
+            var world = new WorldBuild(folder, layout, known, name, play, spot, phase);
             var way = Way.File;
             if (world.Cap != null) way |= Way.HasCap;
             if (world.Pool >= 0) way |= Way.HasPool;
@@ -44,14 +46,20 @@ namespace MinishMaker.Core
                 if (everything) way |= Way.WithEverything;
                 else if (world.Cap != null && (world.Cap[0] << 8 | world.Cap[1]) != play) way |= Way.WithCap;
             }
-            var block = Block(world, WorldPicture.Draw(world, rom), way, game, play < 0 ? 0 : world.StartRoom.Views.Where(v => v.Phase == phase).Select(v => v.When).FirstOrDefault());
-            if (Place + block.Length > MostRom) throw new InvalidOperationException("The world is too large for one game: it needs " + (Place + block.Length >> 20) + " MB of the " + (MostRom >> 20) + " MB there are.");
+            var block = Block(world, WorldPicture.Draw(world, known), way, game, play < 0 ? 0 : world.StartRoom.Views.Where(v => v.Phase == phase).Select(v => v.When).FirstOrDefault());
+            // After the world come the longer lists of rooms for areas with new ones.
+            var tables = Enumerable.Range(0, 4).Select(i => (int)(WorldBuild.U32(game, Place + 24 + i * 4) - Rom)).ToArray();
+            var patches = new List<KeyValuePair<int, uint>>();
+            block = block.Concat(new byte[-block.Length & 15]).ToArray();
+            block = block.Concat(NewRooms.ForGame(game, new NewRooms.Tables { Headers = tables[0], Maps = tables[1], Contents = tables[2], Exits = tables[3] }, rom, folder, Place + block.Length, patches)).ToArray();
+            if (Place + block.Length > MostRom) throw new InvalidOperationException("The world is too large for one game: it needs " + ((Place + block.Length >> 20) + 1) + " MB of the " + (MostRom >> 20) + " MB there are.");
             int size = game.Length;
             while (size < Place + block.Length) size *= 2;
             var made = new byte[size];
             Buffer.BlockCopy(game, 0, made, 0, Place);
             for (int i = Place + block.Length; i < size; i++) made[i] = 0xFF;
             Buffer.BlockCopy(block, 0, made, Place, block.Length);
+            foreach (var p in patches) Buffer.BlockCopy(BitConverter.GetBytes(p.Value), 0, made, p.Key, 4);
             return new Made { Game = made, Notes = world.Notes, Start = world.At(world.StartRoom.Key, world.Start.X, world.Start.Y) };
         }
 
@@ -119,11 +127,11 @@ namespace MinishMaker.Core
             uint textList = at();
             o.U32(lines);
 
-            // The areas with tiles of two areas together. A row without a picture ends the list.
-            var mixes = world.Rooms.Values.Select(m => m.Area).Distinct().OrderBy(a => a).Select(world.MixOf).Where(m => m != null).Select(m =>
+            // The areas with tiles of two areas together, or just one room of them (its number + 1 is the second byte). A row without a picture ends the list.
+            var mixes = world.Rooms.Values.Select(m => m.Area).Distinct().OrderBy(a => a).Select(a => world.MixOf(a)).Where(m => m != null && world.Rooms.Values.Any(r => r.Area == m.Area && m.IsFor(r.Room))).Select(m =>
             {
                 Func<byte[], uint> put = b => { uint a = at(); o.Raw(b); return a; };
-                return new[] { (uint)m.Area, put(m.Picture), put(MixedTiles.Bytes(m.Colors).Skip(64).Take(13 * 32).ToArray()), put(MixedTiles.Bytes(m.Parts[1])), put(MixedTiles.Bytes(m.Parts[0])),
+                return new[] { (uint)(m.Area | m.Room + 1 << 8), put(m.Picture), put(MixedTiles.Bytes(m.Colors).Skip(64).Take(13 * 32).ToArray()), put(MixedTiles.Bytes(m.Parts[1])), put(MixedTiles.Bytes(m.Parts[0])),
                     put(MixedTiles.Bytes(m.Types[1])), put(MixedTiles.Bytes(m.Types[0])), put(MixedTiles.Bytes(m.Moving.Concat(new ushort[] { 0xFFFF }).ToArray())) };
             }).ToList();
             uint mixList = at();

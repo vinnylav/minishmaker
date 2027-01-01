@@ -86,6 +86,7 @@ namespace MinishMaker.UI
             SetUpUpdating();
             SetUpBackups();
             SetUpShell();
+            SetUpNewRooms();
             WindowPlaces.Remember(this, "main");
             EnableEditor(false);
             UpdateWindowTitle();
@@ -484,6 +485,7 @@ namespace MinishMaker.UI
             objectPlacementToolStripButton.Enabled = enabled;
             warpToolStripButton.Enabled = enabled;
             ShellEnabled(enabled);
+            newRoomButton.Enabled = enabled;
             BackupsEnabled(enabled);
         }
 

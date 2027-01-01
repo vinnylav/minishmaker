@@ -645,7 +645,8 @@ namespace MinishMaker.Core
             switch (type)
             {
                 case DataType.roomMetaData:
-                    retAddr = roomMetaDataTableLoc;
+                    // An area with new rooms has a longer list elsewhere. File > Build takes the original rooms' rows from the old one.
+                    retAddr = ROM.Instance.IsNew(areaIndex, roomIndex) ? roomMetaDataTableLoc : NewRooms.OriginalRow(ROM.Instance.plain, areaIndex, roomIndex, false);
                     break;
 
                 case DataType.bg1TileSet:
@@ -746,7 +747,7 @@ namespace MinishMaker.Core
                     int areaWarpTableAddr = r.ReadAddr(areaWarpTableAddrLoc);
 
                     int roomWarpTableAddrLoc = areaWarpTableAddr + (roomIndex << 2);
-                    retAddr = roomWarpTableAddrLoc;
+                    retAddr = ROM.Instance.IsNew(areaIndex, roomIndex) ? roomWarpTableAddrLoc : NewRooms.OriginalRow(ROM.Instance.plain, areaIndex, roomIndex, true);
                     break;
 
                 default:
