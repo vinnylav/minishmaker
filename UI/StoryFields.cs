@@ -393,11 +393,19 @@ namespace MinishMaker.UI
 
         public static readonly Field[] Start =
         {
-            Field.Pick("start", "Starts", Field.Pairs("", "When a character, sign or spot starts it", "enter", "When Link comes into the room")),
+            Field.Pick("start", "Starts", Field.Pairs("", "When a character, sign or spot starts it", "enter", "When Link comes into the room", "game", "When a new game starts, before all else")),
             Field.Tick("again", "Plays every time, not just once"),
             Field.Signal("when", "Only if this signal is on", AboutSignals),
             Field.Signal("unless", "Not once this signal is on", AboutSignals),
         };
+
+        /// <summary>The same for a cutscene that opens a new game.</summary>
+        public static IEnumerable<Field> Opening()
+        {
+            yield return Start[0];
+            yield return Field.Note("This is the very first thing in a new game, and never plays again after that. It plays in the room where the game starts.");
+            yield return Field.Tick("dark", "Black until a step fades it in", "Nothing shows at first, not even for a moment. Add the step \"Fade\", back from black, when the room should appear.");
+        }
 
         static string Of(IEnumerable<Field> fields, string key, WorldLayout.Settings set) { var f = fields.First(q => q.Key == key); return f.NameOf(set[key]); }
 

@@ -621,8 +621,15 @@ namespace MinishMaker.Core
             {
                 int key = WorldBuild.KeyOf(s.Room);
                 var where = "Cutscene " + s.Name;
-                int seen = s.Set["again"] == "1" ? 0 : Signal("scene@" + s.Room + ":" + s.Name);
-                Scenes.Add(new[] { key >> 8, key & 0xFF, s.Set["start"] == "enter" ? 1 : 0, 0, Signal(s.Set["when"]), Signal(s.Set["unless"]), seen, Steps.Count });
+                bool opens = s.Set["start"] == "game";
+                int seen = s.Set["again"] == "1" && !opens ? 0 : Signal("scene@" + s.Room + ":" + s.Name);
+                if (opens && key != world.StartRoom.Key)
+                {
+                    // Trying out another room is no reason to speak up.
+                    if (world.Layout.StartId != s.Room) Note(where, "it opens a new game, but the game starts in another room");
+                    opens = false;
+                }
+                Scenes.Add(new[] { key >> 8, key & 0xFF, opens ? 2 : s.Set["start"] == "enter" ? 1 : 0, opens && s.Set["dark"] == "1" ? 1 : 0, Signal(s.Set["when"]), Signal(s.Set["unless"]), seen, Steps.Count });
                 foreach (var step in s.Steps)
                 {
                     int op = Array.IndexOf(StepNames, step.What);
@@ -756,7 +763,7 @@ namespace MinishMaker.Core
                     inside = false;
                 }
                 if (e[3] != 0 && !inside) continue;
-                var row = new[] { e[0] >> 8, e[0] & 0xFF, e[1], e[2], e[3] != 0 ? 2 : inside ? 1 : 0, 0, x, y };
+                var row = new[] { e[0] >> 8, e[0] & 0xFF, e[1], e[2], e[3] != 0 ? 2 : inside ? 1 : 0, Number(o["camera"], -1) < 0 ? 0 : o["camera"] == "0" ? 0xFF : Math.Min(254, Number(o["camera"], 0)), x, y };
                 Originals.Add(row);
                 if (e[3] != 0) copies[s.Key] = row;
             }

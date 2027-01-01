@@ -21,6 +21,7 @@ namespace MinishMaker.UI
             public WorldLayout.Settings Values = new WorldLayout.Settings();
             public Action<string, string> Change = (key, value) => { };
             public Action<Point> Move; // null if it can't be moved
+            public string Also = ""; // what else the move did, to say so
             public Action<Point> Duplicate; // null if there can be only one
             public Action Remove;
             public string RemoveText = "Remove it";
@@ -50,7 +51,8 @@ namespace MinishMaker.UI
                     found.Add(new MapMark
                     {
                         Key = "start", Name = "The start", Text = "S", Color = Color.DeepSkyBlue, Move = to => board.StartAt(area, room, to),
-                        Fields = { Field.Note("A new game starts here.") }
+                        Fields = { Field.Note("A new game starts here.") },
+                        More = { new KeyValuePair<string, Action>("Cutscene that opens the game", OpeningScene) }
                     });
                 foreach (var l in Enumerable.Reverse(board.LinksAt(area, room, t))) found.Add(LinkMark(l));
                 var thing = board.ThingAt(area, room, t);
@@ -198,6 +200,7 @@ namespace MinishMaker.UI
                 int x = at.X + (to.X - t.X) * 16, y = at.Y + (to.Y - t.Y) * 16;
                 x = Math.Max(0, Math.Min(currentRoom.roomSize.X * 16 - 1, x));
                 y = Math.Max(0, Math.Min(currentRoom.roomSize.Y * 16 - 1, y));
+                mark.Also = isIn ? "" : " It is in your game now.";
                 edit("move" + x + "," + y, s => { s["x"] = x.ToString(); s["y"] = y.ToString(); s["in"] = "1"; });
             };
             mark.Duplicate = to =>
@@ -215,6 +218,9 @@ namespace MinishMaker.UI
             mark.Values["in"] = isIn ? "1" : "";
             mark.Fields.Add(Field.Note(copy ? "This is a copy of something from the original game." : "This is from the original game. " + (isIn ? "A filled circle is in your game." : "A hollow circle is not in your game.")));
             if (!copy) mark.Fields.Add(Field.Tick("in", "In my game"));
+            mark.Fields.AddRange(AboutFields(o, isIn));
+            var set = World == null ? null : World.PeekOwn(id, o.List, o.Slot);
+            mark.Values["camera"] = set == null ? "" : set["camera"];
             if (o.Kind == 'P')
             {
                 mark.Fields.Add(Field.Note("Characters keep their original words and habits, and some only show up at a certain point of the original story."));
@@ -245,6 +251,7 @@ namespace MinishMaker.UI
             {
                 if (key == ItemSpots.Never) { edit("never", s => s[key] = value); return; }
                 if (key == "in") { put(value == "1"); return; }
+                if (key == "camera") { edit("camera", s => s["camera"] = value); return; }
                 if (value == "") return;
                 var place = Inside(at);
                 Free(place);
@@ -388,7 +395,7 @@ namespace MinishMaker.UI
             mark.Move(to);
             mapGridBox.SelectedIndex = to.Y * currentRoom.roomSize.X + to.X;
             if (placeButton.Checked) ShowMark(mark.Key, to);
-            statusText.Text = mark.Name + " moved to column " + (to.X + 1) + ", row " + (to.Y + 1) + ".";
+            statusText.Text = mark.Name + " moved to column " + (to.X + 1) + ", row " + (to.Y + 1) + "." + mark.Also;
         }
 
         /// <summary>Waits for a click on the map. Away means that it may be in another room.</summary>
