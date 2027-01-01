@@ -25,7 +25,7 @@ Selecting many rooms (World window): use Box select or Lasso select, or hold Shi
 - World window: clicking a room hides every line but its own. Hollow E, O and P circles show what the original rooms have, on the board and the drawing map.
 - "Show collision" (under Show, on the drawing map and the World board) tints blocked tiles, water, holes and one-way ledges.
 - Drawing map: brush sizes ([ and ]), a paint bucket (Shift replaces everywhere), box select, copy, cut, paste, delete, undo and redo.
-- Drawing map: the Climbable brush. Paint over any wall and Link can climb it in the game. Its picture stays the same.
+- Drawing map: the Climbable brush. Paint over any wall and Link can climb it in the game. Its picture stays the same. Link turns to the wall he climbs, whichever way it faces.
 - Drawing map: move the tile panel to the left, the right or its own window (drag its top bar, or View > Tile panel), and resize it and the room list by their edges.
 - Every number box: the up and down keys change the value, and Shift makes bigger steps.
 - "Place things": drag anything you placed to another tile to move it. A click without dragging shows its properties. Fixed: clicking the drawing map with no tile under the mouse could crash.

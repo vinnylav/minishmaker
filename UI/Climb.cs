@@ -18,7 +18,7 @@ namespace MinishMaker.UI
             climbButton = new ToolStripButton("Climbable")
             {
                 CheckOnClick = true, DisplayStyle = ToolStripItemDisplayStyle.Text,
-                ToolTipText = "Paint over a wall so that Link can climb it. It turns green, and its picture stays the same.\nStart on a green tile to take marks away. The brush size works here too."
+                ToolTipText = "Paint over a wall so that Link can climb it. It turns green, and its picture stays the same.\nIn the game Link turns to the wall, whichever way it faces.\nStart on a green tile to take marks away. The brush size works here too."
             };
             climbButton.CheckedChanged += (s, e) =>
             {
