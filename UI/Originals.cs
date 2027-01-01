@@ -32,8 +32,7 @@ namespace MinishMaker.UI
             if (world == null) return false;
             var own = world.PeekOwn(room, List, Slot);
             if (own != null && own["in"] != "") return own["in"] == "1";
-            WorldLayout.Settings setup;
-            return world.Setups.TryGetValue(room, out setup) && setup["keep"] == "1";
+            return WorldDungeons.Keeps(world, room);
         }
 
         /// <summary>Whether its mark was hidden. What is in the built game always shows.</summary>

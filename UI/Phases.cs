@@ -137,6 +137,7 @@ namespace MinishMaker.UI
         {
             var all = World.SetupOf(HereId).Copy();
             all["phase"] = currentRoom.Phase.ToString();
+            all["keep"] = WorldDungeons.Keeps(World, HereId) ? "1" : "";
             foreach (int n in World.PhasesOf(HereId).Skip(1))
                 foreach (var key in new[] { "when", "wait" }) all[key + ":" + n] = World.PhaseOf(HereId, n)[key];
             return all;

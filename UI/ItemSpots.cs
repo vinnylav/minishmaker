@@ -43,7 +43,7 @@ namespace MinishMaker.UI
         void MatchChests() { ChestNumbers.Match(currentArea, currentRoom.Index, currentRoom.GetChestData(), OriginalChests(currentArea, currentRoom.Index)); }
 
         /// <summary>Whether the chests of the open room are in the player's game, and not only in the original one.</summary>
-        bool ChestsInGame { get { return Project.Instance.IsChanged(currentArea, currentRoom.Index, DataType.chestData) || World != null && World.Setups.ContainsKey(HereId) && World.Setups[HereId]["keep"] == "1"; } }
+        bool ChestsInGame { get { return Project.Instance.IsChanged(currentArea, currentRoom.Index, DataType.chestData) || World != null && WorldDungeons.Keeps(World, HereId); } }
 
         /// <summary>For the chest editor, where a place is typed.</summary>
         internal void ChestMoved(int from, int to)

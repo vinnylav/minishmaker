@@ -78,8 +78,7 @@ namespace MinishMaker.Core
         /// <summary>Whether a room can't leave the game's own group: what it keeps of the original game looks for its flags there.</summary>
         public static bool Stays(WorldLayout layout, string room)
         {
-            WorldLayout.Settings s;
-            return layout.Setups.TryGetValue(room, out s) && s["keep"] == "1" || layout.Own.Any(o => o.Key.StartsWith(room + "|") && o.Value["in"] == "1");
+            return WorldDungeons.Keeps(layout, room) || layout.Own.Any(o => o.Key.StartsWith(room + "|") && o.Value["in"] == "1");
         }
 
         public static int NumberOf(byte[] rom, int area) { return rom[AreaInfo + area * 4 + 2]; }

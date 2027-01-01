@@ -784,13 +784,16 @@ namespace MinishMaker.Core
         {
             var dungeons = NumberDungeons();
             int dungeon;
-            foreach (var s in world.Layout.Setups.Where(s => s.Value.Any).OrderBy(s => WorldBuild.KeyOf(s.Key)))
+            var setups = world.Layout.Setups.Where(s => s.Value.Any).ToDictionary(s => s.Key, s => s.Value);
+            foreach (var kept in world.Rooms.Values.Where(r => r.Keep).Select(r => WorldBuild.IdOf(r.Key)))
+                if (!setups.ContainsKey(kept)) setups[kept] = new WorldLayout.Settings();
+            foreach (var s in setups.OrderBy(s => WorldBuild.KeyOf(s.Key)))
             {
                 BuiltRoom m;
                 int key = WorldBuild.KeyOf(s.Key);
                 if (!world.Rooms.TryGetValue(key, out m)) continue;
                 var o = s.Value;
-                Rooms.Add(new[] { m.Area, m.Room, Look(WorldTables.Music, o["music"], 0xFF), o["keep"] == "1" ? m.OwnChests ? 2 : 1 : 0,
+                Rooms.Add(new[] { m.Area, m.Room, Look(WorldTables.Music, o["music"], 0xFF), m.Keep ? m.OwnChests ? 2 : 1 : 0,
                     o["light"] == "" || o["light"] == "100" ? 0xFFFF : Number(o["light"], 100) * 256 / 100, Signal(o["beaten"]), dungeons.TryGetValue(s.Key, out dungeon) ? dungeon : 0,
                     o["sky"] == "yes" ? 1 : o["sky"] == "no" ? 2 : 0, Look(WorldTables.Music, o["nightmusic"], 0xFF),
                     Look(Climates, o["climate"], 0) | Look(Climates, o["nightclimate"], 0) << 4,
