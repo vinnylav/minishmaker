@@ -20,6 +20,9 @@ namespace MinishMaker.UI
         readonly ToolStripButton[] stepButtons = new ToolStripButton[3];
         int hillSteps = 1; // how many levels a stroke with a cliff tile draws
         ToolStripButton bucketEdges;
+        ToolStripLabel layerLabel;
+        ToolStripDropDownButton sizeList, layerList; // in place of the buttons, where the window is too narrow for those
+        bool trailFits;
         readonly ToolStripButton[] wallButtons = new ToolStripButton[4];
         readonly List<ToolStripButton> sizeButtons = new List<ToolStripButton>();
         readonly List<ToolStripItem> selectOptions = new List<ToolStripItem>(), autoOptions = new List<ToolStripItem>(), stampOptions = new List<ToolStripItem>();
@@ -166,6 +169,15 @@ namespace MinishMaker.UI
             Func<string, string, ToolStripLabel> name = (text, tip) => { var l = new ToolStripLabel(text) { Margin = new Padding(10, 1, 0, 2), ToolTipText = tip }; optionBar.Items.Add(l); return l; };
             SetUpDrawList();
             optionBar.Items.Add(pickedLook = new ToolStripLabel("Tile:") { TextImageRelation = TextImageRelation.TextBeforeImage, ImageScaling = ToolStripItemImageScaling.None, Margin = new Padding(0, 1, 4, 2), ToolTipText = "The picked tile. Pick another one in the list on the right, or right-click one on the map." });
+            sizeList = new ToolStripDropDownButton("Size") { DisplayStyle = ToolStripItemDisplayStyle.Text, Visible = false, ToolTipText = "How many tiles wide the brush is. The [ and ] keys change it too." };
+            sizeList.DropDownItems.Add(""); // or it would not open
+            sizeList.DropDownOpening += (s, e) =>
+            {
+                sizeList.DropDownItems.Clear();
+                if (trailFits) sizeList.DropDownItems.Add(Same(thinOption, () => { thin = true; TellAuto(); }));
+                for (int i = 0; i < BrushSizes.Length; i++) { int n = BrushSizes[i]; sizeList.DropDownItems.Add(Same(sizeButtons[i], () => PickSize(n))); }
+            };
+            optionBar.Items.Add(sizeList);
             sizeLabel = name("Size:", "How many tiles wide the brush is. The [ and ] keys change it too.");
             thinOption = option("Trail", "The thinnest path or brook, one tile wide with both of its edges. It runs along the lines between the tiles.\nA number goes back to a square brush.", null);
             thinOption.Click += (s, e) => { thin = !thin; TellAuto(); };
@@ -173,7 +185,7 @@ namespace MinishMaker.UI
             {
                 int n = size;
                 sizeButtons.Add(option(n.ToString(), n + " by " + n + " tiles. The [ and ] keys change it too.", null));
-                sizeButtons.Last().Click += (s, e) => { if (ThinPicked) thin = false; SetBrush(n); TellPicked(); };
+                sizeButtons.Last().Click += (s, e) => PickSize(n);
             }
             fillLabel = name("Fill:", "What a click changes");
             for (int i = 0; i < 2; i++)
@@ -244,7 +256,12 @@ namespace MinishMaker.UI
                 layerButtons[i] = option(names[i], (i == 2 ? "Shows both layers" : "Shows only the " + names[i].ToLower() + " layer") + " of the room. Copying and stamps take what shows. (Ctrl + " + (i + 1) + ")", () => UpdateViewLayer(view));
                 layerButtons[i].Alignment = ToolStripItemAlignment.Right;
             }
-            optionBar.Items.Add(new ToolStripLabel("Layers:") { Alignment = ToolStripItemAlignment.Right });
+            optionBar.Items.Add(layerLabel = new ToolStripLabel("Layers:") { Alignment = ToolStripItemAlignment.Right });
+            layerList = new ToolStripDropDownButton("Layers") { DisplayStyle = ToolStripItemDisplayStyle.Text, Alignment = ToolStripItemAlignment.Right, Visible = false, ToolTipText = "Which layers of the room show. Copying and stamps take what shows." };
+            for (int i = 0; i < 3; i++) { var view = views[i]; layerList.DropDownItems.Add(Same(layerButtons[i], () => { if (currentRoom != null) UpdateViewLayer(view); })); }
+            optionBar.Items.Add(layerList);
+            int wide = 0;
+            optionBar.SizeChanged += (s, e) => { if (optionBar.Width != wide) { wide = optionBar.Width; SyncTools(); } };
             Controls.Add(hintBar = new HintBar());
             Controls.Add(optionBar);
         }
@@ -306,8 +323,45 @@ namespace MinishMaker.UI
             ShowReanalyzed(tool);
             foreach (var b in stampOptions) b.Visible = tool == stampButton;
             ShowRoughOptions(tool == roughMapButton);
+            trailFits = trail;
+            FitOptions();
             optionBar.ResumeLayout(true);
             ShowHint(tool);
+        }
+
+        void PickSize(int size)
+        {
+            if (ThinPicked) thin = false;
+            SetBrush(size);
+            TellPicked();
+        }
+
+        /// <summary>A menu item for a button that is hidden. It can't press the button, because hidden ones can't be pressed.</summary>
+        static ToolStripMenuItem Same(ToolStripButton b, Action act)
+        {
+            return new ToolStripMenuItem(b.Text, null, (s, e) => act()) { Checked = b.Checked, Enabled = b.Enabled, ToolTipText = b.ToolTipText };
+        }
+
+        /// <summary>In a narrow window, the layers and then the sizes become lists, and the name of the tool goes, which the strip on the left shows too.</summary>
+        void FitOptions()
+        {
+            toolName.Visible = layerLabel.Visible = true;
+            foreach (var b in layerButtons) b.Visible = true;
+            layerList.Visible = sizeList.Visible = false;
+            Func<bool> fits = () => optionBar.Items.Cast<ToolStripItem>().Where(i => i.Available).Sum(i => i.GetPreferredSize(Size.Empty).Width + i.Margin.Horizontal) + optionBar.Padding.Horizontal + 8 <= optionBar.Width;
+            if (fits()) return;
+            layerLabel.Visible = false;
+            foreach (var b in layerButtons) b.Visible = false;
+            layerList.Visible = true;
+            layerList.Text = "Layers: " + layerButtons[viewLayer == ViewLayer.Top ? 0 : viewLayer == ViewLayer.Bottom ? 1 : 2].Text;
+            if (fits()) return;
+            toolName.Visible = false;
+            if (fits() || !sizeLabel.Available) return;
+            var on = trailFits && thin ? thinOption : sizeButtons.FirstOrDefault(b => b.Checked);
+            sizeLabel.Visible = thinOption.Visible = false;
+            foreach (var b in sizeButtons) b.Visible = false;
+            sizeList.Visible = true;
+            sizeList.Text = "Size: " + (on == null ? "" : on.Text);
         }
 
         /// <summary>The picked tile changed, or something that decides what it draws.</summary>
@@ -337,6 +391,8 @@ namespace MinishMaker.UI
             layerButtons[0].Checked = viewLayer == ViewLayer.Top;
             layerButtons[1].Checked = viewLayer == ViewLayer.Bottom;
             layerButtons[2].Checked = viewLayer == ViewLayer.Both;
+            for (int i = 0; i < 3; i++) ((ToolStripMenuItem)layerList.DropDownItems[i]).Checked = layerButtons[i].Checked;
+            layerList.Text = "Layers: " + layerButtons.First(b => b.Checked).Text;
         }
 
         // ---- the panel on the right: tiles, things, the room and its cutscenes
