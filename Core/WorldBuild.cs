@@ -522,6 +522,9 @@ namespace MinishMaker.Core
             return o.ToArray();
         }
 
+        /// <summary>What the tiles of walls do that rise down the screen, or to the left or right. Link gets off those at another side.</summary>
+        static readonly int[] RisesElsewhere = { 43, 44, 45, 65, 66, 67 };
+
         void ClimbWalls()
         {
             foreach (var climb in Layout.Climb)
@@ -540,7 +543,10 @@ namespace MinishMaker.Core
                         int n = 1;
                         while (marked.Contains(new Point(t.X, t.Y + n))) n++;
                         bool top = t.Y > 0 && open(new Point(t.X, t.Y - 1));
-                        if (!top) stuck++;
+                        int tile = (floor == 2 ? m.Bg2 : m.Bg1)[t.Y * m.W + t.X];
+                        var types = Types(m.Area, m.Room, floor);
+                        int act = types != null && tile < types.Length && types[tile] < 1396 ? rom[TileActs + types[tile]] : 0;
+                        if (!top && Array.IndexOf(RisesElsewhere, act) < 0) stuck++;
                         own.Climb.Add(new[] { floor == 2 ? 1 : 2, t.X, t.Y, n, top ? 1 : 0, own.Phases.Count > 0 ? m.Bit : 0 });
                     }
                     if (stuck > 0 && m == own) Notes.Add(name(key) + ": " + stuck + " climbable columns have no open ground at the top, so Link can only climb back down.");
