@@ -193,6 +193,7 @@
         PegasusBoots = 0x15,
         FireRod = 0x16,
         Ocarina = 0x17,
+        OrbBlue = 0x19, // the Lodestone in our game
         Bottle1 = 0x1C,
         Bottle2 = 0x1D,
         Bottle3 = 0x1E,

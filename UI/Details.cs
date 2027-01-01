@@ -669,14 +669,14 @@ namespace MinishMaker.UI
             return found.Values.ToArray();
         }
 
-        static readonly string[] Sized = { "door", "key-door", "boss-door", "spot", "warmth", "block", "platform" };
+        static readonly string[] Sized = { "door", "key-door", "boss-door", "spot", "warmth", "block", "platform", "metal" };
 
         /// <summary>The tiles that a gate or a spot covers, or an empty box.</summary>
         public static Rectangle AreaOf(Core.WorldLayout.PlacedThing t)
         {
             if (t.Name == "great-fairy") return new Rectangle(t.X - 1, t.Y + 3, 3, 2);
             if (t.Name == "light") { var size = WorldStory.LightSize(t.Set); return size[0] * size[1] == 1 ? Rectangle.Empty : new Rectangle(t.X, t.Y, size[0], size[1]); }
-            if (!Sized.Contains(t.Name)) return Rectangle.Empty;
+            if (!Sized.Contains(t.Name) || (t.Name == "metal" && t.Set["shape"] == "chest")) return Rectangle.Empty;
             int w, h;
             if (!int.TryParse(t.Set["w"], out w) && t.Name == "platform") w = 2;
             if (!int.TryParse(t.Set["h"], out h) && t.Name == "platform") h = 2;
