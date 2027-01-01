@@ -199,6 +199,11 @@ static class PlayTest
         string wall = new string('#', 76), left = "#" + new string('#', 72) + "~~#";
         New(); Room("01-00", 0, 0, wall + "/#S." + lake + "~~#/" + left + "/#.a" + lake + "~~#/" + wall, "a=bow");
         Walk("a lake too wide even with flippers", "the bow*the Rime Lily*isn't anywhere");
+        string sea = new string('~', 50);
+        New(); Room("01-00", 0, 0, new string('#', 57) + "/#S.." + sea + "a.#/" + new string('#', 57), "a=bow");
+        Walk("a lake a little too wide", "the bow*he needs the flippers");
+        world.Things.Add(new WorldLayout.PlacedThing { Room = "01-00", Name = "breath-seed", X = 2, Y = 1 });
+        Walk("the same lake, with a Breath Seed");
         New(); Room("01-00", 0, 0, "##########/#Sgoooo.a#/##########", "a=bow", "g=glider");
         Walk("a glide over holes");
         New(); Room("01-00", 0, 0, "####################/#Sgoooooooooooooo.a#/####################", "a=bow", "g=glider");

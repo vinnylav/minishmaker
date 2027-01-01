@@ -195,6 +195,7 @@
         Ocarina = 0x17,
         RimeLily = 0x18, // the original game has a debug item here
         OrbBlue = 0x19, // the Lodestone in our game
+        OrbRed = 0x1A, // and the Breath Seed
         Bottle1 = 0x1C,
         Bottle2 = 0x1D,
         Bottle3 = 0x1E,
