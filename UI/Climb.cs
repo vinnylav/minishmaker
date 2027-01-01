@@ -18,7 +18,7 @@ namespace MinishMaker.UI
             climbButton = new ToolStripButton("Climbable")
             {
                 CheckOnClick = true, DisplayStyle = ToolStripItemDisplayStyle.Text,
-                ToolTipText = "Paint over a wall so that Link can climb it. It turns green, and its picture stays the same.\nIn the game Link turns to the wall, whichever way it faces.\nStart on a green tile to take marks away. The brush size works here too."
+                ToolTipText = "Marks walls that Link can climb. Their picture stays the same.\nIn the game Link turns to the wall, whichever way it faces."
             };
             climbButton.CheckedChanged += (s, e) =>
             {
@@ -28,9 +28,9 @@ namespace MinishMaker.UI
                     StopPasting();
                     collisionButton.Checked = collisionItems[2].Checked = true;
                     if (currentRoom != null) Board();
-                    statusText.Text = "Paint over a wall, up to the ground above it. Start on a mark to take marks away.";
+                    statusText.Text = "";
                 }
-                else statusText.Text = "Drawing is on.";
+                else statusText.Text = "";
                 mapGridBox.Invalidate();
             };
             foreach (var other in new[] { placeButton, bucketButton, selectButton })

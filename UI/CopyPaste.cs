@@ -45,7 +45,7 @@ namespace MinishMaker.UI
             selectButton = new ToolStripButton("Select")
             {
                 CheckOnClick = true, DisplayStyle = ToolStripItemDisplayStyle.Text,
-                ToolTipText = "Drag a box on the map. Then copy (Ctrl + C), cut (Ctrl + X), or delete (Del).\nCtrl + A selects the whole room, and Esc clears the selection."
+                ToolTipText = "Picks out a piece of the map, to copy, move, delete or save as a stamp"
             };
             selectButton.CheckedChanged += (s, e) =>
             {
@@ -53,13 +53,13 @@ namespace MinishMaker.UI
                 {
                     placeButton.Checked = bucketButton.Checked = false;
                     StopPasting();
-                    statusText.Text = "Drag a box on the map to select tiles.";
+                    statusText.Text = "";
                 }
                 else
                 {
                     selecting = false;
                     selection = Rectangle.Empty;
-                    statusText.Text = "Drawing is on.";
+                    statusText.Text = "";
                 }
                 mapGridBox.Invalidate();
             };

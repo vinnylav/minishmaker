@@ -143,7 +143,7 @@ namespace MinishMaker.UI
 
     public partial class MainWindow
     {
-        /// <summary>"Learn from this": the selected patch shows Auto edges how its ground should look.</summary>
+        /// <summary>"Teach Auto brush": the selected patch shows Auto edges how its ground should look.</summary>
         void LearnFromSelection()
         {
             if (!NeedSelection()) return;
@@ -168,7 +168,7 @@ namespace MinishMaker.UI
                 {
                     own.Remove(lesson);
                     AutoLesson.Save(own);
-                    statusText.Text = "This patch can't be learned: Auto edges knows no ground like it in this area.";
+                    statusText.Text = "This patch can't be learned: the Auto brush knows no ground like it in this area.";
                     return;
                 }
                 // Ready to try it out.
@@ -178,8 +178,8 @@ namespace MinishMaker.UI
                 autoButton.Checked = true;
                 wallHeight = 0; // a hill is drawn with the wall that the lesson shows
                 TellAuto();
-                statusText.Text = lesson.IsHill ? "Learned. Draw a hill with this tile now, and its cliffs and wall look like that one. \"Forget the last lesson\" takes it back."
-                    : "Learned. Draw with this tile now, and its edges look like that patch. \"Forget the last lesson\" takes it back.";
+                statusText.Text = lesson.IsHill ? "Learned. Draw a hill with this tile now, and its cliffs and wall look like that one. Teach > \"Forget the last lesson\" takes it back."
+                    : "Learned. Draw with this tile now, and its edges look like that patch. Teach > \"Forget the last lesson\" takes it back.";
             }
             finally { Cursor = was; }
         }
@@ -196,7 +196,7 @@ namespace MinishMaker.UI
         void StartTeaching()
         {
             selectButton.Checked = true;
-            statusText.Text = "Drag a box around a finished patch, with some ground around it. Then press \"Learn from this\".";
+            statusText.Text = "Drag a box around a finished patch, with some ground around it. Then press \"Teach Auto brush\" above.";
         }
     }
 }

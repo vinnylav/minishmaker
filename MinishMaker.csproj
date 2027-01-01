@@ -158,6 +158,7 @@
     <Compile Include="UI\AutoTiles.cs" />
     <Compile Include="UI\Shell.cs" />
     <Compile Include="UI\Theme.cs" />
+    <Compile Include="UI\ToolHints.cs" />
     <Compile Include="UI\ThingList.cs" />
     <Compile Include="UI\WorldLook.cs" />
     <Compile Include="UI\AutoBrush.cs" />

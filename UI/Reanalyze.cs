@@ -10,28 +10,30 @@ using MinishMaker.Properties;
 namespace MinishMaker.UI
 {
     /// <summary>
-    /// "Reanalyze" in the options of Auto edges, and in the Edit menu: looks at the whole room as a rough drawing and puts its edges right
+    /// "Reanalyze" in the options of the Auto brush, and in the Edit menu: looks at the whole room as a rough drawing and puts its edges right
     /// with Auto edges as it is today, in one step that Ctrl + Z takes back. Each room remembers which Auto edges it was last reanalyzed with:
     /// its number (AutoTiles.Generation), the release and build of the app, and when. That is kept in AutoTiles.txt in the project folder.
     /// </summary>
     public partial class MainWindow
     {
         const string ReanalyzedFile = "AutoTiles.txt";
-        ToolStripButton reanalyzeOption, redoAllOption;
-        ToolStripLabel reanalyzedLabel;
+        ToolStripDropDownButton reanalyzeList;
+        ToolStripMenuItem reanalyzeOption, redoAllOption, reanalyzedLabel;
         ToolStripMenuItem reanalyzeMenuItem, redoAllMenuItem;
         Dictionary<string, string[]> reanalyzed; // by room: the number of Auto edges, the release, the build, and when, as UTC times yyyyMMddHHmm
         string reanalyzedFor;
 
-        void SetUpReanalyze(Func<string, string, Action, ToolStripButton> option)
+        void SetUpReanalyze()
         {
             string tip = "Looks at the whole room as a rough drawing: where the water is, where the paths run, where the ground is high, where trees stand, and in a cave where the floors and walls are.\nEdges and pieces of trees that are missing or do not fit are drawn as Auto edges draws them today. The shapes stay, and so do bridges, houses and whatever else you placed.\nCtrl + Z takes it back in one step.";
             string all = "The stronger Reanalyze: every edge, tree and cave wall that Auto edges can draw is picked again, also where what is there already fits.\nUse it to bring a room that was drawn with older auto tiles up to today's. Hand-picked edge pieces are lost; bridges, houses and the middles of things stay.\nCtrl + Z takes it back in one step.";
-            reanalyzeOption = option("Reanalyze", tip, () => Reanalyze(false));
-            reanalyzeOption.Margin = new Padding(10, 1, 0, 2);
-            autoOptions.Add(reanalyzeOption);
-            autoOptions.Add(redoAllOption = option("Redo it all", all, () => Reanalyze(true)));
-            optionBar.Items.Add(reanalyzedLabel = new ToolStripLabel("") { Margin = new Padding(2, 1, 0, 2) });
+            reanalyzeList = new ToolStripDropDownButton("Reanalyze") { DisplayStyle = ToolStripItemDisplayStyle.Text, ToolTipText = "Goes over the whole room at once and puts right what the Auto brush can draw: edges, trees and cave walls. Your shapes stay." };
+            reanalyzeList.DropDownItems.Add(reanalyzeOption = new ToolStripMenuItem("Fix only what doesn't fit", null, (s, e) => Reanalyze(false)) { ToolTipText = tip });
+            reanalyzeList.DropDownItems.Add(redoAllOption = new ToolStripMenuItem("Redo it all: every edge, tree and cave wall", null, (s, e) => Reanalyze(true)) { ToolTipText = all });
+            reanalyzeList.DropDownItems.Add(new ToolStripSeparator());
+            reanalyzeList.DropDownItems.Add(reanalyzedLabel = new ToolStripMenuItem("") { Enabled = false });
+            optionBar.Items.Add(reanalyzeList);
+            autoOptions.Add(reanalyzeList);
             reanalyzeMenuItem = new ToolStripMenuItem("Reanalyze This Room With Auto Edges", null, (s, e) => Reanalyze(false)) { ToolTipText = tip };
             editToolStripMenuItem.DropDownItems.Add(reanalyzeMenuItem);
             redoAllMenuItem = new ToolStripMenuItem("Redo All Auto Edges In This Room", null, (s, e) => Reanalyze(true)) { ToolTipText = all };
@@ -41,13 +43,13 @@ namespace MinishMaker.UI
 
         void ShowReanalyzed(ToolStripButton tool)
         {
-            reanalyzedLabel.Visible = tool == autoButton && currentRoom != null;
-            if (!reanalyzedLabel.Visible) return;
+            reanalyzeOption.Enabled = redoAllOption.Enabled = currentRoom != null && !ShowsOriginal && HasLayer(2);
+            if (tool != autoButton || currentRoom == null) return;
             var last = LastReanalyzed();
             string now = "auto tiles " + AutoTiles.Generation + ", " + BuildName(AssemblyInfo.GetGitTag(), Updater.ThisBuild.ToString(CultureInfo.InvariantCulture));
             if (last == null)
             {
-                reanalyzedLabel.Text = "Not reanalyzed yet";
+                reanalyzedLabel.Text = "This room was not reanalyzed yet";
                 reanalyzedLabel.ToolTipText = "This room was never reanalyzed. This app has " + now + ".";
                 return;
             }
@@ -147,7 +149,7 @@ namespace MinishMaker.UI
             SyncTools();
         }
 
-        /// <summary>For tests: the words under the Reanalyze button.</summary>
+        /// <summary>For tests: the last line of the Reanalyze list.</summary>
         internal string ReanalyzedText { get { return reanalyzedLabel.Text + "|" + reanalyzedLabel.ToolTipText; } }
     }
 }

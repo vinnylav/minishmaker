@@ -9,19 +9,20 @@ using MinishMaker.Core;
 namespace MinishMaker.UI
 {
     /// <summary>
-    /// "Land" in Auto edges: what is drawn is a kind of land, a floor or the walls, and the tiles follow (see AutoLand).
+    /// "Floors and walls" of the Auto brush (the code calls it land): what is drawn is a kind of land, a floor or the walls, and the tiles follow (see AutoLand).
     /// Around the brush lies a ring: tiles in it may change to meet what was drawn, and nothing further out does.
     /// </summary>
     public partial class MainWindow
     {
+        const int SampleSize = 32; // the pictures in the list of what to draw
         static readonly int[] LandRings = { 0, 1, 2, 3, 4, 6 };
-        bool land;               // the Land switch
+        bool land;               // "Floors and walls" is picked, not "Paths and water"
         int landAround = 3;      // how many tiles around the brush may change
         int edgeAround = 1;      // the same for a path, water or other ground with edges: 1 puts its edge around the brush, 0 keeps it under the brush
         readonly HashSet<int> insideCells = new HashSet<int>(); // what a stroke went over, while its edge is kept under the brush
-        ToolStripButton landOption;
+        ToolStripButton landOption, edgesOption;
         ToolStripDropDownButton landKinds;
-        ToolStripLabel landRingLabel;
+        ToolStripLabel landRingLabel, landLabel;
         readonly List<ToolStripButton> landRings = new List<ToolStripButton>();
         AutoLand autoLand;       // set while a stroke shapes land
         AutoLand.Kind landKind;
@@ -29,23 +30,30 @@ namespace MinishMaker.UI
         /// <summary>True if strokes shape land now: the switch is on, with the Auto edges tool or a bucket that fills with edges.</summary>
         bool LandOn { get { return land && AutoOn; } }
 
-        void SetUpLandOptions(Func<string, string, Action, ToolStripButton> option)
+        /// <summary>The list of what the Auto brush can draw in this room, which is the first thing to pick.</summary>
+        void SetUpDrawList()
+        {
+            landKinds = new ToolStripDropDownButton("Draw") { DisplayStyle = ToolStripItemDisplayStyle.ImageAndText, ImageScaling = ToolStripItemImageScaling.None, ToolTipText = "Everything that the Auto brush can draw in this room, each with a picture.\nClicking a tile in the list on the right, or right-clicking one on the map, picks it too." };
+            landKinds.DropDownOpening += (s, e) => ListLandKinds();
+            optionBar.Items.Add(landKinds);
+        }
+
+        void SetUpLandOptions(Func<string, string, Action, ToolStripButton> option, Func<string, string, ToolStripLabel> name)
         {
             land = Theme.Setting("land") == "1";
             int ring;
             if (int.TryParse(Theme.Setting("landring"), out ring) && LandRings.Contains(ring)) landAround = ring;
             if (Theme.Setting("edgering") == "0") edgeAround = 0;
-            landOption = option("Land", "On: you draw the lay of the land, a floor or the walls, and the tiles follow: edges, corners and what lies behind them.\nPick a floor or wall tile, or choose one under \"Draw\". Off: the picked tile draws its own edges, as before.\nOut of doors the land is ground, paths, water, high ground and trees: \"Draw\" lists all that the area has, and each draws with its own edges.", null);
-            landOption.Click += (s, e) => { land = !land; Theme.Keep("land", land ? "1" : "0"); TellAuto(); };
-            landKinds = new ToolStripDropDownButton("Draw") { DisplayStyle = ToolStripItemDisplayStyle.Text, ToolTipText = "What Auto edges can draw here, each with a picture: the paths, water, high ground and trees of this area, or in a cave or room with Land on its floors and walls.\nPicking one picks a tile of it." };
-            landKinds.DropDownOpening += (s, e) => ListLandKinds();
-            optionBar.Items.Add(landKinds);
-            optionBar.Items.Add(landRingLabel = new ToolStripLabel("Change around:") { Margin = new Padding(10, 1, 0, 2), ToolTipText = "How many tiles around the brush may change to meet what you draw. Nothing further out changes." });
+            landLabel = name("Shape:", "What a stroke shapes in this cave or room");
+            landOption = option("Floors and walls", "You carve the room itself: draw where the floor goes or where solid wall goes, and all the wall tiles around it follow.", null);
+            landOption.Click += (s, e) => { SetLand(true); TellAuto(); };
+            edgesOption = option("Paths and water", "You draw something on the floor, such as a path or a pool. It gets its own edges, and the room around it stays.", null);
+            edgesOption.Click += (s, e) => { SetLand(false); TellAuto(); };
+            landRingLabel = name("Edges:", "");
             foreach (int n in LandRings)
             {
                 int tiles = n;
-                var b = option(n.ToString(), n == 0 ? "Only the tiles under the brush change: the edge of what you draw lies under the brush.\nWhat a stroke cuts through, such as water under a path, still gets its own edge where it was cut."
-                    : "Tiles up to " + n + " away from the brush may change to meet what you draw. The outer box shows how far that is.", null);
+                var b = option(n.ToString(), "", null);
                 b.Click += (s, e) =>
                 {
                     if (LandShapes) { landAround = tiles; Theme.Keep("landring", tiles.ToString()); }
@@ -56,24 +64,48 @@ namespace MinishMaker.UI
             }
         }
 
+        void SetLand(bool on)
+        {
+            land = on;
+            Theme.Keep("land", on ? "1" : "0");
+        }
+
+        /// <summary>True if the open room has floors and walls that the Auto brush can shape. Out of doors, and where the game shows too little, it has none.</summary>
+        bool LandFits
+        {
+            get
+            {
+                if (currentRoom == null || !HasLayer(2)) return false;
+                var was = Cursor;
+                Cursor = Cursors.WaitCursor; // the first time in an area, it reads all of its rooms
+                try { return AutoLand.For(currentArea, currentRoom).Works; }
+                finally { Cursor = was; }
+            }
+        }
+
         void ShowLandOptions(ToolStripButton tool)
         {
-            bool can = tool == autoButton || tool == bucketButton && bucketAuto;
-            landOption.Visible = can;
+            bool can = tool == autoButton || tool == bucketButton && bucketAuto, fits = can && LandFits;
+            landLabel.Visible = landOption.Visible = edgesOption.Visible = fits;
             landOption.Checked = land;
-            AutoLand l = null;
-            AutoLand.Kind kind = null;
-            bool shapes = can && PickedLand(out l, out kind);
-            bool edges = !shapes && tool == autoButton && EdgeRingFits;
-            landKinds.Visible = tool == autoButton || shapes;
-            landKinds.Text = shapes ? "Draw: " + kind.Name : can && LandOutdoors && PickedName() != null ? "Draw: " + PickedName() : "Draw";
+            edgesOption.Checked = !land;
+            bool shapes = fits && LandShapes, edges = !shapes && tool == autoButton && EdgeRingFits && !ThinPicked;
+            landKinds.Visible = can;
+            landKinds.Text = "Draw: " + (can && selectedTileData >= 0 ? PickedName() ?? "this tile only" : "choose...");
             landRingLabel.Visible = shapes || edges;
-            // A path or water has an edge one tile wide, so its ring is 0 or 1. Land can change further out.
-            foreach (var b in landRings)
+            landRingLabel.Text = shapes ? "Blend:" : "Edges:";
+            landRingLabel.ToolTipText = shapes ? "How many tiles around the brush may change, so that what you draw joins what is there. Nothing further out changes." : "Where the edge of what you draw goes";
+            // A path or water has an edge one tile wide, which lies around the brush or under it. Land can change further out.
+            for (int i = 0; i < landRings.Count; i++)
             {
-                int n = LandRings[landRings.IndexOf(b)];
+                int n = LandRings[i];
+                var b = landRings[i];
                 b.Visible = shapes || edges && n <= 1;
                 b.Checked = n == (shapes ? landAround : edgeAround);
+                b.Text = shapes || n > 1 ? n.ToString() : n == 0 ? "Inside brush" : "Around brush";
+                b.ToolTipText = !shapes ? (n == 0 ? "What you draw, with its edge, is exactly as wide as the brush.\nWhat a stroke cuts through, such as water under a path, still gets its own edge where it was cut."
+                        : "The brush is filled whole, and the edge goes one tile around it. The dashed box shows how far that is.")
+                    : n == 0 ? "Only the tiles under the brush change." : "Tiles up to " + n + " away from the brush may change, so that what you draw joins what is there. The dashed box shows how far that is.";
             }
         }
 
@@ -137,46 +169,70 @@ namespace MinishMaker.UI
             return kind != null;
         }
 
-        /// <summary>True if Land is on here but can do nothing with the picked tile. Then the words say so, and the tile draws as it would with Land off.</summary>
-        bool LandIdle(out string why)
-        {
-            why = null;
-            AutoLand l;
-            AutoLand.Kind kind;
-            if (!LandOn || currentRoom == null || PickedLand(out l, out kind)) return false;
-            if (l != null && l.Outdoors)
-            {
-                // Out of doors the land is what the other tools of Auto edges draw, so a tile of those is land.
-                if (PickedAnything()) return false;
-                why = "Land: this tile is no ground, path, water, high ground or tree, so it is drawn as it is. Choose what to draw under \"Draw\" above.";
-                return true;
-            }
-            why = l == null || !l.Works ? "Land: the rooms of the game show no walls and floors to learn from here, so this tile draws as it does with Land off."
-                : "Land: this tile is not a floor or a wall. Pick one, or choose under \"Draw\" above.";
-            return true;
-        }
-
-        /// <summary>True with Land on in an area out of doors, where the land is ground, paths, water, high ground and trees.</summary>
-        bool LandOutdoors
-        {
-            get
-            {
-                if (!LandOn || currentRoom == null || !HasLayer(2)) return false;
-                var l = AutoLand.For(currentArea, currentRoom);
-                return l.Outdoors;
-            }
-        }
-
-        /// <summary>What the picked tile draws out of doors, by name. Null if it draws nothing of its own.</summary>
+        /// <summary>What the picked tile draws, by name. Null if it draws nothing but itself.</summary>
         string PickedName()
         {
+            AutoLand l;
+            AutoLand.Kind kind;
+            AutoPieces pieces;
+            AutoPieces.Piece piece;
+            bool away;
+            AutoTrees trees;
+            AutoThings things;
+            AutoThings.Thing thing;
             AutoTiles auto;
             AutoTiles.Family family;
-            AutoTrees trees;
-            if (PickedTrees(out trees)) return "Trees";
+            if (PickedLand(out l, out kind)) return kind.Name;
+            if (PickedPiece(out pieces, out piece, out away)) return piece.Frame ? (away ? "Walls" : "Floor") : piece.Name;
+            if (PickedTrees(out trees)) return NameOf(trees);
+            if (!bucketButton.Checked && PickedThing(out things, out thing)) return "Whole thing";
             if (!PickedFamily(out auto, out family)) return null;
-            return family == null ? (pickedSky ? "Open sky" : "Plain ground") : NameOf(auto, family);
+            return family == null || pickedSky ? (pickedSky ? "Open sky" : "Plain ground") : NameOf(auto, family);
         }
+
+        /// <summary>A small patch of what a tile draws, with its edges, on plain ground.</summary>
+        Bitmap Sample(AutoTiles auto, AutoTiles.Family family, Bitmap tiles)
+        {
+            int inside = family.Raised || AutoTiles.IsMass(family) ? 5 : 2, w = inside + 4, show = inside + 2;
+            var ground = Enumerable.Repeat(auto.Plain, w * w).ToArray();
+            var places = new HashSet<int>(Enumerable.Range(0, w * w).Where(i => i % w >= 2 && i % w < 2 + inside && i / w >= 2 && i / w < 2 + inside));
+            auto.Pick(family, family.Fill);
+            if (family.Raised) family.Tall = family.UsualTall;
+            var drawn = auto.Draw(family, ground, w, places, false, 2 * w + 2, new HashSet<int>());
+            var image = new Bitmap(SampleSize, SampleSize);
+            using (var patch = new Bitmap(show * 16, show * 16))
+            {
+                using (var g = Graphics.FromImage(patch))
+                    for (int y = 0; y < show; y++)
+                        for (int x = 0; x < show; x++)
+                        {
+                            int t = drawn[(y + 1) * w + x + 1];
+                            if (t >= 0) g.DrawImage(tiles, new Rectangle(x * 16, y * 16, 16, 16), new Rectangle(t % 16 * 16, t / 16 * 16, 16, 16), GraphicsUnit.Pixel);
+                        }
+                using (var g = Graphics.FromImage(image))
+                {
+                    g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                    g.PixelOffsetMode = PixelOffsetMode.Half;
+                    g.DrawImage(patch, new Rectangle(0, 0, SampleSize, SampleSize), new Rectangle(0, 0, patch.Width, patch.Height), GraphicsUnit.Pixel);
+                }
+            }
+            return image;
+        }
+
+        /// <summary>True if two samples can hardly be told apart.</summary>
+        static bool Alike(Bitmap a, Bitmap b)
+        {
+            int apart = 0, count = 0;
+            for (int y = 0; y < a.Height; y += 2)
+                for (int x = 0; x < a.Width; x += 2, count++)
+                {
+                    Color p = a.GetPixel(x, y), q = b.GetPixel(x, y);
+                    if (Math.Abs(p.R - q.R) + Math.Abs(p.G - q.G) + Math.Abs(p.B - q.B) > 60) apart++;
+                }
+            return apart * 12 < count;
+        }
+
+        string NameOf(AutoTrees trees) { return AutoTrees.All(currentArea, currentRoom).Count(t => t.Any) < 2 ? "Trees" : trees.Kind == 0 ? "Trees: pines" : "Trees: round leafy"; }
 
         static string NameOf(AutoTiles auto, AutoTiles.Family f) { return f.Raised ? (auto.Floats ? "Clouds" : "High ground") : AutoTiles.IsMass(f) ? "Wall" : f.Name; }
 
@@ -188,20 +244,31 @@ namespace MinishMaker.UI
             var pictures = currentRoom.DrawTilesetImages(16, currentArea);
             Func<int, int, Bitmap> look = (layer, tile) =>
             {
-                var image = new Bitmap(32, 32);
+                var image = new Bitmap(SampleSize, SampleSize);
                 using (var g = Graphics.FromImage(image))
                 {
                     g.InterpolationMode = InterpolationMode.NearestNeighbor;
                     g.PixelOffsetMode = PixelOffsetMode.Half;
-                    g.DrawImage(pictures[layer == 1 ? 0 : 1], new Rectangle(0, 0, 32, 32), new Rectangle(tile % 16 * 16, tile / 16 * 16, 16, 16), GraphicsUnit.Pixel);
+                    g.DrawImage(pictures[layer == 1 ? 0 : 1], new Rectangle(0, 0, SampleSize, SampleSize), new Rectangle(tile % 16 * 16, tile / 16 * 16, 16, 16), GraphicsUnit.Pixel);
                 }
                 return image;
             };
-            var l = LandOn ? AutoLand.For(currentArea, currentRoom) : null;
-            if (l == null || !l.Works)
+            // In a cave, its floors and walls come first, and then what can be drawn on them. Picking one also picks the shape that goes with it.
+            bool shapes = LandFits;
+            Action<string> heading = text => landKinds.DropDownItems.Add(new ToolStripLabel(text) { Font = Theme.Bold, Margin = new Padding(2, 6, 2, 2) });
+            if (shapes)
+            {
+                heading("Floors and walls: shape the room");
+                foreach (var k in AutoLand.For(currentArea, currentRoom).Kinds)
+                {
+                    var kind = k;
+                    landKinds.DropDownItems.Add(new ToolStripMenuItem(kind.Name, look(kind.Layer, kind.Tile), (s, e) => { SetLand(true); PickLand(kind); }) { ImageScaling = ToolStripItemImageScaling.None });
+                }
+                heading("Paths and water: drawn on the floor");
+            }
+            int first = landKinds.DropDownItems.Count;
             {
                 // What the tiles of this room draw by themselves: each path, water and high ground once, under its commonest tile here.
-                if (l != null && !l.Outdoors) landKinds.DropDownItems.Add(new ToolStripMenuItem("No walls and floors to learn from here. The tiles of this room draw:") { Enabled = false });
                 var was = Cursor;
                 Cursor = Cursors.WaitCursor;
                 try
@@ -211,18 +278,20 @@ namespace MinishMaker.UI
                     var used = Enumerable.Range(0, count).Select(i => currentRoom.GetTileData(2, i * 2)).GroupBy(t => t).OrderByDescending(g => g.Count()).Select(g => g.Key).ToList();
                     var shown = new HashSet<AutoTiles.Family>();
                     Action<string, int> add = (name, tile) =>
-                        landKinds.DropDownItems.Add(new ToolStripMenuItem(name, look(2, tile), (s, e) => PickGround(tile)) { ImageScaling = ToolStripItemImageScaling.None });
+                        landKinds.DropDownItems.Add(new ToolStripMenuItem(name, look(2, tile), (s, e) => { if (shapes) SetLand(false); PickGround(tile); }) { ImageScaling = ToolStripItemImageScaling.None });
                     if (auto.Of(auto.Plain) == null) add("Plain ground", auto.Plain);
                     // First what this room uses, then all else that the area has, so that an empty room can be begun from the list:
                     // high ground and water before the paths, and of those the ones that the game's rooms use most.
                     var pink = PinkTiles.For(currentArea, currentRoom, 2);
                     var often = UsedInGame();
                     var found = new List<KeyValuePair<AutoTiles.Family, int>>();
-                    foreach (int t in used.Concat(Enumerable.Range(0, AutoTiles.Count)))
+                    var known = Enumerable.Range(0, AutoTiles.Count);
+                    if (often.Any(n => n > 0)) known = known.Where(t => often[t] > 0); // finding out what a tile draws takes time, and the others are of no use here
+                    foreach (int t in used.Concat(known))
                     {
                         if (t < 0 || t >= AutoTiles.Count || pink != null && pink[t]) continue;
                         var f = auto.Of(t);
-                        if (f == null || !shown.Add(f)) continue;
+                        if (f == null || f.Raised && HasLayer(1) && !currentRoom.TopIsPicture && AutoTrees.Picked(currentArea, currentRoom, 2, t) != null || !shown.Add(f)) continue; // a trunk on a cliff would draw trees
                         int show = f.Raised || AutoTiles.IsMass(f) ? t : f.Fill;
                         if (show < 0 || show >= AutoTiles.Count || pink != null && pink[show]) continue;
                         found.Add(new KeyValuePair<AutoTiles.Family, int>(f, show));
@@ -230,10 +299,19 @@ namespace MinishMaker.UI
                     var here = new HashSet<int>(used);
                     Func<KeyValuePair<AutoTiles.Family, int>, bool> special = v => v.Key.Raised || AutoTiles.IsMass(v.Key) || v.Key.Name != "Path" && v.Key.Name != "Floor";
                     int paths = 0;
+                    var looks = new List<KeyValuePair<string, Bitmap>>();
+                    var listed = new HashSet<int>();
                     foreach (var v in found.OrderBy(v => here.Contains(v.Value) ? 0 : special(v) ? 1 : 2).ThenByDescending(v => often[v.Value]))
                     {
                         if (!here.Contains(v.Value) && !special(v) && (often[v.Value] < 8 || ++paths > 8)) continue; // a path that the game hardly lays is a find of no use
-                        add(NameOf(auto, v.Key), v.Value);
+                        // Many tiles draw the same, or so nearly that no one could tell them apart in a list, and one of those is enough to pick from.
+                        if (!listed.Add(v.Value)) continue;
+                        string name = NameOf(auto, v.Key);
+                        var sample = Sample(auto, auto.Of(v.Value) ?? v.Key, pictures[1]);
+                        if (looks.Any(o => o.Key == name && Alike(o.Value, sample))) { sample.Dispose(); continue; }
+                        looks.Add(new KeyValuePair<string, Bitmap>(name, sample));
+                        int tile = v.Value;
+                        landKinds.DropDownItems.Add(new ToolStripMenuItem(name, sample, (s, e) => { if (shapes) SetLand(false); PickGround(tile); }) { ImageScaling = ToolStripItemImageScaling.None });
                     }
                     if (HasLayer(1) && !currentRoom.TopIsPicture)
                     {
@@ -241,20 +319,14 @@ namespace MinishMaker.UI
                         foreach (var trees in kinds)
                         {
                             int tile = trees.Tile;
-                            string name = kinds.Count == 1 ? "Trees" : trees.Kind == 0 ? "Trees: pines" : "Trees: round leafy";
-                            landKinds.DropDownItems.Add(new ToolStripMenuItem(name, look(1, tile), (s, e) => PickTop(tile)) { ImageScaling = ToolStripItemImageScaling.None });
+                            string name = NameOf(trees);
+                            landKinds.DropDownItems.Add(new ToolStripMenuItem(name, look(1, tile), (s, e) => { if (shapes) SetLand(false); PickTop(tile); }) { ImageScaling = ToolStripItemImageScaling.None });
                         }
                     }
                 }
                 finally { Cursor = was; }
-                foreach (var p in pictures) p.Dispose();
-                return;
             }
-            foreach (var k in l.Kinds)
-            {
-                var kind = k;
-                landKinds.DropDownItems.Add(new ToolStripMenuItem(kind.Name, look(kind.Layer, kind.Tile), (s, e) => PickLand(kind)) { ImageScaling = ToolStripItemImageScaling.None });
-            }
+            if (shapes && landKinds.DropDownItems.Count == first) landKinds.DropDownItems.RemoveAt(first - 1); // nothing under the second heading
             foreach (var p in pictures) p.Dispose();
         }
 

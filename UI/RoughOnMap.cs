@@ -32,7 +32,7 @@ namespace MinishMaker.UI
             roughMapButton = new ToolStripButton("Rough in")
             {
                 CheckOnClick = true, DisplayStyle = ToolStripItemDisplayStyle.ImageAndText,
-                ToolTipText = "Paints roads, water, cliffs, ground and forest as a plan, over this room and across its edges into the rooms next to it.\n\"Fill strokes\" then turns the plan into tiles on both sides."
+                ToolTipText = "Sketches roads, water, cliffs and forest in plain colors, also across the edge into the next room.\n\"Fill strokes\" then turns the sketch into tiles."
             };
             var others = Tools().Where(t => t != roughMapButton).ToArray();
             roughMapButton.CheckedChanged += (s, e) =>
@@ -46,7 +46,7 @@ namespace MinishMaker.UI
                 }
                 else DropRough(true);
                 roughMouse = null;
-                statusText.Text = RoughOn ? RoughWords() : "Drawing is on.";
+                statusText.Text = "";
                 RedrawRough();
             };
             foreach (var other in others) { var b = other; b.CheckedChanged += (s, e) => { if (b.Checked) roughMapButton.Checked = false; }; }

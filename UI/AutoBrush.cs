@@ -7,7 +7,7 @@ using MinishMaker.Core;
 
 namespace MinishMaker.UI
 {
-    /// <summary>"Auto edges" on the drawing map: draw with a path, water or cliff tile, and the edges and corners follow.</summary>
+    /// <summary>The "Auto brush" on the drawing map: draw with a path, water or cliff tile, and the edges and corners follow.</summary>
     public partial class MainWindow
     {
         ToolStripButton autoButton;
@@ -36,10 +36,10 @@ namespace MinishMaker.UI
 
         void SetUpAutoTiles()
         {
-            autoButton = new ToolStripButton("Auto edges")
+            autoButton = new ToolStripButton("Auto brush")
             {
                 CheckOnClick = true, DisplayStyle = ToolStripItemDisplayStyle.Text,
-                ToolTipText = "Pick a path, water or cliff tile and draw: the edges and corners follow by themselves.\nA cliff tile draws high ground, with a wall along the bottom. Plain ground clears paths and water away.\nHold Shift to take away what the picked tile draws. Turn it off to change single tiles."
+                ToolTipText = "Draws paths, water, hills, trees and cave walls, and adds the edges and corners by itself"
             };
             autoButton.CheckedChanged += (s, e) =>
             {
@@ -59,7 +59,7 @@ namespace MinishMaker.UI
                 if (bucketButton.Checked) TellAuto();
             };
             foreach (var box in new[] { topTileGridBox, bottomTileGridBox, mapGridBox })
-                box.MouseUp += (s, e) => { if (AutoOn && (s != mapGridBox || e.Button == MouseButtons.Right)) TellAuto(); };
+                box.MouseUp += (s, e) => { if (s != mapGridBox || e.Button == MouseButtons.Right) TellPicked(); };
             toolStrip.Items.Insert(toolStrip.Items.IndexOf(bucketButton), autoButton);
         }
 
@@ -158,25 +158,17 @@ namespace MinishMaker.UI
             }
         }
 
-        /// <summary>True if the picked tile draws something by itself with Land off: a piece, trees, or a tile with edges.</summary>
-        bool PickedAnything()
-        {
-            AutoTiles auto;
-            AutoTiles.Family family;
-            AutoTrees trees;
-            AutoPieces pieces;
-            AutoPieces.Piece piece;
-            bool away;
-            AutoThings things;
-            AutoThings.Thing thing;
-            return PickedPiece(out pieces, out piece, out away) || PickedTrees(out trees) || PickedThing(out things, out thing) || PickedFamily(out auto, out family);
-        }
-
+        /// <summary>After a change to what the Auto brush or the bucket draws: the options and the line under them follow.</summary>
         void TellAuto()
         {
-            SyncTools(); // the smallest brush depends on the tile
-            bool bucket = bucketButton.Checked;
-            if (!AutoOn) { statusText.Text = bucket ? "Click to fill touching tiles that match. Shift + click replaces that tile in the whole room." : "Drawing is on."; return; }
+            SyncTools();
+            statusText.Text = "";
+            mapGridBox.Invalidate();
+        }
+
+        /// <summary>What a stroke, or a click of the bucket, does with the picked tile, for the line under the options.</summary>
+        string AutoWords(bool bucket, Action<string, string> key)
+        {
             AutoTiles auto;
             AutoTiles.Family family;
             AutoTrees trees;
@@ -184,34 +176,65 @@ namespace MinishMaker.UI
             AutoPieces.Piece piece;
             bool away;
             AutoLand l;
-            AutoLand.Kind landIs;
+            AutoLand.Kind kind;
             AutoThings things;
             AutoThings.Thing thing;
-            string idle;
-            if (PickedLand(out l, out landIs)) statusText.Text = bucket ? landIs.Name + ": click to make the land under the click " + landIs.Name.ToLower() + ", and the tiles around it follow."
-                : landIs.Name + ": draw, and the tiles follow" + (landAround == 0 ? ", only under the brush." : ", also up to " + landAround + (landAround == 1 ? " tile" : " tiles") + " around the brush, inside the outer box.") + " Right-click the map to pick another kind.";
-            else if (LandIdle(out idle) && !PickedAnything()) statusText.Text = idle;
-            else if (PickedPiece(out pieces, out piece, out away)) statusText.Text = !piece.Frame
-                    ? piece.Name + ": draw, and it gets its rim at any size" + (piece.Tiles[0] != null && piece.Tiles[1] != null ? ", on both layers" : "") + ". Shift takes it away."
-                : away ? "Walls: draw to fill the room in. The walls move with the floor, on both layers. Shift cuts floor out instead."
-                : "Floor: draw, and the walls of the room follow around it, on both layers. Shift, or drawing with a wall tile picked, fills the room in again.";
-            else if (PickedTrees(out trees)) statusText.Text = bucket ? "Trees: click to plant them on all touching ground of that kind. Turn \"Auto edges\" off above to fill with the tile as it is."
-                : trees.Staggered ? "Trees: a click plants one, and drawing grows thick forest, with vines and light strewn in. They only go where the ground is free. Shift takes trees away."
-                : "Trees: a click plants one, and drawing grows a forest in rows. They only go where the ground is free. Shift takes trees away.";
-            else if (PickedThing(out things, out thing)) statusText.Text = "A whole thing, " + thing.W + " by " + thing.H + " tiles: a click sets it down, and drawing sets more of them side by side. It only goes where the ground is free. Shift takes it away.";
-            else if (currentRoom == null || selectedTileData < 0) statusText.Text = "Pick a path, water or cliff tile, then draw. Its edges follow.";
-            else if (PickedFamily(out auto, out family)) statusText.Text = family == null ? "Plain ground: it clears paths and water away, and their edges follow."
-                : pickedSky ? "Open sky: draw to cut the clouds away, and their rims follow."
-                : AutoTiles.IsMass(family) ? (bucket ? "Wall: click to fill, and its top, sides and face follow. Turn \"Auto edges\" off above to fill with the tile as it is."
-                    : "Wall: draw, and its top, sides and face follow. Shift takes it away. A wall is at least " + SmallestAutoBrush + " by " + SmallestAutoBrush + " tiles.")
-                : family.Raised && auto.Floats ? (bucket ? "Clouds: click to fill, and their rims follow. Turn \"Auto edges\" off above to fill with the tile as it is."
-                    : "Clouds: draw, and their rims follow. Shift, or drawing with the open sky, cuts them away. A cloud is at least " + SmallestAutoBrush + " by " + SmallestAutoBrush + " tiles.")
-                : bucket ? family.Name + ": click to fill, and the edges follow. Turn \"Auto edges\" off above to fill with the tile as it is."
-                : family.Name + ": draw, and the edges follow. Shift takes it away." + (family.Raised ? " A hill is at least " + SmallestAutoBrush + " by " + SmallestAutoBrush + " tiles. A stroke that stays on the flat top of a hill draws a hill on it." : "")
-                    + (!bucket && !family.Raised && edgeAround == 0 && !(thin && AutoTiles.ByCorners(family)) ? " Its edge stays under the brush." : "")
-                    + (AutoTiles.ByCorners(family) ? (thin ? " Thin is on: the strip is one tile wide and runs between the tiles." : " \"Thin\" above draws a strip one tile wide.") : "");
-            else statusText.Text = selectedLayer == 1 ? "Top tiles have no automatic edges, so this draws the tile as it is." : "No edges are known for this tile, so it is drawn as it is.";
-            mapGridBox.Invalidate();
+            Action<string, bool> keys = (shift, size) =>
+            {
+                if (bucket) return;
+                if (shift != null) key("Shift + drag", shift);
+                key("Right-click", "picks from the map");
+                if (size) key("[ ]", "size");
+            };
+            if (selectedTileData < 0)
+            {
+                keys(null, true);
+                return "Choose what to draw under \"Draw\" above, or click a tile on the right. Its edges and corners draw themselves.";
+            }
+            if (PickedLand(out l, out kind))
+            {
+                keys(null, true);
+                return kind.Name + ": " + (bucket ? "click a floor or a wall to turn all of it into this. The tiles around it follow."
+                    : "drag where it should go." + (landAround == 0 ? " Only tiles under the brush change." : " Tiles inside the dashed box may change to join it up."));
+            }
+            if (PickedPiece(out pieces, out piece, out away))
+            {
+                if (!piece.Frame)
+                {
+                    keys("erases", true);
+                    return piece.Name + ": " + (bucket ? "click to fill" : "drag to draw a pool of any size") + ". It gets its rim by itself.";
+                }
+                keys(away ? "opens floor" : "fills it in", true);
+                return away ? "Walls: " + (bucket ? "click" : "drag") + " to fill the room in. The walls move with the floor." : "Floor: " + (bucket ? "click" : "drag") + " to open the room up. The walls of the room move out around it.";
+            }
+            if (PickedTrees(out trees))
+            {
+                keys("takes trees away", true);
+                return "Trees: " + (bucket ? "click to plant them on all touching ground of that kind." : "click for one tree, or drag for a forest. They only grow where the ground is free.");
+            }
+            if (!bucket && PickedThing(out things, out thing))
+            {
+                keys("takes it away", true);
+                return "Whole thing, " + thing.W + " by " + thing.H + " tiles: click to set it down, or drag for a row of them. It only goes where the ground is free.";
+            }
+            if (!PickedFamily(out auto, out family))
+            {
+                keys(null, true);
+                bool floor = LandFits && !land && AutoLand.For(currentArea, currentRoom).KindOf(selectedLayer, selectedTileData) != null;
+                return "No edges are known for this tile, so it is drawn as it is. " + (floor ? "To shape the cave with it, pick \"Floors and walls\" above." : "Choose something else under \"Draw\" above.");
+            }
+            if (family == null || pickedSky)
+            {
+                keys(null, true);
+                return pickedSky ? "Open sky: drag to cut clouds away. Their rims follow." : "Plain ground: " + (bucket ? "click" : "drag") + " to clear paths and water away. What is left gets new edges.";
+            }
+            keys("erases", !ThinPicked);
+            string name = NameOf(auto, family) + ": ", does = bucket ? "click to fill, and " : "drag to draw, and ", least = bucket ? "" : " The brush has to be " + SmallestAutoBrush + " or more, or there is no room for it.";
+            if (AutoTiles.IsMass(family)) return name + does + "its top, sides and face draw themselves." + least;
+            if (family.Raised && auto.Floats) return name + does + "their rims draw themselves." + least;
+            if (family.Raised) return name + does + "the cliffs around it draw themselves. To stack a hill on a hill, start on its flat top." + (bucket ? "" : " Needs a brush of " + SmallestAutoBrush + " or more.");
+            if (ThinPicked) return name + "drag to draw a trail one tile wide, with both of its edges.";
+            return name + does + "the edges and corners draw themselves" + (bucket ? "." : edgeAround == 0 ? ". They stay under the brush." : ", one tile around the brush.");
         }
 
         /// <summary>Starts a stroke with automatic edges. False if this tile is drawn as it is.</summary>
@@ -307,13 +330,13 @@ namespace MinishMaker.UI
             else AutoDraw(LineOf(from, to));
         }
 
-        /// <summary>True while a stroke keeps its edge under the brush: "Change around" is 0 for a path, water or other ground with edges.</summary>
+        /// <summary>True while a stroke keeps its edge under the brush: "Inside brush" is picked for a path, water or other ground with edges.</summary>
         bool InsideNow { get { return edgeAround == 0 && autoButton.Checked && !bucketButton.Checked && autoTrees == null && autoThings == null && autoPieces == null && autoLand == null && autoFamily != null && !autoFamily.Raised && !AutoTiles.IsMass(autoFamily) && !autoRemove && !ThinNow; } }
 
-        /// <summary>True if the Thin switch is on for a tile that it works with.</summary>
+        /// <summary>True if Trail is picked for a tile that it works with.</summary>
         bool ThinPicked { get { AutoTiles auto; AutoTiles.Family family; return thin && PickedFamily(out auto, out family) && AutoTiles.ByCorners(family); } }
 
-        /// <summary>True while a stroke is a thin strip: the Thin switch is on and the picked tile has a whole set to draw one with.</summary>
+        /// <summary>True while a stroke is a thin strip: Trail is picked and the picked tile has a whole set to draw one with.</summary>
         bool ThinNow { get { return thin && autoButton.Checked && !bucketButton.Checked && AutoTiles.ByCorners(autoFamily); } }
 
         /// <summary>The corner of a tile that the mouse is nearest to, counted in tiles from the top left of the room.</summary>
