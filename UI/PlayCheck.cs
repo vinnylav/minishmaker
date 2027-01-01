@@ -152,7 +152,7 @@ namespace MinishMaker.UI
                 facts.Items.Add(new Playthrough.Item
                 {
                     X = at.X >> 4, Y = at.Y >> 4, Id = id, Name = Playthrough.IsGear(id) ? Playthrough.GearName(id) : "the " + Small(o.Name),
-                    Needs = o.Data.d3 == 7 ? Can.MoleMitts : o.Data.d3 == 8 ? Can.Flippers : 0
+                    Needs = o.Data.d3 == 7 ? Can.MoleMitts : 0 // what lies under water only takes a dive, which Link can always do
                 });
             }
             if (changed(DataType.warpData)) foreach (var w in room.GetWarpData().TakeWhile(w => w.warpType != 0xFFFF)) AddWays(facts.Ways, w);
