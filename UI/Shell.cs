@@ -401,11 +401,11 @@ namespace MinishMaker.UI
         {
             foreach (var panel in new Control[] { tilePanel, detailPanel })
             {
-                var strip = new ToolStrip { GripStyle = ToolStripGripStyle.Hidden, Dock = DockStyle.Top, Padding = new Padding(4, 3, 4, 4) };
-                foreach (var name in new[] { "Tiles", "Things", "Room", "Cutscenes", "Quests", "Items" })
+                var strip = new ToolStrip { GripStyle = ToolStripGripStyle.Hidden, Dock = DockStyle.Top, Padding = new Padding(2, 3, 2, 4), LayoutStyle = ToolStripLayoutStyle.Flow }; // Flow: a narrow panel gets a second row, and no tab hides
+                foreach (var name in new[] { "Tiles", "Things", "Room", "Cutscenes", "Quests", "Items", "Sprites" })
                 {
                     int page = strip.Items.Count - 1;
-                    var b = new ToolStripButton(name) { DisplayStyle = ToolStripItemDisplayStyle.Text, Padding = new Padding(1, 1, 1, 1) };
+                    var b = new ToolStripButton(name) { DisplayStyle = ToolStripItemDisplayStyle.Text, Padding = new Padding(0, 1, 0, 1), Margin = new Padding(0, 1, 0, 2) };
                     b.Click += (s, e) => PickSide(page);
                     strip.Items.Add(b);
                 }

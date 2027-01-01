@@ -445,6 +445,8 @@ namespace MinishMaker.UI
         {
             if (tileMaker != null) tileMaker.Dispose();
             tileMaker = null;
+            if (spriteWindow != null) spriteWindow.Close();
+            if (spritePanel != null) spritePanel.Forget();
             if (stampWindow != null) stampWindow.Close(); // it still saves to the project that it belongs to
             mapGridBox.Image = new Bitmap(1, 1); //reset some things on loading a rom
             bottomTileGridBox.Image = new Bitmap(1, 1);

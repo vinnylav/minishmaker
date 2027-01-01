@@ -49,6 +49,10 @@ namespace MinishMaker.Core
                         Objects[p[1]] = p[4];
                         if (p[5] == "sword") swords.Add(p[1]);
                         break;
+                    case "sheet":
+                    case "sprite":
+                        Sprites.Read(p);
+                        break;
                     case "dish":
                         Dishes.Add(p.Skip(1).ToArray());
                         break;
