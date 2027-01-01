@@ -1021,6 +1021,138 @@ namespace MinishMaker.UI
             }
         }
 
+        Dictionary<long, List<int>> byTiles, byBottom;
+
+        /// <summary>How much less a place may be like the game's places with its tiles than like the best place of the game, and still stay in Reanalyze.</summary>
+        internal static float RedoLimit = 1f;
+
+        bool BesideThing(int s)
+        {
+            int r = sRoom[s];
+            for (int dy = -1; dy <= 1; dy++)
+                for (int dx = -1; dx <= 1; dx++)
+                {
+                    int x = sX[s] + dx, y = sY[s] + dy;
+                    if (x >= 0 && y >= 0 && x < roomW[r] && y < roomH[r] && sKind[roomStart[r] + y * roomW[r] + x] < 0) return true;
+                }
+            return false;
+        }
+
+        int readsBack;
+
+        /// <summary>
+        /// True if the game's own rooms pass the check of Reanalyze nearly untouched. Where they don't, as in the dungeons, whose tiles
+        /// say too little about what is wall and what is floor, the check would spoil finished rooms, and Reanalyze leaves the land alone.
+        /// </summary>
+        public bool ReadsBack
+        {
+            get
+            {
+                if (readsBack != 0) return readsBack > 0;
+                readsBack = 1; // so that Redo runs below
+                int all = 0, changed = 0;
+                for (int r = 0; r < roomStart.Count; r++)
+                {
+                    int count = roomW[r] * roomH[r], at = roomStart[r];
+                    var bottom = Enumerable.Range(0, count).Select(i => sBottom[at + i]).ToArray();
+                    var top = hasTop ? Enumerable.Range(0, count).Select(i => Math.Max(0, sTop[at + i])).ToArray() : null;
+                    int[] up, down;
+                    Redo(top, bottom, roomW[r], out up, out down);
+                    all += count;
+                    for (int i = 0; i < count; i++) if (down[i] != bottom[i] || top != null && up[i] != top[i]) changed++;
+                }
+                readsBack = all > 0 && changed * 100 <= all ? 1 : -1;
+                return readsBack > 0;
+            }
+        }
+
+        /// <summary>
+        /// For Reanalyze: the land of a room stays as it lies, and each place is checked against the game. A place stays if the game has its tiles
+        /// where the land around lies nearly the same way. Otherwise it is picked again, with the places right beside it, as a stroke would pick it.
+        /// Deep inside a floor or a rock nothing is checked: what lies there is for the hand. With all, every place that shows tiles of the game
+        /// is picked again, though one that can stay still stays. Returns how many places did not fit.
+        /// </summary>
+        public int Redo(int[] top, int[] bottom, int w, out int[] newTop, out int[] newBottom, bool all = false)
+        {
+            newTop = top == null ? null : (int[])top.Clone();
+            newBottom = (int[])bottom.Clone();
+            if (n == 0 || !Works || !ReadsBack) return 0;
+            if (byTiles == null)
+            {
+                byTiles = new Dictionary<long, List<int>>();
+                byBottom = new Dictionary<long, List<int>>(); // for a room with no top layer to draw on
+                for (int s = 0; s < n; s++)
+                {
+                    if (sBottom[s] < 0 || sKind[s] < 0) continue; // also the one-off places that nothing is copied from: where the game has them, they fit
+                    List<int> list;
+                    long t = (long)sKind[s] << 40 | (long)(sTop[s] & 0xFFFF) << 16 | (uint)sBottom[s];
+                    if (!byTiles.TryGetValue(t, out list)) byTiles[t] = list = new List<int>();
+                    list.Add(s);
+                    t = (long)sKind[s] << 40 | (uint)sBottom[s];
+                    if (!byBottom.TryGetValue(t, out list)) byBottom[t] = list = new List<int>();
+                    list.Add(s);
+                }
+            }
+            int count = bottom.Length, h = count / w;
+            var land = Labels(top, bottom);
+            var seen = Seen(land, w, h);
+            var wins = new Dictionary<int, byte[]>();
+            var rays = new Dictionary<int, float[]>();
+            var ends = new Dictionary<int, byte[]>();
+            var phases = new Dictionary<int, int>();
+            var nears = new Dictionary<int, int>();
+            var shifts = kinds.Select(k => k.StepX == 1 && k.StepY == 1 ? 0 : Shift(k, Enumerable.Range(0, count).Where(i => land[i] == k.Id)
+                .Select(i => new KeyValuePair<int, int>(k.Layer == 1 && top != null ? top[i] : bottom[i], i / w * 64 + i % w)))).ToArray();
+            var may = new bool[count];
+            var wrong = new bool[count];
+            int bad = 0;
+            for (int i = 0; i < count; i++)
+            {
+                if (land[i] == None) continue;
+                var k = kinds[land[i]];
+                var win = Window(seen, w, h, i);
+                if (k.Class == Floor && k.StepX == 1 && k.StepY == 1 && Ring(win, false) == Ring(Enumerable.Repeat((byte)(k.Id + 1), Cells).ToArray(), false)) continue;
+                if (win.All(v => v == k.Id + 1) && DeepIn(seen, w, h, i)) continue;
+                // Beside a door, a stair or a thing the land is shaped for it, and stays.
+                bool beside = false;
+                for (int y = Math.Max(0, i / w - 1); y <= Math.Min(h - 1, i / w + 1) && !beside; y++)
+                    for (int x = Math.Max(0, i % w - 1); x <= Math.Min(w - 1, i % w + 1) && !beside; x++) beside = land[y * w + x] == None;
+                if (beside) continue;
+                byte[] end;
+                var ray = Rays(seen, w, h, i, out end);
+                wins[i] = win; rays[i] = ray; ends[i] = end;
+                nears[i] = Nearest(seen, w, h, i);
+                phases[i] = (i / w + shifts[k.Id] / 64) % k.StepY * 64 + (i % w + shifts[k.Id] % 64) % k.StepX;
+                may[i] = true;
+                float least = Best(win, ray, end, nears[i], phases[i]).Value[0], mine = float.MaxValue;
+                List<int> same;
+                if (top == null ? byBottom.TryGetValue((long)k.Id << 40 | (uint)bottom[i], out same) : byTiles.TryGetValue((long)k.Id << 40 | (long)(top[i] & 0xFFFF) << 16 | (uint)bottom[i], out same))
+                    foreach (int s in same) mine = Math.Min(mine, Apart(win, ray, end, nears[i], s) - (sOdd[s] ? Odd : 0) + Beat(phases[i], s));
+                // Tiles that the game's rooms of this kind never show are not Land's to judge: something placed by hand, or from another set of tiles.
+                if (same != null && (all || mine > least + RedoLimit)) { wrong[i] = true; bad++; }
+            }
+            if (bad == 0) return 0;
+            var open = new List<int>();
+            for (int i = 0; i < count; i++)
+            {
+                if (!may[i]) continue;
+                bool yes = wrong[i];
+                for (int y = Math.Max(0, i / w - 1); y <= Math.Min(h - 1, i / w + 1) && !yes; y++)
+                    for (int x = Math.Max(0, i % w - 1); x <= Math.Min(w - 1, i % w + 1) && !yes; x++) yes = wrong[y * w + x];
+                if (yes) open.Add(i);
+            }
+            var from = Solve(open, wins, rays, ends, nears, phases, land, newTop, newBottom, w, h);
+            foreach (int i in open)
+            {
+                int s = from[i];
+                // A place that lies beside a thing in the game, a furnace or a door, is shaped for it and is not copied.
+                if (s < 0 || sOdd[s] || BesideThing(s)) continue;
+                if (newTop != null) newTop[i] = sTop[s];
+                newBottom[i] = sBottom[s];
+            }
+            return bad;
+        }
+
         /// <summary>True for a place with only its own kind around it, further than a wall's edge reaches.</summary>
         static bool DeepIn(int[] seen, int w, int h, int i)
         {

@@ -17,22 +17,26 @@ namespace MinishMaker.UI
     public partial class MainWindow
     {
         const string ReanalyzedFile = "AutoTiles.txt";
-        ToolStripButton reanalyzeOption;
+        ToolStripButton reanalyzeOption, redoAllOption;
         ToolStripLabel reanalyzedLabel;
-        ToolStripMenuItem reanalyzeMenuItem;
+        ToolStripMenuItem reanalyzeMenuItem, redoAllMenuItem;
         Dictionary<string, string[]> reanalyzed; // by room: the number of Auto edges, the release, the build, and when, as UTC times yyyyMMddHHmm
         string reanalyzedFor;
 
         void SetUpReanalyze(Func<string, string, Action, ToolStripButton> option)
         {
-            string tip = "Looks at the whole room as a rough drawing: where the water is, where the paths run, where the ground is high.\nEdges that are missing or do not fit are drawn as Auto edges draws them today. The shapes stay, and so do bridges, houses and whatever else you placed.\nCtrl + Z takes it back in one step.";
-            reanalyzeOption = option("Reanalyze", tip, Reanalyze);
+            string tip = "Looks at the whole room as a rough drawing: where the water is, where the paths run, where the ground is high, where trees stand, and in a cave where the floors and walls are.\nEdges and pieces of trees that are missing or do not fit are drawn as Auto edges draws them today. The shapes stay, and so do bridges, houses and whatever else you placed.\nCtrl + Z takes it back in one step.";
+            string all = "The stronger Reanalyze: every edge, tree and cave wall that Auto edges can draw is picked again, also where what is there already fits.\nUse it to bring a room that was drawn with older auto tiles up to today's. Hand-picked edge pieces are lost; bridges, houses and the middles of things stay.\nCtrl + Z takes it back in one step.";
+            reanalyzeOption = option("Reanalyze", tip, () => Reanalyze(false));
             reanalyzeOption.Margin = new Padding(10, 1, 0, 2);
             autoOptions.Add(reanalyzeOption);
+            autoOptions.Add(redoAllOption = option("Redo it all", all, () => Reanalyze(true)));
             optionBar.Items.Add(reanalyzedLabel = new ToolStripLabel("") { Margin = new Padding(2, 1, 0, 2) });
-            reanalyzeMenuItem = new ToolStripMenuItem("Reanalyze This Room With Auto Edges", null, (s, e) => Reanalyze()) { ToolTipText = tip };
+            reanalyzeMenuItem = new ToolStripMenuItem("Reanalyze This Room With Auto Edges", null, (s, e) => Reanalyze(false)) { ToolTipText = tip };
             editToolStripMenuItem.DropDownItems.Add(reanalyzeMenuItem);
-            editToolStripMenuItem.DropDownOpening += (s, e) => reanalyzeMenuItem.Enabled = currentRoom != null && !ShowsOriginal && HasLayer(2);
+            redoAllMenuItem = new ToolStripMenuItem("Redo All Auto Edges In This Room", null, (s, e) => Reanalyze(true)) { ToolTipText = all };
+            editToolStripMenuItem.DropDownItems.Add(redoAllMenuItem);
+            editToolStripMenuItem.DropDownOpening += (s, e) => reanalyzeMenuItem.Enabled = redoAllMenuItem.Enabled = currentRoom != null && !ShowsOriginal && HasLayer(2);
         }
 
         void ShowReanalyzed(ToolStripButton tool)
@@ -106,7 +110,7 @@ namespace MinishMaker.UI
             catch (UnauthorizedAccessException) { }
         }
 
-        void Reanalyze()
+        void Reanalyze(bool all)
         {
             if (currentRoom == null) return;
             if (ShowsOriginal) { statusText.Text = "This is the original. Go back to your own map to reanalyze it."; return; }
@@ -119,11 +123,16 @@ namespace MinishMaker.UI
             {
                 EndStroke();
                 BeginStroke();
-                var auto = AutoTiles.For(currentArea, currentRoom);
                 int w = currentRoom.roomSize.X;
-                var tiles = LayerNow(2);
-                var now = auto.Redo(tiles, w, told);
-                count = Change(Enumerable.Range(0, now.Length).Where(i => now[i] != tiles[i]).Select(i => new Stroke.Cell { Layer = 2, At = i, New = now[i] }).ToList());
+                int[] tiles = LayerNow(2), top = HasLayer(1) && !currentRoom.TopIsPicture ? LayerNow(1) : null, up;
+                var now = AutoTiles.RedoRoom(currentArea, currentRoom, top, tiles, w, told, out up, all);
+                var cells = new List<Stroke.Cell>();
+                for (int i = 0; i < now.Length; i++)
+                {
+                    if (up != null && up[i] != top[i]) cells.Add(new Stroke.Cell { Layer = 1, At = i, New = up[i] });
+                    if (now[i] != tiles[i]) cells.Add(new Stroke.Cell { Layer = 2, At = i, New = now[i] });
+                }
+                count = Change(cells);
                 EndStroke();
                 KeepReanalyzed();
             }
@@ -132,8 +141,8 @@ namespace MinishMaker.UI
             var looked = told.Where(t => t.Kept == null).ToList();
             string with = "auto tiles " + AutoTiles.Generation;
             statusText.Text = (told.Count == 0 ? "Reanalyzed: nothing in this room is drawn by Auto edges, so nothing changed."
-                : count == 0 ? "Reanalyzed with " + with + ": every edge already fits. Looked at " + string.Join(", ", looked.Select(t => t.Name.ToLower()).Distinct()) + "."
-                : "Reanalyzed with " + with + ": " + count + (count == 1 ? " tile" : " tiles") + " changed (" + string.Join(", ", looked.Where(t => t.Changed > 0).Select(t => t.Name.ToLower() + " " + t.Changed)) + "). Ctrl + Z takes it back.")
+                : count == 0 ? (all ? "Redid it all with " + with + ": nothing came out differently. Looked at " : "Reanalyzed with " + with + ": every edge already fits. Looked at ") + string.Join(", ", looked.Select(t => t.Name.ToLower()).Distinct()) + "."
+                : (all ? "Redid it all with " : "Reanalyzed with ") + with + ": " + count + (count == 1 ? " tile" : " tiles") + " changed (" + string.Join(", ", looked.Where(t => t.Changed > 0).Select(t => t.Name.ToLower() + " " + t.Changed)) + "). Ctrl + Z takes it back.")
                 + (kept.Count == 0 ? "" : " Left as it is: " + string.Join(", ", kept) + ".");
             SyncTools();
         }

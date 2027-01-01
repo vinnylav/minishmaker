@@ -300,7 +300,7 @@ namespace MinishMaker.UI
         /// Draws with a set of corners. A place that is drawn on is filled whole, and the edge goes into the tiles around it.
         /// corners are single corners to fill, counted in a grid that is one wider and one taller than the room: a row of them makes a narrow strip.
         /// </summary>
-        int[] DrawCorners(Family f, int[] tiles, int w, ICollection<int> places, bool remove, ICollection<int> corners, bool everywhere = false, CornerSet onto = null)
+        int[] DrawCorners(Family f, int[] tiles, int w, ICollection<int> places, bool remove, ICollection<int> corners, bool everywhere = false, CornerSet onto = null, bool again = false)
         {
             int h = tiles.Length / w, vw = w + 1;
             var result = (int[])tiles.Clone();
@@ -372,7 +372,7 @@ namespace MinishMaker.UI
                 bool mine = touched.Contains(i);
                 if (codes[i] < 0 && !mine) continue; // trees, houses, cliffs and other grounds stay
                 int c = codeAt(i);
-                if (c == codes[i] && !(mine && codes[i] < 0)) continue;
+                if (c == codes[i] && !(mine && codes[i] < 0) && !(again && c > 0 && c < 15)) continue; // "Redo it all" picks every piece of an edge again
                 if (everywhere && c == 0) continue; // a lone tuft beside a path is an ornament, and stays
                 var s = groundAt(i);
                 if (c == 15) { result[i] = MiddleTile(f, i); continue; }
