@@ -31,6 +31,7 @@ namespace MinishMaker.UI
             internal int[] Color;
             /// <summary>How often its tiles repeat, sideways and downwards: 6 for boulders that are 6 tiles wide. 1 if they don't.</summary>
             internal int StepX = 1, StepY = 1;
+            internal bool OneLayer; // the repeat shows on the kind's own layer only
             internal int[][] Fill; // places of the game deep inside it, as a patch that can be laid side by side and row under row
             internal int Plain = -1; // a place of the game deep inside it that shows its plain tile
             internal readonly Dictionary<int, int> PhaseOf = new Dictionary<int, int>(); // where in the repeat each of its tiles lies
@@ -254,6 +255,8 @@ namespace MinishMaker.UI
         void FindKinds(List<Read> reads, int area, int partner)
         {
             var floors = new List<KeyValuePair<Read, List<int>>>();
+            var walls = new List<KeyValuePair<Read, List<int>>>();
+            var things = new List<KeyValuePair<Read, int>>();
             var colors = new List<int[]>();
             foreach (var r in reads)
             {
@@ -276,10 +279,12 @@ namespace MinishMaker.UI
                     }
                     if (c == Solid)
                     {
-                        if (!border && part.Count < 32) continue; // a cart, a pot, a rock: a thing on the floor, and no land
-                        var kind = KindFor(Wall, r.Added, 0, null);
-                        foreach (int i in part) r.Kind[i] = kind.Id;
-                        kind.Count += part.Count;
+                        // A cart, a pot, a rock: a thing on the floor, and no land. Blocks in a long row are things too, and such a tile
+                        // stays a thing where it leans on a wall.
+                        bool one = !border && part.All(i => r.Bottom[i] == r.Bottom[part[0]] && (r.Top == null || r.Top[i] == r.Top[part[0]]));
+                        if (one || !border && part.Count <= 2) foreach (int i in part) things.Add(new KeyValuePair<Read, int>(r, i));
+                        if (one || !border && part.Count < 32) continue;
+                        walls.Add(new KeyValuePair<Read, List<int>>(r, part));
                     }
                     else if (c == Wet)
                     {
@@ -296,6 +301,87 @@ namespace MinishMaker.UI
                     }
                 }
             }
+            // An area can hold caves of several makes, each with walls of its own, and copying a place of one into another shows.
+            // Walls are of one make if their tiles lie side by side somewhere in the game, directly or by way of others.
+            Func<Read, int, int> tells = (r, i) => r.TopTells[i] && r.Top[i] > 0 ? (r.Added ? 0x2000 : 0) | 0x1000 | r.Top[i] : r.BottomTells[i] && r.Bottom[i] != None ? (r.Added ? 0x2000 : 0) | r.Bottom[i] : None;
+            var thing = new HashSet<int>(things.Select(v => tells(v.Key, v.Value)));
+            // A block or a pot that leans on a wall: mostly floor around it, or mostly its own kind beside it and floor before it.
+            var around = new Dictionary<int, int[]>(); // times seen, open sides, solid sides, sides with the same tile, times beside floor
+            foreach (var wall in walls)
+            {
+                var r = wall.Key;
+                foreach (int i in wall.Value)
+                {
+                    int t = tells(r, i);
+                    if (t == None) continue;
+                    int[] a;
+                    if (!around.TryGetValue(t, out a)) around[t] = a = new int[5];
+                    a[0]++;
+                    bool floor = false;
+                    foreach (int o in Beside(i, r.W, r.H))
+                        if (r.Class[o] == Open) { a[1]++; floor = true; }
+                        else if (r.Class[o] == Solid) { a[2]++; if (tells(r, o) == t) a[3]++; }
+                    if (floor) a[4]++;
+                }
+            }
+            foreach (var v in around)
+                if (v.Value[1] * 2 > v.Value[0] * 5 || v.Value[3] * 2 > v.Value[2] && v.Value[4] * 10 >= v.Value[0] * 3) thing.Add(v.Key);
+            thing.Remove(None);
+            foreach (var wall in walls) wall.Value.RemoveAll(i => thing.Contains(tells(wall.Key, i)));
+            var make = new Dictionary<int, int>();
+            Func<int, int> root = null;
+            root = t => { int up = make[t]; if (up == t) return t; return make[t] = root(up); };
+            // Blocks and pots that lean on a wall lie beside its tiles only here and there, so a pair must show a few times.
+            var pairs = new Dictionary<long, int>();
+            foreach (var wall in walls)
+            {
+                var r = wall.Key;
+                var inside = new HashSet<int>(wall.Value);
+                foreach (int i in wall.Value)
+                    foreach (int o in new[] { i % r.W < r.W - 1 ? i + 1 : -1, i + r.W })
+                    {
+                        if (o < 0 || !inside.Contains(o)) continue;
+                        int t = tells(r, i), u = tells(r, o), was;
+                        if (t == None || u == None || t == u) continue;
+                        long pair = (long)Math.Min(t, u) << 20 | (long)Math.Max(t, u);
+                        pairs.TryGetValue(pair, out was); pairs[pair] = was + 1;
+                    }
+            }
+            foreach (var wall in walls)
+            {
+                var r = wall.Key;
+                var inside = new HashSet<int>(wall.Value);
+                foreach (int i in wall.Value)
+                {
+                    int t = tells(r, i);
+                    if (t == None) continue;
+                    if (!make.ContainsKey(t)) make[t] = t;
+                    foreach (int o in new[] { i % r.W < r.W - 1 ? i + 1 : -1, i + r.W })
+                    {
+                        if (o < 0 || !inside.Contains(o)) continue;
+                        int u = tells(r, o);
+                        if (u == None) continue;
+                        if (!make.ContainsKey(u)) make[u] = u;
+                        int often;
+                        if (t != u && (!pairs.TryGetValue((long)Math.Min(t, u) << 20 | (long)Math.Max(t, u), out often) || often < (reads.Count(v => !v.Added) >= 4 ? Often : 1))) continue; // a single room is one-off art
+                        make[root(t)] = root(u);
+                    }
+                }
+            }
+            var size = new Dictionary<int, int>();
+            foreach (var wall in walls)
+                foreach (int i in wall.Value) { int t = tells(wall.Key, i), was; if (t == None) continue; size.TryGetValue(root(t), out was); size[root(t)] = was + 1; }
+            var sorts = make.Keys.ToList().GroupBy(t => root(t)).ToDictionary(g => g.Key, g => g.Count());
+            var makes = size.Where(v => v.Value >= 32 && sorts[v.Key] >= 4).OrderByDescending(v => v.Value).Take(12).Select(v => v.Key).ToList();
+            foreach (var wall in walls)
+                foreach (int i in wall.Value)
+                {
+                    int t = tells(wall.Key, i), m = t == None ? -1 : makes.IndexOf(root(t));
+                    if (m < 0) continue; // a make of a few tiles is a thing
+                    var kind = KindFor(Wall, wall.Key.Added, m, null);
+                    wall.Key.Kind[i] = kind.Id;
+                    kind.Count++;
+                }
             // Floors of one color are one floor, wherever they lie.
             foreach (int f in Enumerable.Range(0, floors.Count).OrderByDescending(k => floors[k].Value.Count))
             {
@@ -322,7 +408,7 @@ namespace MinishMaker.UI
                 foreach (var k in group.OrderByDescending(k => k.Count))
                 {
                     string name = k.Class == Wall ? "walls" : k.Class == Floor ? "floor" : k.Act == 90 ? "lava" : k.Act == 16 ? "deep water" : "pit";
-                    if (k.Class == Floor && ++number > 1) name += " " + number;
+                    if (k.Class != Liquid && ++number > 1) name += " " + number;
                     name = (k.Added ? other : own) + name;
                     k.Name = char.ToUpper(name[0]) + name.Substring(1);
                 }
@@ -430,6 +516,10 @@ namespace MinishMaker.UI
 
         int Shown(Kind kind, int s) { return kind.Layer == 1 ? sTop[s] : sBottom[s]; }
 
+        /// <summary>What tells a place's spot in the repeat of its kind: both of its tiles as one number, or the tile of the kind's own layer.</summary>
+        static int Told(Kind kind, int top, int bottom) { return kind.OneLayer ? (kind.Layer == 1 ? top : bottom) : Math.Max(0, top) << 12 | Math.Max(0, bottom); }
+        int Told(Kind kind, int s) { return Told(kind, sTop[s], sBottom[s]); }
+
         /// <summary>
         /// Boulders and carvings repeat every few tiles, and their edges repeat with them. A kind's step is the smallest shift that shows
         /// the same tiles again. Each place then has a phase, its spot within the repeat, and drawing keeps to it, so that rows line up.
@@ -438,6 +528,10 @@ namespace MinishMaker.UI
         {
             foreach (var kind in kinds)
             {
+                // Read from both layers together, and if that shows no repeat, from the kind's own layer: a wall borrowed from another
+                // area lies partly on each layer, and a room's own wall can have things of another rhythm over it.
+                for (kind.OneLayer = false; ; kind.OneLayer = true)
+                {
                 for (int axis = 0; axis < 2; axis++)
                 {
                     int step = 1;
@@ -451,22 +545,24 @@ namespace MinishMaker.UI
                             int o = roomStart[r] + y * roomW[r] + x;
                             if (sKind[o] != kind.Id) continue;
                             pairs++;
-                            if (Shown(kind, o) == Shown(kind, s)) same++;
+                            if (Told(kind, o) == Told(kind, s)) same++;
                         }
                         if (pairs >= 24 && same * 2 >= pairs) { step = d; break; }
                     }
                     if (axis == 0) kind.StepX = step; else kind.StepY = step;
+                }
+                if (kind.OneLayer || kind.StepX > 1 || kind.StepY > 1) break;
                 }
                 if (kind.StepX == 1 && kind.StepY == 1) continue;
                 // Rooms need not begin at the same spot of the repeat: each is shifted to where its tiles lie in the rooms before it.
                 for (int r = 0; r < roomStart.Count; r++)
                 {
                     var cells = Enumerable.Range(roomStart[r], roomW[r] * roomH[r]).Where(s => sUse[s] && sKind[s] == kind.Id).ToList();
-                    int shift = Shift(kind, cells.Select(s => new KeyValuePair<int, int>(Shown(kind, s), sY[s] * 64 + sX[s])));
+                    int shift = Shift(kind, cells.Select(s => new KeyValuePair<int, int>(Told(kind, s), sY[s] * 64 + sX[s])));
                     foreach (int s in cells)
                     {
                         sPhase[s] = (sY[s] + shift / 64) % kind.StepY * 64 + (sX[s] + shift % 64) % kind.StepX;
-                        if (!kind.PhaseOf.ContainsKey(Shown(kind, s))) kind.PhaseOf[Shown(kind, s)] = sPhase[s];
+                        if (!kind.PhaseOf.ContainsKey(Told(kind, s))) kind.PhaseOf[Told(kind, s)] = sPhase[s];
                     }
                 }
             }
@@ -836,6 +932,7 @@ namespace MinishMaker.UI
         const float Faces = 1.2f, Odd = 1.5f;
         const byte AtEdge = 255;
         const int Rim = 2; // how many tiles of a wall's edge are shaped by what lies before it
+        const int Often = 3; // how many times two wall tiles must lie side by side to be of one make
         const float Wide = .15f; // how much the land further away counts, next to the nearest edge
 
         static uint Mixed(uint a, uint b)
@@ -979,7 +1076,7 @@ namespace MinishMaker.UI
             var nears = new Dictionary<int, int>();
             // Where the repeats of this room begin: as its tiles lie now.
             var shifts = kinds.Select(k => k.StepX == 1 && k.StepY == 1 ? 0 : Shift(k, Enumerable.Range(0, count).Where(i => before[i] == k.Id && !places.Contains(i))
-                .Select(i => new KeyValuePair<int, int>(k.Layer == 1 && top != null ? top[i] : bottom[i], i / w * 64 + i % w)))).ToArray();
+                .Select(i => new KeyValuePair<int, int>(Told(k, top == null ? 0 : top[i], bottom[i]), i / w * 64 + i % w)))).ToArray();
             for (int i = 0; i < count; i++)
             {
                 if (near[i] == int.MaxValue || after[i] == None) continue;
@@ -1102,7 +1199,7 @@ namespace MinishMaker.UI
             var phases = new Dictionary<int, int>();
             var nears = new Dictionary<int, int>();
             var shifts = kinds.Select(k => k.StepX == 1 && k.StepY == 1 ? 0 : Shift(k, Enumerable.Range(0, count).Where(i => land[i] == k.Id)
-                .Select(i => new KeyValuePair<int, int>(k.Layer == 1 && top != null ? top[i] : bottom[i], i / w * 64 + i % w)))).ToArray();
+                .Select(i => new KeyValuePair<int, int>(Told(k, top == null ? 0 : top[i], bottom[i]), i / w * 64 + i % w)))).ToArray();
             var may = new bool[count];
             var wrong = new bool[count];
             int bad = 0;

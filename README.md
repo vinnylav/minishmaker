@@ -26,6 +26,7 @@ This is a custom fork of [Minish Maker 0.6.1a](https://github.com/minishmaker/mi
 - Teach Auto edges your own edges from a patch that you drew by hand, hills included
 - Land, in caves and rooms: draw floor and walls as kinds of land, and the tiles follow, with a ring around the brush that says how far tiles may change
 - Land out of doors: "Draw" lists all the ground, paths, water, high ground and trees that an area has, also in an empty room
+- Land in ordinary caves: blocks, pots and bushes that lean on a wall are no longer copied as wall
 - Paths that keep to the brush: "Change around" 0 holds a path's or water's edge under the brush, and the "Draw" list shows what a room's tiles can draw
 - Auto trees: pick a tree and draw a forest, on the drawing map or as a Forest stroke on the World board. Both kinds of tree in the woods, thick forest with its vines and light, and whole dead trees with one click
 - Reanalyze: reads a whole room as a rough drawing and puts its edges right with Auto edges as it is today, in one step that undo takes back. Trees with pieces missing and the floors and walls of caves are put right too. "Redo it all" beside it picks every edge again. Each room says which auto tiles it was last reanalyzed with
