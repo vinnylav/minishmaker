@@ -86,7 +86,7 @@ namespace MinishMaker.UI
         }
 
         /// <summary>Reads the tiles again after a change in the Metatile Editor.</summary>
-        public static void Forget() { areas.Clear(); AutoTrees.Forget(); AutoPieces.Forget(); AutoLand.Forget(); PinkTiles.Forget(); }
+        public static void Forget() { areas.Clear(); AutoTrees.Forget(); AutoThings.Forget(); AutoPieces.Forget(); AutoLand.Forget(); PinkTiles.Forget(); }
 
         AutoTiles(int area, Room first)
         {
@@ -164,6 +164,9 @@ namespace MinishMaker.UI
 
         /// <summary>The areas that share their list of tiles with this one, itself first.</summary>
         internal static int[] AlikeOf(int area) { return (Alike.FirstOrDefault(g => g.Contains(area)) ?? new[] { area }).OrderBy(a => a == area ? 0 : 1).ToArray(); }
+
+        /// <summary>True for a tile that Link cannot walk through, or only partly.</summary>
+        public bool IsBlocked(int tile) { return tile >= 0 && tile < Count && blocks[tile] != 0; }
 
         public bool IsCliff(int tile) { return tile >= 0 && tile < Count && sorts[tile] == Cliff; }
 
@@ -583,7 +586,6 @@ namespace MinishMaker.UI
                     if (t == area.plain) good[t] = true;
                     else if (area.looks[t].Any(IsFiller)) good[t] = false;
                     else if (!dark && !f.Member[t] | f.Raised && area.looks[t].Count(c => c == Black) >= 64) good[t] = false; // the edge of the map
-                    else if (f.Raised && wet[t] * 2 > uses[t]) good[t] = false; // the bank of a lake
                     else if (f.Soft) good[t] = sort == Ground && (f.Member[t] || share >= .4);
                     else
                         good[t] = (f.Member[t] && !f.Raised || uses[t] >= 2) && (f.Member[t] && !f.Raised || area.looks[t].Distinct().Count() > 1)
@@ -628,7 +630,7 @@ namespace MinishMaker.UI
                 foreach (var l in f.Lessons) if (l.IsHill) TakeHill(l); else Take(l);
                 int middles = !f.Raised && !f.Soft && seen.ContainsKey(511) ? seen[511].Values.Sum() : 0;
                 if (f.Lessons.Count > 0) { Any = true; return; }
-                if (!f.Raised && !f.Soft && middles < 24) return; // too little of it to learn from
+                if (!f.Raised && !f.Soft && middles < 8) return; // too little of it to learn from
                 Any = seen.Any(p => (f.Raised ? HighEdge(p.Key) : OnEdge(p.Key, false)) && p.Value.Keys.Any(t => t != area.plain)) || !f.Raised && !f.Soft;
             }
 
@@ -829,6 +831,33 @@ namespace MinishMaker.UI
         /// <summary>The tiles of a layer after ground was added at some places, or taken away. Only places whose surroundings changed get new tiles.</summary>
         public int[] Draw(Family f, int[] tiles, int w, ICollection<int> places, bool remove, int start = -1, ICollection<int> corners = null)
         {
+            if (!remove && !f.Raised && f.Mass == null)
+            {
+                // Drawn into something that has pieces for lying on this, it is that thing which makes the edge:
+                // shallow water in deep water, or deep water in shallow water, is the other water taken away.
+                var into = new Dictionary<Family, List<int>>();
+                foreach (int i in places)
+                {
+                    int t = tiles[i];
+                    if (t < 0 || t >= Count || f.Member[t]) continue;
+                    var g = Of(t);
+                    if (g == null || g == f || g.Corners == null || !g.Member[t] || !g.Corners.Sets.Any(s => f.Member[s.Ground])) continue;
+                    if (!into.ContainsKey(g)) into[g] = new List<int>();
+                    into[g].Add(i);
+                }
+                if (into.Count > 0)
+                {
+                    var rest = new HashSet<int>(places);
+                    foreach (var g in into)
+                    {
+                        var set = g.Key.Corners.Sets.First(s => f.Member[s.Ground]);
+                        tiles = DrawCorners(g.Key, tiles, w, g.Value, true, null, false, set);
+                        foreach (int i in g.Value) { rest.Remove(i); if (tiles[i] == set.Ground) tiles[i] = f.Corners != null || f.Soft ? MiddleTile(f, i) : f.Fill; }
+                    }
+                    if (rest.Count == 0) return tiles;
+                    places = rest;
+                }
+            }
             if (f.Corners != null) return DrawCorners(f, tiles, w, places, remove, corners);
             if (f.Mass != null) return DrawMass(f, tiles, w, places, remove);
             int h = tiles.Length / w;
@@ -840,7 +869,13 @@ namespace MinishMaker.UI
             var result = (int[])tiles.Clone();
             var near = new HashSet<int>();
             Terrain before = f.Raised ? MaskTerrain(old, w, h, f.Tall) : null, after = f.Raised ? MaskTerrain(mask, w, h, f.Tall) : null;
-            if (f.Raised) before.Fringe = after.Fringe = crenel;
+            if (f.Raised)
+            {
+                before.Fringe = after.Fringe = crenel;
+                before.Wet = WetOf(tiles);
+                after.Wet = (bool[])before.Wet.Clone();
+                if (!remove) foreach (int i in places) after.Wet[i] = false; // the water under a new hill is gone
+            }
             foreach (int i in places)
                 for (int y = Math.Max(0, i / w - (f.Raised ? f.Tall + 2 : 3)); y <= Math.Min(h - 1, i / w + 2); y++)
                     for (int x = Math.Max(0, i % w - 2); x <= Math.Min(w - 1, i % w + 2); x++) near.Add(y * w + x);
@@ -854,7 +889,9 @@ namespace MinishMaker.UI
                 bool known = t >= 0 && t < Count;
                 if (f.Raised)
                 {
-                    bool hole = known && sorts[t] != Cliff && acts[t] == 13;
+                    // A drop or water that comes to lie under high ground is ground from then on: a hill drawn into a lake is an island.
+                    // Water that was on high ground before the stroke is a pond up there, and stays.
+                    bool hole = known && sorts[t] != Cliff && sorts[t] != Solid && (acts[t] == 13 || mine && (sorts[t] == Wet || acts[t] == 15 || acts[t] == 17));
                     if (HighPlace(p)) { open[i] = f.Learned.For(p); if (known && f.Member[t] || hole) result[i] = plain; }
                     else if (known && f.Member[t]) result[i] = plain; // an edge once, and open ground now
                     // High ground over a drop has a floor: a cloud drawn in the sky can be walked on.
@@ -873,9 +910,36 @@ namespace MinishMaker.UI
                 if (mine || ring || known && sorts[t] == Ground && !IsOtherPath(f, t)) open[i] = f.Learned.For(p);
             }
             if (open.Count > 0) Solve(f, result, w, h, open);
+            if (!f.Raised) Rewet(tiles, result, w, h, near);
             // Whatever was learned and however: a tile that shows pink in this room is never put down.
             for (int i = 0; i < result.Length; i++) if (result[i] != tiles[i] && IsPink(result[i])) result[i] = tiles[i];
             return result;
+        }
+
+        /// <summary>
+        /// A cliff that comes to stand in water gets the foot that the game gives it there, and its dry foot again when the water goes.
+        /// Only the cliffs around the places that changed are looked at, and only those that the stroke left as they were.
+        /// </summary>
+        void Rewet(int[] tiles, int[] result, int w, int h, HashSet<int> near)
+        {
+            bool[] was = WetOf(tiles), now = WetOf(result);
+            var changed = near.Where(i => was[i] != now[i]).ToList();
+            if (changed.Count == 0) return;
+            var high = High();
+            if (high == null) return;
+            var places = new HashSet<int>();
+            foreach (int i in changed)
+                foreach (int o in Next(i, w, h))
+                    if (result[o] == tiles[o] && result[o] >= 0 && result[o] < Count && (sorts[result[o]] == Cliff || high.Member[result[o]])) places.Add(o);
+            if (places.Count == 0) return;
+            Terrain before = ReadTerrain(tiles, w, h), after = ReadTerrain(result, w, h);
+            var open = new Dictionary<int, Choice>();
+            foreach (int i in places)
+            {
+                int p = HighPattern(after, i % w, i / w);
+                if (((p ^ HighPattern(before, i % w, i / w)) >> WetAt & 1) != 0 && HighPlace(p)) open[i] = high.Learned.For(p);
+            }
+            if (open.Count > 0) Solve(high, result, w, h, open);
         }
 
         /// <summary>The tile of the drop that the nearest low ground is, or -1 if that is ground to walk on.</summary>

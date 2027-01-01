@@ -17,7 +17,7 @@ namespace MinishMaker.UI
         /// The number of the way in which Auto edges picks its tiles. Raise it by one with every change that makes Auto edges, Land or the trees
         /// pick other tiles than before. A room remembers the number that it was last reanalyzed with, so that it can say when there is a newer one.
         /// </summary>
-        public const int Generation = 2;
+        public const int Generation = 3;
 
         /// <summary>What happened to one kind of ground in a room that was looked at again.</summary>
         public class Redone
@@ -333,7 +333,7 @@ namespace MinishMaker.UI
         int[] RedoCorners(Family f, int[] tiles, int w, Redone one)
         {
             if (!DrawnWhole(f)) { one.Kept = "the game itself does not draw it with an edge all around"; return null; }
-            return DrawCorners(f, tiles, w, new int[0], false, null, true, redoAll);
+            return DrawCorners(f, tiles, w, new int[0], false, null, true, null, redoAll);
         }
 
         readonly Dictionary<Family, bool> drawnWhole = new Dictionary<Family, bool>();

@@ -11,7 +11,7 @@ using PlacedRoom = MinishMaker.Core.WorldLayout.PlacedRoom;
 namespace MinishMaker.UI
 {
     /// <summary>Which tile an area uses for each kind of rough stroke, worked out from the rooms that it has.</summary>
-    static class RoughTiles
+    static partial class RoughTiles
     {
         public const string Kinds = "RWCGT";
         public static readonly string[] Names = { "Road", "Water", "Cliff", "Ground", "Forest" };
