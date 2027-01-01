@@ -280,7 +280,7 @@ namespace MinishMaker.Core
         {
             Action<Settings, string[]> change = (s, keys) => { foreach (var k in keys) if (s[k] != "" && Same(s[k]) == Same(from)) s[k] = to; };
             foreach (var t in Things) change(t.Set, new[] { "sets", "when", "unless", "done", "sold", "calm" });
-            foreach (var s in Setups.Values) change(s, new[] { "beaten" });
+            foreach (var s in Setups.Values) change(s, new[] { "beaten", "weatherwhen" });
             foreach (var s in Phases.Values.SelectMany(p => p.Values)) change(s, new[] { "when" });
             foreach (var s in Scenes.Select(s => s.Set).Concat(Scenes.SelectMany(s => s.Steps).Select(q => q.Set))) change(s, new[] { "when", "unless", "signal" });
             foreach (var q in Quests) change(q.Set, new[] { "when", "unless", "need", "need2", "need3" });
@@ -471,6 +471,7 @@ namespace MinishMaker.Core
                 foreach (var key in t.Name == "rule" ? RuleInputs : new[] { "when", "unless", "done" }) tell(waits, t.Set[key], t.Room);
             }
             foreach (var s in Setups) tell(on, s.Value["beaten"], s.Key);
+            foreach (var s in Setups.Where(s => s.Value["weather"] != "")) tell(waits, s.Value["weatherwhen"], s.Key);
             foreach (var room in Phases) foreach (var p in room.Value) tell(waits, p.Value["when"], room.Key);
             if (HasTime) foreach (var time in Times.Keys) on(time, null);
             foreach (var s in Scenes)
@@ -547,10 +548,15 @@ namespace MinishMaker.Core
             // Hot and cold that only a meal or clothes help against.
             foreach (bool cold in new[] { true, false })
             {
-                var far = Setups.Where(s => Find(s.Key) != null && new[] { "climate", "nightclimate" }.Any(k => s.Value[k] == (cold ? "freezing" : "scorching"))).Select(s => Find(s.Key)).FirstOrDefault();
+                var far = Setups.Where(s => Find(s.Key) != null && new[] { "climate", "nightclimate" }.Any(k => cold ? WorldStory.Degrees(s.Value, k) <= -6 : WorldStory.Degrees(s.Value, k) >= 6)).Select(s => Find(s.Key)).FirstOrDefault();
                 string does = cold ? "warm" : "cool";
                 if (far != null && !Items.Any(i => i.Set["effect"] == does || i.Set["wear"] == does || i.Set["wear"] == "both"))
                     add(name(far) + " is " + (cold ? "freezing" : "scorching") + ", and no item in your world keeps the " + (cold ? "cold" : "heat") + " away. Make one under Items.", far);
+            }
+            foreach (var s in Setups.Where(s => Find(s.Key) != null && s.Value["weather"] == "rain" && s.Value["weathercomes"] != "1" && s.Value["weatherwhen"].Trim() == ""))
+            {
+                if (Things.Any(t => t.Room == s.Key && t.Name == "torch")) add("It always rains in " + name(Find(s.Key)) + ", so the torches there never burn and Link can't light them.", Find(s.Key));
+                if (Things.Any(t => t.Room == s.Key && t.Name == "cook-pot")) add("It always rains in " + name(Find(s.Key)) + ", so nobody can cook there.", Find(s.Key));
             }
             foreach (var room in Things.Where(t => t.Name == "minecart").GroupBy(t => t.Room).Where(g => g.Count() > 4))
                 if (Find(room.Key) != null) add(name(Find(room.Key)) + " has more than 4 minecarts, so some are left out.", Find(room.Key));
