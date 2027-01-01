@@ -17,7 +17,7 @@ namespace MinishMaker.Core
         {
             { "person", 1 }, { "sign", 2 }, { "switch", 3 }, { "button", 4 }, { "door", 5 }, { "key-door", 5 }, { "boss-door", 5 }, { "big-chest", 6 }, { "spot", 7 },
             { "fairy", 8 }, { "fairy-fountain", 8 }, { "great-fairy", 9 }, { "shrink", 10 }, { "for-sale", 40 }, { "cook-pot", 42 },
-            { "kinstone", 50 }, { "crest", 53 }, { "light", 70 }, // and 51 and 52, which people bring along
+            { "kinstone", 50 }, { "crest", 53 }, { "light", 70 }, { "warmth", 71 }, // and 51 and 52, which people bring along
             { "teacher", 60 }, { "figurine", 61 }, { "gallery", 62 }, { "figurine-machine", 63 }, { "game", 64 }, { "game-piece", 65 },
             { "block", 11 }, { "lever", 12 }, { "pull-lever", 13 }, { "torch", 14 }, { "eye", 15 }, { "clone", 16 }, { "minecart", 17 }, { "platform", 18 }, { "rule", 19 }, { "boss", 20 },
         };
@@ -94,6 +94,10 @@ namespace MinishMaker.Core
             bool window = LightLook(o) == 2;
             return new[] { window ? Clamp(Number(o["w"], 1), 1, 4) : 1, window ? Clamp(Number(o["h"], 1), 1, 4) : 1 };
         }
+        // Hot and cold, see src/hackClimate.c in the game's source: how warm a room can be, and what a marked place does, as 8 and so many degrees.
+        public static readonly Dictionary<string, int>
+            Climates = new Dictionary<string, int> { { "freezing", 1 }, { "cold", 2 }, { "cool", 3 }, { "mild", 4 }, { "warm", 5 }, { "hot", 6 }, { "scorching", 7 } },
+            Warmths = new Dictionary<string, int> { { "much-colder", 4 }, { "colder", 6 }, { "warmer", 10 }, { "much-warmer", 12 } };
         public const int MostLights = 24; // in a room
 
         static uint Crc(byte[] data) { return Bps.Crc(data, data.Length); }
@@ -398,6 +402,13 @@ namespace MinishMaker.Core
                         var size = LightSize(o);
                         w = size[0];
                         h = size[1];
+                        px = x * 16 + w * 8;
+                        py = y * 16 + h * 8;
+                        break;
+                    case "warmth":
+                        item = Look(Warmths, o["by"], Warmths["warmer"]);
+                        w = Clamp(Number(o["w"], 1), 1, 63);
+                        h = Clamp(Number(o["h"], 1), 1, 63);
                         px = x * 16 + w * 8;
                         py = y * 16 + h * 8;
                         break;
@@ -734,7 +745,8 @@ namespace MinishMaker.Core
                 var o = s.Value;
                 Rooms.Add(new[] { m.Area, m.Room, Look(WorldTables.Music, o["music"], 0xFF), o["keep"] == "1" ? m.OwnChests ? 2 : 1 : 0,
                     o["light"] == "" || o["light"] == "100" ? 0xFFFF : Number(o["light"], 100) * 256 / 100, Signal(o["beaten"]), dungeons.TryGetValue(s.Key, out dungeon) ? dungeon : 0,
-                    o["sky"] == "yes" ? 1 : o["sky"] == "no" ? 2 : 0, Look(WorldTables.Music, o["nightmusic"], 0xFF) });
+                    o["sky"] == "yes" ? 1 : o["sky"] == "no" ? 2 : 0, Look(WorldTables.Music, o["nightmusic"], 0xFF),
+                    Look(Climates, o["climate"], 0) | Look(Climates, o["nightclimate"], 0) << 4 });
             }
             foreach (var p in world.Rooms.Values.OrderBy(m => m.Key).SelectMany(m => m.Phases)) p.When = Signal(p.Signal);
         }

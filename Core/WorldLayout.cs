@@ -543,6 +543,14 @@ namespace MinishMaker.Core
                 add(name(Find(room.Key)) + " has more than " + WorldStory.MostLights + " lights, so some never shine.", Find(room.Key));
             foreach (var room in Things.Where(t => t.Name == "light").Select(t => t.Room).Distinct().Where(r => Find(r) != null && Setups.ContainsKey(r) && Setups[r]["light"] != "" && Setups[r]["light"] != "100"))
                 add("Lights don't shine in " + name(Find(room)) + ", because it has a darkness of its own. Use torches there.", Find(room));
+            // Hot and cold that only a meal or clothes help against.
+            foreach (bool cold in new[] { true, false })
+            {
+                var far = Setups.Where(s => Find(s.Key) != null && new[] { "climate", "nightclimate" }.Any(k => s.Value[k] == (cold ? "freezing" : "scorching"))).Select(s => Find(s.Key)).FirstOrDefault();
+                string does = cold ? "warm" : "cool";
+                if (far != null && !Items.Any(i => i.Set["effect"] == does || i.Set["wear"] == does || i.Set["wear"] == "both"))
+                    add(name(far) + " is " + (cold ? "freezing" : "scorching") + ", and no item in your world keeps the " + (cold ? "cold" : "heat") + " away. Make one under Items.", far);
+            }
             foreach (var room in Things.Where(t => t.Name == "minecart").GroupBy(t => t.Room).Where(g => g.Count() > 4))
                 if (Find(room.Key) != null) add(name(Find(room.Key)) + " has more than 4 minecarts, so some are left out.", Find(room.Key));
             foreach (var t in Things.Where(t => t.Name == "for-sale" && t.Set["sells"] == "" && Find(t.Room) != null))

@@ -17,8 +17,9 @@ namespace MinishMaker.Core
             public uint[] Picture = new uint[32];
         }
 
-        public static readonly Dictionary<string, int> Effects = new Dictionary<string, int> { { "strong", 1 }, { "tough", 2 }, { "brave", 3 }, { "tireless", 4 } };
-        static readonly Dictionary<string, string> EffectWords = new Dictionary<string, string> { { "strong", "stronger" }, { "tough", "tougher" }, { "brave", "strong and tough" }, { "tireless", "tireless" } };
+        public static readonly Dictionary<string, int> Effects = new Dictionary<string, int> { { "strong", 1 }, { "tough", 2 }, { "brave", 3 }, { "tireless", 4 }, { "warm", 5 }, { "cool", 6 } };
+        static readonly Dictionary<string, string> EffectWords = new Dictionary<string, string> { { "strong", "stronger" }, { "tough", "tougher" }, { "brave", "strong and tough" }, { "tireless", "tireless" }, { "warm", "warm in the cold" }, { "cool", "cool in the heat" } };
+        static readonly Dictionary<string, string> Wears = new Dictionary<string, string> { { "warm", "keeps the cold away" }, { "cool", "keeps the heat away" }, { "both", "keeps cold and heat away" } };
         /// <summary>The sets of colors of the game that the picture of an item can have.</summary>
         public static readonly int[] ItemColorSets = { 0, 2, 4 };
         const int AnyFood = 0xFD, AnyMaterial = 0xFE;
@@ -45,6 +46,8 @@ namespace MinishMaker.Core
         public static int ItemHearts(string key, WorldLayout.Settings o) { return Number(o, "hearts", 0, 80, ReadyNumber(key, 1)); }
         public static int ItemStamina(string key, WorldLayout.Settings o) { return Number(o, "stamina", 0, 8, ReadyNumber(key, 2)); }
         static string ItemEffect(WorldLayout.Settings o) { return Effects.ContainsKey(o["effect"]) ? o["effect"] : ""; }
+        /// <summary>What an item keeps away only because Link has it: 16 is the cold, 32 the heat.</summary>
+        public static int ItemWears(WorldLayout.Settings o) { return o["wear"] == "warm" ? 16 : o["wear"] == "cool" ? 32 : o["wear"] == "both" ? 48 : 0; }
         public static bool IsFood(string key, WorldLayout.Settings o) { return ItemHearts(key, o) != 0 || ItemStamina(key, o) != 0 || ItemEffect(o) != ""; }
 
         static string Hearts(int quarters)
@@ -61,11 +64,12 @@ namespace MinishMaker.Core
             string name = ItemName(key, o), effect = ItemEffect(o);
             int quarters = ItemHearts(key, o), seeds = ItemStamina(key, o);
             string[] ready;
-            if (GamePack.Ready.TryGetValue(key, out ready) && name == ready[0] && quarters == int.Parse(ready[1]) && seeds == int.Parse(ready[2]) && effect == "") return ready[3];
+            if (GamePack.Ready.TryGetValue(key, out ready) && name == ready[0] && quarters == int.Parse(ready[1]) && seeds == int.Parse(ready[2]) && effect == "" && ItemWears(o) == 0) return ready[3];
             var parts = new List<string>();
             if (quarters != 0) parts.Add(Hearts(quarters));
             if (seeds != 0) parts.Add(seeds == 8 ? "full stamina" : "some stamina");
             if (effect != "") parts.Add(EffectWords[effect]);
+            if (ItemWears(o) != 0) parts.Add(Wears[o["wear"]]);
             var text = name;
             for (int i = 0; i < parts.Count; i++)
                 if (text.Length + 2 + parts[i].Length + 1 <= Line) text += (i == 0 ? ": " : ", ") + parts[i];
@@ -101,7 +105,7 @@ namespace MinishMaker.Core
                 var many = Cut(PlainName(Or(o["many"], same ? WorldTables.Names[item.Key][1] : name.EndsWith("s") ? name : name + "s")), ItemNameLength + 4);
                 var line = ItemLine(item.Key, o);
                 var effect = ItemEffect(o);
-                int flags = o["keep"] == "1" ? 1 : 0, enemy = 0, form = 0, chance = 0;
+                int flags = (o["keep"] == "1" ? 1 : 0) | ItemWears(o), enemy = 0, form = 0, chance = 0;
                 if (o["from"] != "")
                 {
                     int[] who;
