@@ -616,6 +616,13 @@ namespace MinishMaker.UI
         void Remember(string state = null)
         {
             undo.Push(state ?? world.ToString());
+            // Many redrawn sprites make a world large, so the oldest steps go before they fill the memory.
+            if (undo.Count > 60 && undo.Sum(s => (long)s.Length) > 100000000)
+            {
+                var newest = undo.Take(undo.Count / 2).Reverse().ToList();
+                undo.Clear();
+                foreach (var s in newest) undo.Push(s);
+            }
             redo.Clear();
             lastEdit = null;
         }

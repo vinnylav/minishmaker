@@ -29,6 +29,13 @@ namespace MinishMaker.UI
         readonly ComboBox sheetBox = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Top, MaxDropDownItems = 20 };
         readonly Screen sheetView = new Screen { AutoScroll = true }, canvas = new Screen { AutoScroll = true, Dock = DockStyle.Fill, Cursor = Cursors.Cross }, swatches = new Screen { Dock = DockStyle.Bottom };
         readonly Label title = new Label { Dock = DockStyle.Top, Height = 20, AutoEllipsis = true }, note = new Label { Dock = DockStyle.Bottom, Height = 34 };
+        readonly ComboBox kindBox = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Top }, moveBox = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Top, MaxDropDownItems = 30 };
+        readonly Screen stage = new Screen { Dock = DockStyle.Right }; // where a movement plays
+        readonly ToolStripButton play;
+        readonly ToolStripDropDownButton colorsButton;
+        readonly Timer timer = new Timer { Interval = 15 };
+        readonly System.Diagnostics.Stopwatch clock = System.Diagnostics.Stopwatch.StartNew();
+        const string Others = "Buttons, menus and items", AllFrames = "All frames";
         readonly ToolStripButton back;
         readonly ToolStripMenuItem savePicked;
         readonly ToolTip tips = new ToolTip();
@@ -39,6 +46,13 @@ namespace MinishMaker.UI
         Sprite sprite;
         Bitmap sheetPicture;
         Color[] colors = new Color[0];
+        byte[] rows;             // for a frame, the row of colors of each pixel, and 255 where it has no place for one
+        int row;                 // the row that the swatches show
+        Figure.Move move;        // the movement that is picked, or null for all frames
+        int step;
+        long due;
+        Bitmap still;            // the step that is on the stage
+        int stillStep = -1;
         char[] dots = new char[0];
         Tool tool = Tool.Draw;
         int color = 1, zoom;     // zoom 0 fits the picture into the panel
@@ -59,6 +73,11 @@ namespace MinishMaker.UI
             add("Open a PNG...", "A whole sheet, laid out as it is here, or one picture. Each pixel takes the nearest color that the game has for it.", OpenFile);
             top.Items.Add(file);
             if (!large) Button(top, "Larger", "Opens this in a window of its own, with more room to draw", main.OpenSpriteWindow).Alignment = ToolStripItemAlignment.Right;
+
+            play = Button(top, "Play", "Plays the movement as the game does, with what you have drawn", () => { play.Checked = !play.Checked; Roll(); });
+            play.Checked = true;
+            colorsButton = new ToolStripDropDownButton("Colors") { DisplayStyle = ToolStripItemDisplayStyle.Text, ToolTipText = "The game shows some of them in several colors. This only changes what you see here." };
+            top.Items.Add(colorsButton);
 
             var bar = new ToolStrip { GripStyle = ToolStripGripStyle.Hidden, Dock = DockStyle.Top };
             tools[Tool.Draw] = Button(bar, "Draw", "Draws with the picked color. Right-click picks up the color under the mouse.", () => Pick(Tool.Draw));
@@ -81,12 +100,31 @@ namespace MinishMaker.UI
             sheetView.Size = new Size(430, 180);
             Controls.Add(draw);
             Controls.Add(new Splitter { Dock = sheetView.Dock, Height = 5, Width = 5, MinSize = 60, MinExtra = 220 });
-            Controls.Add(sheetView);
+            var upper = new Panel { Dock = sheetView.Dock, Size = sheetView.Size };
+            sheetView.Dock = DockStyle.Fill;
+            stage.Width = large ? 150 : 104;
+            if (large) { stage.Dock = DockStyle.Bottom; stage.Height = 190; }
+            upper.Controls.Add(sheetView);
+            upper.Controls.Add(stage);
+            Controls.Add(upper);
+            Controls.Add(moveBox);
             Controls.Add(sheetBox);
+            Controls.Add(kindBox);
             Controls.Add(top);
 
-            sheetBox.Items.AddRange(Sprites.Sheets.Select(s => (object)s.Name).ToArray());
-            sheetBox.SelectedIndexChanged += (s, e) => { if (!filling && sheetBox.SelectedIndex >= 0) ShowSheet(Sprites.Sheets[sheetBox.SelectedIndex], null); };
+            if (Sprites.Sheets.Count > 0) kindBox.Items.Add(Others);
+            kindBox.Items.AddRange(Figures.All.Select(f => (object)f.Group).Distinct().ToArray());
+            kindBox.SelectedIndexChanged += (s, e) => { if (!filling && kindBox.SelectedIndex >= 0) ShowKind((string)kindBox.SelectedItem); };
+            sheetBox.SelectedIndexChanged += (s, e) =>
+            {
+                if (filling || sheetBox.SelectedIndex < 0) return;
+                var of = Of(Kind);
+                if (of == null) ShowSheet(Sprites.Sheets[sheetBox.SelectedIndex], null); else ShowFigure(of[sheetBox.SelectedIndex], null);
+            };
+            moveBox.SelectedIndexChanged += (s, e) => { if (!filling && moveBox.SelectedIndex >= 0 && sheet != null && sheet.Figure != null) ShowFigure(sheet.Figure, moveBox.SelectedIndex == 0 ? null : sheet.Figure.Moves[moveBox.SelectedIndex - 1]); };
+            stage.Paint += (s, e) => Safe(() => PaintStage(e.Graphics));
+            timer.Tick += (s, e) => Safe(Tick);
+            VisibleChanged += (s, e) => Roll();
             sheetView.Paint += (s, e) => Safe(() => PaintSheet(e.Graphics));
             sheetView.MouseDown += (s, e) => { var at = SpriteAt(e.Location); if (at != null) ShowSheet(sheet, at); };
             sheetView.MouseMove += (s, e) => { var at = SpriteAt(e.Location); var name = at == null ? "" : at.Name; if (tips.GetToolTip(sheetView) != name) tips.SetToolTip(sheetView, name); sheetView.Cursor = at == null ? Cursors.Default : Cursors.Hand; };
@@ -152,12 +190,41 @@ namespace MinishMaker.UI
                     try { game = WorldFile.Ready(File.ReadAllBytes(Path.Combine(Project.Instance.projectPath, "baserom.gba"))); }
                     catch (Exception e) { problem = e.Message; }
             }
-            if (game == null || main.SpriteWorld == null) { note.Text = problem; foreach (var c in Controls.OfType<Control>()) c.Enabled = c != sheetBox; return; }
+            if (game == null || main.SpriteWorld == null) { note.Text = problem; foreach (var c in Controls.OfType<Control>()) c.Enabled = !(c is ComboBox); return; }
+            if (sheet != null && sheet.Figure != null && sheet.Figure.MadeFrom != game) { ShowFigure(sheet.Figure, move); return; }
             ShowSheet(sheet ?? Sprites.Sheets[0], sprite);
         }
 
+        string Kind { get { return sheet == null || sheet.Figure == null ? Others : sheet.Figure.Group; } }
+
+        /// <summary>The figures of a kind by name, or null for the sheets that are not of a figure.</summary>
+        static List<Figure> Of(string kind)
+        {
+            var of = Figures.All.Where(f => f.Group == kind).ToList();
+            return of.Count == 0 ? null : kind == "Link" ? of : of.OrderBy(f => f.Name, StringComparer.OrdinalIgnoreCase).ToList();
+        }
+
+        void ShowKind(string kind)
+        {
+            var of = Of(kind);
+            if (of == null) ShowSheet(Sprites.Sheets[0], null); else ShowFigure(of[0], null);
+        }
+
+        /// <summary>Shows the frames of a movement, or all frames with null.</summary>
+        public void ShowFigure(Figure f, Figure.Move picked)
+        {
+            if (game == null) return;
+            var s = Figures.Sheet(f, picked, game);
+            if (s.Sprites.Count == 0) { main.Tell("\"" + f.Name + "\" has no frames to draw on."); return; }
+            move = picked;
+            step = 0;
+            due = 0;
+            bool same = sheet != null && sheet.Figure == f && sprite != null;
+            ShowSheet(s, same ? s.Sprites.FirstOrDefault(q => q.Frame == sprite.Frame) : null);
+        }
+
         /// <summary>Another project can have another game.</summary>
-        public void Forget() { game = null; stroke = false; }
+        public void Forget() { game = null; stroke = false; timer.Stop(); }
 
         public void ShowSheet(SpriteSheet s, Sprite pick)
         {
@@ -165,23 +232,102 @@ namespace MinishMaker.UI
             if (game == null || world == null) return;
             if (sheet != s) { sheet = s; zoom = 0; sheetView.AutoScrollPosition = Point.Empty; }
             pick = pick ?? s.Sprites[0];
-            if (sprite != pick) { sprite = pick; zoom = 0; }
+            bool other = sprite != pick;
+            if (other) { sprite = pick; zoom = 0; }
             if (sheetPicture != null) sheetPicture.Dispose();
             sheetPicture = null; // FitSheet draws it
-            colors = Sprites.ColorsOf(sprite, world, game);
+            if (sheet.Figure == null) move = null;
+            dots = Sprites.Pixels(sprite, world, game, out rows).ToCharArray();
+            if (rows == null || !rows.Contains((byte)row)) row = rows == null ? 0 : rows.Where(r => r != 255).GroupBy(r => r).OrderByDescending(g => g.Count()).Select(g => (int)g.Key).FirstOrDefault();
+            colors = Sprites.ColorsOf(sprite, row, world, game);
             color = Math.Min(color, colors.Length - 1);
-            dots = Sprites.Pixels(sprite, world, game).ToCharArray();
             filling = true;
-            sheetBox.SelectedIndex = Sprites.Sheets.IndexOf(sheet);
+            FillLists();
             filling = false;
             bool own = Sprites.Changed(sprite, world);
             title.Text = sprite.Name + " (" + sprite.W + " x " + sprite.H + ")" + (own ? ", changed" : "");
-            note.Text = sheet.Note;
+            int others = sprite.Figure == null ? 0 : Figures.Sharing(sprite);
+            note.Text = (others == 0 ? "" : others == 1 ? "Part of this drawing is in 1 other frame too, and changes there. " : "Parts of this drawing are in " + others + " other frames too, and change there. ") + sheet.Note;
+            tips.SetToolTip(note, note.Text);
             back.Enabled = own;
             savePicked.Text = "Save \"" + sprite.Name + "\"...";
             FitSheet();
             FitCanvas();
             FitSwatches();
+            if (other) canvas.AutoScrollPosition = Middle();
+            stillStep = -1;
+            stage.Invalidate();
+            Roll();
+        }
+
+        void FillLists()
+        {
+            kindBox.SelectedItem = Kind;
+            var of = Of(Kind);
+            var names = of == null ? Sprites.Sheets.Select(s => s.Name).ToList() : of.Select(f => f.Name).ToList();
+            if (!sheetBox.Items.Cast<string>().SequenceEqual(names)) { sheetBox.Items.Clear(); sheetBox.Items.AddRange(names.ToArray<object>()); }
+            sheetBox.SelectedIndex = of == null ? Sprites.Sheets.IndexOf(sheet) : of.IndexOf(sheet.Figure);
+            var f0 = sheet.Figure;
+            bool moves = f0 != null && f0.Moves.Count > 0;
+            moveBox.Visible = moves;
+            stage.Visible = move != null;
+            play.Visible = move != null;
+            colorsButton.Visible = f0 != null && f0.Sets.Count > 1;
+            if (moves)
+            {
+                names = new[] { AllFrames }.Concat(f0.Moves.Select(m => m.Name)).ToList();
+                if (!moveBox.Items.Cast<string>().SequenceEqual(names)) { moveBox.Items.Clear(); moveBox.Items.AddRange(names.ToArray<object>()); }
+                moveBox.SelectedIndex = move == null ? 0 : f0.Moves.IndexOf(move) + 1;
+            }
+            if (f0 == null) return;
+            colorsButton.DropDownItems.Clear();
+            for (int i = 0; i < f0.Sets.Count; i++)
+            {
+                int n = i;
+                colorsButton.DropDownItems.Add(new ToolStripMenuItem(f0.Sets[i].Name, null, (s, e) => { f0.Picked = n; ShowSheet(sheet, sprite); }) { Checked = f0.Picked == n });
+            }
+        }
+
+        // ---- playing a movement
+
+        void Roll()
+        {
+            bool on = play.Checked && move != null && move.Steps.Count > 1 && Visible && game != null;
+            if (on == timer.Enabled) return;
+            if (on) { due = clock.ElapsedMilliseconds + Hold; timer.Start(); } else timer.Stop();
+        }
+
+        /// <summary>How long the step stays, in thousandths of a second. The game counts sixtieths, and the long waits are made shorter here.</summary>
+        long Hold { get { return Math.Max(1, Math.Min(90, move.Steps[step].Time)) * 1000L / 60; } }
+
+        void Tick()
+        {
+            if (move == null || stroke) return;
+            long now = clock.ElapsedMilliseconds;
+            if (now < due) return;
+            if (now > due + 1000) due = now; // after a pause it doesn't hurry to catch up
+            while (due <= now)
+            {
+                step = step + 1 < move.Steps.Count ? step + 1 : Math.Min(move.Back, move.Steps.Count - 1);
+                due += Hold;
+            }
+            stage.Invalidate();
+        }
+
+        void PaintStage(Graphics g)
+        {
+            if (move == null || game == null || main.SpriteWorld == null) return;
+            step = Math.Min(step, move.Steps.Count - 1);
+            if (still == null || stillStep != step)
+            {
+                if (still != null) still.Dispose();
+                Point corner;
+                using (var one = Figures.Picture(sheet.Figure, move, step, main.SpriteWorld, game, null, 1, out corner))
+                    still = Figures.Picture(sheet.Figure, move, step, main.SpriteWorld, game, null, Math.Max(1, Math.Min(4, Math.Min((stage.Width - 8) / one.Width, (stage.Height - 8) / one.Height))), out corner);
+                stillStep = step;
+            }
+            using (var b = new SolidBrush(Theme.Field)) g.FillRectangle(b, stage.ClientRectangle);
+            g.DrawImageUnscaled(still, (stage.Width - still.Width) / 2, (stage.Height - still.Height) / 2);
         }
 
         void FitSheet()
@@ -198,7 +344,7 @@ namespace MinishMaker.UI
         }
 
         /// <summary>Long strips scroll, and small sheets are shown larger.</summary>
-        int SheetZoom { get { return Math.Max(2, Math.Min(large ? 4 : 3, (sheetView.Width - 2 * Edge - SystemInformation.VerticalScrollBarWidth) / sheet.W)); } }
+        int SheetZoom { get { if (sheet.Figure != null) return sheet.H * sheet.W > 250000 || sheet.W > 200 && !large ? 1 : 2; return Math.Max(2, Math.Min(large ? 4 : 3, (sheetView.Width - 2 * Edge - SystemInformation.VerticalScrollBarWidth) / sheet.W)); } }
 
         int Dot
         {
@@ -222,6 +368,15 @@ namespace MinishMaker.UI
             if (sprite == null) return;
             canvas.AutoScrollMinSize = new Size(sprite.W * Dot + 2 * Edge, sprite.H * Dot + 2 * Edge);
             canvas.Invalidate();
+        }
+
+        /// <summary>Where the canvas scrolls to, so that the drawn part of a frame is in view.</summary>
+        Point Middle()
+        {
+            var at = rows == null ? new List<int>() : Enumerable.Range(0, rows.Length).Where(i => rows[i] != 255).ToList();
+            if (at.Count == 0) return Point.Empty;
+            int x = at.Min(i => i % sprite.W) + at.Max(i => i % sprite.W) + 1, y = at[0] / sprite.W + at[at.Count - 1] / sprite.W + 1;
+            return new Point(Math.Max(0, Edge + x * Dot / 2 - canvas.ClientSize.Width / 2), Math.Max(0, Edge + y * Dot / 2 - canvas.ClientSize.Height / 2));
         }
 
         void FitSwatches()
@@ -252,12 +407,22 @@ namespace MinishMaker.UI
             return new Point((int)Math.Floor(p.X / (double)Dot), (int)Math.Floor(p.Y / (double)Dot));
         }
 
-        bool Inside(Point p) { return sprite != null && p.X >= 0 && p.Y >= 0 && p.X < sprite.W && p.Y < sprite.H; }
+        bool Inside(Point p) { return sprite != null && p.X >= 0 && p.Y >= 0 && p.X < sprite.W && p.Y < sprite.H && (rows == null || rows[p.Y * sprite.W + p.X] != 255); }
+
+        /// <summary>Some pieces of a frame have colors of their own. The swatches show those of the piece under the mouse.</summary>
+        void Follow(Point p)
+        {
+            if (rows == null || rows[p.Y * sprite.W + p.X] == row) return;
+            row = rows[p.Y * sprite.W + p.X];
+            colors = Sprites.ColorsOf(sprite, row, main.SpriteWorld, game);
+            FitSwatches();
+        }
 
         void Press(MouseButtons button, Point p)
         {
             if (!Inside(p) || stroke) return;
             canvas.Focus();
+            Follow(p);
             if (button == MouseButtons.Right)
             {
                 int n = Value(dots[p.Y * sprite.W + p.X]);
@@ -334,7 +499,7 @@ namespace MinishMaker.UI
 
         public void Save(string path, bool one)
         {
-            using (var b = one ? Sprites.Picture(sprite, new string(dots), colors) : Sprites.Picture(sheet, main.SpriteWorld, game)) b.Save(path, System.Drawing.Imaging.ImageFormat.Png);
+            using (var b = one ? Sprites.Picture(sprite, new string(dots), main.SpriteWorld, game) : Sprites.Picture(sheet, main.SpriteWorld, game)) b.Save(path, System.Drawing.Imaging.ImageFormat.Png);
             main.Tell("Saved " + Path.GetFileName(path) + ". Keep its size when you draw on it, and open it again here.");
         }
 
@@ -348,11 +513,13 @@ namespace MinishMaker.UI
         public void Take(string path)
         {
             Dictionary<Sprite, string> found;
-            using (var b = new Bitmap(path)) found = Sprites.FromFile(b, sheet, sprite, main.SpriteWorld, game);
+            int outside, clash = 0;
+            using (var b = new Bitmap(path)) found = Sprites.FromFile(b, sheet, sprite, main.SpriteWorld, game, out outside);
             if (found == null)
-                throw new InvalidOperationException("The size of this picture doesn't fit. The sheet \"" + sheet.Name + "\" is " + sheet.W + " x " + sheet.H + " pixels, and \"" + sprite.Name + "\" is " + sprite.W + " x " + sprite.H + ".");
-            if (found.Count > 0) main.EditSprites("sprites from a file", w => { foreach (var s in found) Sprites.Set(s.Key, w, s.Value, game); });
-            main.Tell(found.Count == 0 ? "Nothing looks different in this file." : (found.Count == 1 ? "\"" + found.Keys.First().Name + "\" was" : found.Count + " pictures were") + " taken from the file. Undo puts everything back.");
+                throw new InvalidOperationException("The size of this picture doesn't fit. The sheet \"" + sheet.Name + "\" is " + sheet.W + " x " + sheet.H + " pixels, and \"" + sprite.Name + "\" is " + sprite.W + " x " + sprite.H + "." + (sheet.Figure == null || sheet.Figure.Moves.Count == 0 ? "" : " If you saved the frames of one movement, pick that movement first."));
+            if (found.Count > 0) main.EditSprites("sprites from a file", w => clash = Sprites.SetAll(found, w, game));
+            main.Tell(found.Count == 0 ? "Nothing looks different in this file." : (found.Count == 1 ? "\"" + found.Keys.First().Name + "\" was" : found.Count + " pictures were") + " taken from the file. Undo puts everything back." + (clash == 0 ? "" : " Frames that share a drawing had it different in " + clash + " pixels; the last frame won.")
+                + (outside == 0 ? "" : " " + outside + " pixels were left out, because the game has no room there (the darker parts of a frame)."));
         }
 
         // ---- painting
@@ -392,7 +559,10 @@ namespace MinishMaker.UI
             int d = Dot;
             g.TranslateTransform(canvas.AutoScrollPosition.X + Edge, canvas.AutoScrollPosition.Y + Edge);
             Checks(g, new Rectangle(0, 0, sprite.W * d, sprite.H * d), Math.Max(2, d / 2));
-            using (var b = Sprites.Picture(sprite, new string(dots), colors, d)) g.DrawImageUnscaled(b, 0, 0);
+            using (var b = Sprites.Picture(sprite, new string(dots), main.SpriteWorld, game, d)) g.DrawImageUnscaled(b, 0, 0);
+            if (rows != null)
+                using (var b = new SolidBrush(Color.FromArgb(190, Theme.Panel))) // no room for pixels here
+                    for (int i = 0; i < rows.Length; i++) if (rows[i] == 255) g.FillRectangle(b, i % sprite.W * d, i / sprite.W * d, d, d);
             if (d < 5) return;
             using (var thin = new Pen(Color.FromArgb(60, 128, 128, 128)))
             using (var eight = new Pen(Color.FromArgb(150, 128, 128, 128)))
@@ -426,7 +596,7 @@ namespace MinishMaker.UI
 
         protected override void Dispose(bool all)
         {
-            if (all && sheetPicture != null) sheetPicture.Dispose();
+            if (all) { timer.Dispose(); if (still != null) still.Dispose(); if (sheetPicture != null) sheetPicture.Dispose(); }
             base.Dispose(all);
         }
     }

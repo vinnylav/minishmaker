@@ -60,6 +60,7 @@ namespace MinishMaker.Core
             for (int i = Place + block.Length; i < size; i++) made[i] = 0xFF;
             Buffer.BlockCopy(block, 0, made, Place, block.Length);
             Sprites.PutAll(layout, made, world.Notes);
+            Figures.PutAll(layout, made, world.Notes);
             foreach (var p in patches) Buffer.BlockCopy(BitConverter.GetBytes(p.Value), 0, made, p.Key, 4);
             return new Made { Game = made, Notes = world.Notes, Start = world.At(world.StartRoom.Key, world.Start.X, world.Start.Y) };
         }

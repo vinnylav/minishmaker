@@ -119,6 +119,7 @@
     <Compile Include="Core\WorldTrade.cs" />
     <Compile Include="Core\WorldItems.cs" />
     <Compile Include="Core\Sprites.cs" />
+    <Compile Include="Core\Figures.cs" />
     <Compile Include="UI\SpritePanel.cs" />
     <Compile Include="Core\ItemSpots.cs" />
     <Compile Include="UI\ItemSpots.cs" />

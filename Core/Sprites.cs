@@ -16,6 +16,9 @@ namespace MinishMaker.Core
         public int Colors;      // where its 16 colors are, or 0 for the greys of the lights
         public int[][] Pieces;  // the last number of each is where it is for tiles, else the first
         public string Item;     // the item of the Items tab that has this picture, or ""
+        public Figure Figure;   // for a frame of Link, an enemy or a character: see Figures.cs
+        public int Frame;
+        public Sprite On(SpriteSheet sheet) { var s = (Sprite)MemberwiseClone(); s.Sheet = sheet; return s; }
         public Rectangle Place { get { return new Rectangle(X, Y, W, H); } }
     }
 
@@ -23,6 +26,7 @@ namespace MinishMaker.Core
     {
         public string Key, Name, Note;
         public int W, H;
+        public Figure Figure;
         public List<Sprite> Sprites = new List<Sprite>();
     }
 
@@ -141,6 +145,15 @@ namespace MinishMaker.Core
         /// <summary>The picture in this world, changed or not.</summary>
         public static string Pixels(Sprite s, WorldLayout world, byte[] game)
         {
+            byte[] rows;
+            return Pixels(s, world, game, out rows);
+        }
+
+        /// <summary>Also gives the row of colors of each pixel, or null if the picture has only one.</summary>
+        public static string Pixels(Sprite s, WorldLayout world, byte[] game, out byte[] rows)
+        {
+            if (s.Figure != null) return Figures.Pixels(s, world, game, out rows);
+            rows = null;
             string p;
             var item = s.Item == "" ? null : world.ItemOf(s.Item);
             if (item != null && WorldLayout.IsPicture(item.Set["pixels"])) return item.Set["pixels"].ToUpperInvariant();
@@ -149,12 +162,14 @@ namespace MinishMaker.Core
 
         public static bool Changed(Sprite s, WorldLayout world)
         {
+            if (s.Figure != null) return Figures.Changed(s, world);
             return s.Item == "" ? world.Sprites.ContainsKey(s.Key) : world.ItemOf(s.Item) != null && WorldLayout.IsPicture(world.ItemOf(s.Item).Set["pixels"]);
         }
 
         /// <summary>Changes a picture, or puts the original back if it is null or the same. The picture of an item is that of the Items tab.</summary>
         public static void Set(Sprite s, WorldLayout world, string pixels, byte[] game)
         {
+            if (s.Figure != null) { Figures.Set(new[] { new KeyValuePair<Sprite, string>(s, pixels) }, world, game); return; }
             bool back = pixels == null || pixels == Original(s, game);
             if (s.Item == "") { if (back) world.Sprites.Remove(s.Key); else world.Sprites[s.Key] = pixels; return; }
             var item = world.ItemOf(s.Item);
@@ -172,6 +187,13 @@ namespace MinishMaker.Core
             item.Set["colors"] = colors.ToString(CultureInfo.InvariantCulture);
         }
 
+        /// <summary>Changes several at once. Gives how many pixels two frames wanted differently in a piece that they share.</summary>
+        public static int SetAll(Dictionary<Sprite, string> pictures, WorldLayout world, byte[] game)
+        {
+            foreach (var p in pictures.Where(p => p.Key.Figure == null)) Set(p.Key, world, p.Value, game);
+            return Figures.Set(pictures.Where(p => p.Key.Figure != null).ToList(), world, game);
+        }
+
         static int ItemColors(Sprite s, WorldLayout world)
         {
             int n;
@@ -184,8 +206,17 @@ namespace MinishMaker.Core
         /// <summary>The colors of a picture. The first is see-through.</summary>
         public static Color[] ColorsOf(Sprite s, WorldLayout world, byte[] game)
         {
+            if (s.Figure != null) return Figures.Row(s.Figure, 0, game);
             if (s.Colors == 0) return Greys;
             int at = s.Colors + (s.Item == "" ? 0 : (ItemColors(s, world) - GamePack.Colors[s.Item]) * 32);
+            return ColorsAt(at, game);
+        }
+
+        /// <summary>The colors of one row. Only a frame has more than row 0.</summary>
+        public static Color[] ColorsOf(Sprite s, int row, WorldLayout world, byte[] game) { return s.Figure != null ? Figures.Row(s.Figure, row == 255 ? 0 : row, game) : ColorsOf(s, world, game); }
+
+        internal static Color[] ColorsAt(int at, byte[] game)
+        {
             return Enumerable.Range(0, 16).Select(i => game[at + i * 2] | game[at + i * 2 + 1] << 8).Select(c => Color.FromArgb(Five(c), Five(c >> 5), Five(c >> 10))).ToArray();
         }
 
@@ -207,17 +238,20 @@ namespace MinishMaker.Core
         }
 
         /// <summary>Draws a picture into ready pixels (see Lock), with its left upper corner at x and y.</summary>
-        static void Draw(int[] to, int wide, int x, int y, Sprite s, string pixels, Color[] colors)
+        static void Draw(int[] to, int wide, int x, int y, Sprite s, string pixels, byte[] rows, Func<int, Color[]> colorsOf)
         {
+            var known = new Dictionary<int, Color[]>();
             for (int i = 0; i < pixels.Length; i++)
             {
-                int n = Value(pixels[i]);
+                int n = Value(pixels[i]), row = rows == null ? 0 : rows[i];
+                Color[] colors;
+                if (!known.TryGetValue(row, out colors)) known[row] = colors = colorsOf(row);
                 to[(y + i / s.W) * wide + x + i % s.W] = n == 0 ? 0 : colors[Math.Min(n, colors.Length - 1)].ToArgb();
             }
         }
 
         /// <summary>A picture from ready pixels, each of them enlarged to a square.</summary>
-        static Bitmap Made(int[] pixels, int w, int h, int times)
+        internal static Bitmap Made(int[] pixels, int w, int h, int times)
         {
             if (times > 1)
             {
@@ -235,17 +269,24 @@ namespace MinishMaker.Core
             return b;
         }
 
-        public static Bitmap Picture(Sprite s, string pixels, Color[] colors, int times = 1)
+        public static Bitmap Picture(Sprite s, string pixels, WorldLayout world, byte[] game, int times = 1)
         {
             var to = new int[s.W * s.H];
-            Draw(to, s.W, 0, 0, s, pixels, colors);
+            byte[] rows;
+            Pixels(s, world, game, out rows);
+            Draw(to, s.W, 0, 0, s, pixels, rows, row => ColorsOf(s, row, world, game));
             return Made(to, s.W, s.H, times);
         }
 
         public static Bitmap Picture(SpriteSheet sheet, WorldLayout world, byte[] game, int times = 1)
         {
             var to = new int[sheet.W * sheet.H];
-            foreach (var s in sheet.Sprites) Draw(to, sheet.W, s.X, s.Y, s, Pixels(s, world, game), ColorsOf(s, world, game));
+            foreach (var s in sheet.Sprites)
+            {
+                byte[] rows;
+                var px = Pixels(s, world, game, out rows);
+                Draw(to, sheet.W, s.X, s.Y, s, px, rows, row => ColorsOf(s, row, world, game));
+            }
             return Made(to, sheet.W, sheet.H, times);
         }
 
@@ -253,28 +294,47 @@ namespace MinishMaker.Core
         /// Reads a picture file: a whole sheet, or only the picked sprite. It can also be enlarged a whole number of times. Each pixel takes the nearest
         /// color that its sprite has. Gives the sprites that look different now, with their new pixels, or null if the size doesn't fit.
         /// </summary>
-        public static Dictionary<Sprite, string> FromFile(Bitmap file, SpriteSheet sheet, Sprite picked, WorldLayout world, byte[] game)
+        public static Dictionary<Sprite, string> FromFile(Bitmap file, SpriteSheet sheet, Sprite picked, WorldLayout world, byte[] game, out int outside)
         {
+            outside = 0;
             bool all = Times(file, sheet.W, sheet.H), one = !all && picked != null && Times(file, picked.W, picked.H);
             int times = Math.Max(1, file.Width / (one ? picked.W : sheet.W));
             // A file can also stop earlier than the sheet, like the ones from before the sheet grew.
             if (!all && !one && (file.Width != sheet.W * times || file.Height > sheet.H * times || !sheet.Sprites.Any(s => (s.Y + s.H) * times <= file.Height))) return null;
             var found = new Dictionary<Sprite, string>();
+            var dots = Read(file);
+            int lost = 0;
             foreach (var s in one ? new List<Sprite> { picked } : sheet.Sprites.Where(s => (s.Y + s.H) * times <= file.Height))
             {
-                var colors = ColorsOf(s, world, game);
+                byte[] rows;
+                var nearest = new Dictionary<long, int>();
                 int left = one ? 0 : s.X, top = one ? 0 : s.Y;
-                var was = Pixels(s, world, game);
+                var was = Pixels(s, world, game, out rows);
+                var sets = (rows ?? new byte[1]).Distinct().ToDictionary(r => (int)r, r => ColorsOf(s, r, world, game));
                 // A color that is there twice keeps the number that the pixel had.
                 var now = new string(Enumerable.Range(0, s.W * s.H).Select(i =>
                 {
-                    var c = file.GetPixel((left + i % s.W) * times + times / 2, (top + i / s.W) * times + times / 2);
-                    int old = Value(was[i]), n = colors == Greys ? Grey(c, i % s.W, i / s.W) : Nearest(c, colors);
+                    var c = Color.FromArgb(dots[((top + i / s.W) * times + times / 2) * file.Width + (left + i % s.W) * times + times / 2]);
+                    int old = Value(was[i]), row = rows == null ? 0 : rows[i], n;
+                    var colors = sets[row];
+                    if (row == 255) { if (c.A >= 128) lost++; return '0'; } // a frame has room only where its pieces are
+                    if (colors == Greys) n = Grey(c, i % s.W, i / s.W);
+                    else if (!nearest.TryGetValue((long)row << 32 | (uint)c.ToArgb(), out n)) nearest[(long)row << 32 | (uint)c.ToArgb()] = n = Nearest(c, colors);
                     return Digit(old > 0 && n > 0 && old < colors.Length && colors[old] == colors[n] ? old : n);
                 }).ToArray());
                 if (now != was) found[s] = now;
             }
+            outside = lost;
             return found;
+        }
+
+        static int[] Read(Bitmap file)
+        {
+            var px = new int[file.Width * file.Height];
+            var d = file.LockBits(new Rectangle(0, 0, file.Width, file.Height), System.Drawing.Imaging.ImageLockMode.ReadOnly, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+            for (int y = 0; y < file.Height; y++) Marshal.Copy(new IntPtr(d.Scan0.ToInt64() + (long)y * d.Stride), px, y * file.Width, file.Width);
+            file.UnlockBits(d);
+            return px;
         }
 
         static bool Times(Bitmap b, int w, int h) { return b.Width % w == 0 && b.Height % h == 0 && b.Width / w == b.Height / h; }
