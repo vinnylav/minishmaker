@@ -20,6 +20,8 @@ namespace MinishMaker.Core
     {
         public const string FileName = "mixedTilesDat.bin"; // "Dat.bin" is what packing a world looks for
         public const int Tiles = 0x800, Pictures = 1536, Half = 512;
+        /// <summary>In Origin: a new tile from "Make a tile".</summary>
+        public const int MadeHere = 0x4000;
         const int Version = 1, OneRoom = 2, UnusedType = 0x3B4;
         const int LavaRow = 11; // the game's own lava animation changes this row of colors
 

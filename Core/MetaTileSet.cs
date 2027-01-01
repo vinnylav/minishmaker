@@ -26,8 +26,9 @@ namespace MinishMaker.Core
                 typePath += "/" + DataType.bg2MetaTileType + "Dat.bin";
             }
 
-            metaTileSetData = Project.Instance.GetSavedData(setPath, true, addrData.size);
-            metaTileTypeData = Project.Instance.GetSavedData(typePath, true, metaTypes.size);
+            // The saved lists can be longer than the ROM's, because tiles were added.
+            metaTileSetData = File.Exists(setPath) ? WorldBuild.Unpack(File.ReadAllBytes(setPath), 0) : null;
+            metaTileTypeData = File.Exists(typePath) ? WorldBuild.Unpack(File.ReadAllBytes(typePath), 0) : null;
 
             if (metaTileSetData == null)
             {
@@ -37,8 +38,6 @@ namespace MinishMaker.Core
             {
                 metaTileTypeData = DataHelper.GetData(metaTypes);
             }
-            Console.WriteLine("types" + metaTileTypeData.Length);
-            Console.WriteLine("tiles" + metaTileSetData.Length);
             this.isBg1 = isBg1;
         }
 
@@ -131,6 +130,12 @@ namespace MinishMaker.Core
             if (tileInfo.Length != 8)
                 return;
 
+            if (tileNum < 0 || tileNum >= OwnTiles.Tiles) return;
+            if (metaTileSetData.Length < (tileNum + 1) * 8) Array.Resize(ref metaTileSetData, (tileNum + 16) / 16 * 16 * 8); // whole rows of the list
+            int had = metaTileTypeData.Length;
+            if (had < metaTileSetData.Length / 4) Array.Resize(ref metaTileTypeData, metaTileSetData.Length / 4);
+            for (int i = had; i < metaTileTypeData.Length; i++) metaTileTypeData[i] = 0xFF;
+
             var tileStart = tileNum << 3;
             metaTileSetData[tileStart] = tileInfo[0];
             metaTileSetData[tileStart + 1] = tileInfo[1];
@@ -154,7 +159,7 @@ namespace MinishMaker.Core
 
         public long GetCompressedMetaTileSet(ref byte[] outdata)
         {
-            var compressed = new byte[metaTileSetData.Length];
+            var compressed = new byte[metaTileSetData.Length * 9 / 8 + 16];
             long totalSize = 0;
             MemoryStream ous = new MemoryStream(compressed);
             totalSize = DataHelper.Compress(metaTileSetData, ous, false);
@@ -169,7 +174,7 @@ namespace MinishMaker.Core
 
         public long GetCompressedMetaTileTypes(ref byte[] outdata)
         {
-            var compressed = new byte[metaTileTypeData.Length];
+            var compressed = new byte[metaTileTypeData.Length * 9 / 8 + 16];
             long totalSize = 0;
             MemoryStream ous = new MemoryStream(compressed);
             totalSize = DataHelper.Compress(metaTileTypeData, ous, false);
