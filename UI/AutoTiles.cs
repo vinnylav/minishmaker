@@ -86,7 +86,7 @@ namespace MinishMaker.UI
         }
 
         /// <summary>Reads the tiles again after a change in the Metatile Editor.</summary>
-        public static void Forget() { areas.Clear(); AutoTrees.Forget(); AutoPieces.Forget(); AutoLand.Forget(); PinkTiles.Forget(); }
+        public static void Forget() { areas.Clear(); AutoTrees.Forget(); AutoThings.Forget(); AutoPieces.Forget(); AutoLand.Forget(); PinkTiles.Forget(); }
 
         AutoTiles(int area, Room first)
         {
@@ -164,6 +164,9 @@ namespace MinishMaker.UI
 
         /// <summary>The areas that share their list of tiles with this one, itself first.</summary>
         internal static int[] AlikeOf(int area) { return (Alike.FirstOrDefault(g => g.Contains(area)) ?? new[] { area }).OrderBy(a => a == area ? 0 : 1).ToArray(); }
+
+        /// <summary>True for a tile that Link cannot walk through, or only partly.</summary>
+        public bool IsBlocked(int tile) { return tile >= 0 && tile < Count && blocks[tile] != 0; }
 
         public bool IsCliff(int tile) { return tile >= 0 && tile < Count && sorts[tile] == Cliff; }
 

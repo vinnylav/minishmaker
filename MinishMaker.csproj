@@ -160,6 +160,7 @@
     <Compile Include="UI\AutoLand.cs" />
     <Compile Include="UI\LandBrush.cs" />
     <Compile Include="UI\AutoTrees.cs" />
+    <Compile Include="UI\AutoThings.cs" />
     <Compile Include="UI\AutoCorners.cs" />
     <Compile Include="UI\AutoMass.cs" />
     <Compile Include="UI\AutoPieces.cs" />

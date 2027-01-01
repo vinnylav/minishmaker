@@ -26,7 +26,7 @@ This is a custom fork of [Minish Maker 0.6.1a](https://github.com/minishmaker/mi
 - Land, in caves and rooms: draw floor and walls as kinds of land, and the tiles follow, with a ring around the brush that says how far tiles may change
 - Land out of doors: "Draw" lists all the ground, paths, water, high ground and trees that an area has, also in an empty room
 - Paths that keep to the brush: "Change around" 0 holds a path's or water's edge under the brush, and the "Draw" list shows what a room's tiles can draw
-- Auto trees: pick a tree and draw a forest, on the drawing map or as a Forest stroke on the World board. Both kinds of tree in the woods, and thick forest with its vines and light
+- Auto trees: pick a tree and draw a forest, on the drawing map or as a Forest stroke on the World board. Both kinds of tree in the woods, thick forest with its vines and light, and whole dead trees with one click
 - Combine the Mine's and Gleerok's tiles, so that both rooms can use both looks
 - A brush that makes any wall climbable
 - Zoom, and a tile panel you can move and resize
