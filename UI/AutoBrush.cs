@@ -118,9 +118,9 @@ namespace MinishMaker.UI
             if (!AutoOn || currentRoom == null || selectedTileData <= 0 || selectedLayer != 1 && selectedLayer != 2 || !HasLayer(1) || !HasLayer(2) || currentRoom.TopIsPicture) return false;
             var was = Cursor;
             Cursor = Cursors.WaitCursor; // the first time in an area, it reads the trees of its rooms
-            try { trees = AutoTrees.For(currentArea, currentRoom); }
+            try { trees = AutoTrees.Picked(currentArea, currentRoom, selectedLayer, selectedTileData); }
             finally { Cursor = was; }
-            return trees.IsTree(selectedLayer, selectedTileData);
+            return trees != null;
         }
 
         /// <summary>High ground needs room for its rim and its wall.</summary>
@@ -172,6 +172,7 @@ namespace MinishMaker.UI
                 : away ? "Walls: draw to fill the room in. The walls move with the floor, on both layers. Shift cuts floor out instead."
                 : "Floor: draw, and the walls of the room follow around it, on both layers. Shift, or drawing with a wall tile picked, fills the room in again.";
             else if (PickedTrees(out trees)) statusText.Text = bucket ? "Trees: click to plant them on all touching ground of that kind. Turn \"Auto edges\" off above to fill with the tile as it is."
+                : trees.Staggered ? "Trees: a click plants one, and drawing grows thick forest, with vines and light strewn in. They only go where the ground is free. Shift takes trees away."
                 : "Trees: a click plants one, and drawing grows a forest in rows. They only go where the ground is free. Shift takes trees away.";
             else if (currentRoom == null || selectedTileData < 0) statusText.Text = "Pick a path, water or cliff tile, then draw. Its edges follow.";
             else if (PickedFamily(out auto, out family)) statusText.Text = family == null ? "Plain ground: it clears paths and water away, and their edges follow."
