@@ -357,11 +357,13 @@ namespace MinishMaker.UI
         static readonly KeyValuePair<string, string>[] Fades = Field.Pairs("black", "To black", "from-black", "Back from black", "white", "To white", "from-white", "Back from white");
         static readonly KeyValuePair<string, string>[] Times = Field.Pairs("0.25", "A quarter second", "0.5", "Half a second", "1", "1 second", "2", "2 seconds", "3", "3 seconds", "5", "5 seconds", "8", "8 seconds");
 
-        /// <summary>The fields of a step. Who has Link and the characters of the room.</summary>
+        /// <summary>The fields of a step. Who has Link and the characters of the room. Words can also come from a narrator.</summary>
         public static List<Field> OfStep(string what, KeyValuePair<string, string>[] who, KeyValuePair<string, string>[] scenes)
         {
             var fields = new List<Field>();
             Action<string> person = label => fields.Add(Field.Pick("who", label, who, "Link"));
+            if (WorldStory.CanNarrate(what) && !who.Any(p => WorldLayout.Same(p.Key) == WorldStory.Narrator)) // unless a character has that name
+                who = Field.Pairs(WorldStory.Narrator, "Narrator (nobody)").Concat(who).ToArray();
             var place = new Field { Kind = Field.As.Place, Label = "Where to" };
             var together = Field.Tick("together", "Go on with the next step meanwhile");
             switch (what)
@@ -408,7 +410,7 @@ namespace MinishMaker.UI
         public static string Describe(WorldLayout.Step q)
         {
             var s = q.Set;
-            var who = s["who"] == "" ? "Link" : s["who"];
+            var who = s["who"] == "" ? "Link" : s["who"] == WorldStory.Narrator ? "Narrator" : s["who"];
             var f = OfStep(q.What, Field.Pairs("Link", "Link"), new KeyValuePair<string, string>[0]);
             Func<string, string> of = key => Of(f, key, s).ToLower();
             var words = s["text"].Replace("\n", " ");

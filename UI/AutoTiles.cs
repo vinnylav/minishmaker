@@ -692,6 +692,31 @@ namespace MinishMaker.UI
                 }
             }
 
+            Dictionary<int, int> most;
+
+            /// <summary>
+            /// True if the rooms of the game, or a lesson, show this tile at just such a place, and not as a rare exception among the places where the tile lies.
+            /// The rail of a bridge is at home where it meets the water. Plain water is not at home on a bank, although a few places of the game show it there.
+            /// </summary>
+            public bool AtHome(int p, int t)
+            {
+                Dictionary<int, int> here;
+                int count, top;
+                return Draws(t) && seen.TryGetValue(p, out here) && here.TryGetValue(Same(t), out count) && most.TryGetValue(Same(t), out top) && count * 10 >= top;
+            }
+
+            /// <summary>True for a tile that Auto edges can draw as a part of this ground or of its edge.</summary>
+            public bool Draws(int t)
+            {
+                if (most == null)
+                {
+                    most = new Dictionary<int, int>();
+                    foreach (var tiles in seen.Values)
+                        foreach (var n in tiles) { int had; most.TryGetValue(n.Key, out had); if (n.Value > had) most[n.Key] = n.Value; }
+                }
+                return most.ContainsKey(Same(t));
+            }
+
             /// <summary>True for a tile that can stand on the bank of this water, and not only there.</summary>
             public bool Good(int t) { return good[t]; }
 

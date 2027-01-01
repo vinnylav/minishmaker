@@ -204,6 +204,7 @@ namespace MinishMaker.UI
             stampOptions.Add(option("Delete", "Deletes the picked stamp from the list", AskDeleteStamp));
             autoOptions.Add(option("Teach it", "Shows Auto edges how you want it: select a patch that you finished by hand", StartTeaching));
             autoOptions.Add(option("Forget the last lesson", "Takes back the last \"Learn from this\". What is drawn stays.", ForgetLastLesson));
+            SetUpReanalyze(option);
             placeHint = new ToolStripLabel("Pick a thing on the right, then click the map. With nothing picked, a click opens the menu.");
             optionBar.Items.Add(placeHint);
 
@@ -266,6 +267,7 @@ namespace MinishMaker.UI
             putOption.Visible = tool == selectButton && ShowsOriginal;
             cutOption.Enabled = deleteOption.Enabled = !ShowsOriginal;
             foreach (var b in autoOptions) b.Visible = tool == autoButton;
+            ShowReanalyzed(tool);
             foreach (var b in stampOptions) b.Visible = tool == stampButton;
             placeHint.Visible = tool == placeButton;
             ShowRoughOptions(tool == roughMapButton);
