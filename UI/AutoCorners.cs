@@ -292,7 +292,7 @@ namespace MinishMaker.UI
         /// Draws with a set of corners. A place that is drawn on is filled whole, and the edge goes into the tiles around it.
         /// corners are single corners to fill, counted in a grid that is one wider and one taller than the room: a row of them makes a narrow strip.
         /// </summary>
-        int[] DrawCorners(Family f, int[] tiles, int w, ICollection<int> places, bool remove, ICollection<int> corners)
+        int[] DrawCorners(Family f, int[] tiles, int w, ICollection<int> places, bool remove, ICollection<int> corners, bool everywhere = false)
         {
             int h = tiles.Length / w, vw = w + 1;
             var result = (int[])tiles.Clone();
@@ -318,6 +318,8 @@ namespace MinishMaker.UI
             foreach (int i in touched)
                 for (int y = Math.Max(0, i / w - 2); y <= Math.Min(h - 1, i / w + 2); y++)
                     for (int x = Math.Max(0, i % w - 2); x <= Math.Min(w - 1, i % w + 2); x++) near.Add(y * w + x);
+            // Reanalyze looks at the whole room: a piece that does not show what the corners around it say is put right.
+            if (everywhere) for (int i = 0; i < tiles.Length; i++) near.Add(i);
             if (corners != null)
                 foreach (int v in corners)
                 {
@@ -362,6 +364,7 @@ namespace MinishMaker.UI
                 if (codes[i] < 0 && !mine) continue; // trees, houses, cliffs and other grounds stay
                 int c = codeAt(i);
                 if (c == codes[i] && !(mine && codes[i] < 0)) continue;
+                if (everywhere && c == 0) continue; // a lone tuft beside a path is an ornament, and stays
                 var s = groundAt(i);
                 if (c == 15) { result[i] = MiddleTile(f, i); continue; }
                 if (c == 0) { result[i] = s == f.Corners.Sets[0] ? Around(f, tiles, w, h, i) : s.Ground; continue; }
