@@ -31,6 +31,7 @@ namespace MinishMaker.UI
             internal int[] Color;
             /// <summary>How often its tiles repeat, sideways and downwards: 6 for boulders that are 6 tiles wide. 1 if they don't.</summary>
             internal int StepX = 1, StepY = 1;
+            internal int[][] Fill; // places of the game deep inside it, as a patch that can be laid side by side and row under row
             internal int Plain = -1; // a place of the game deep inside it that shows its plain tile
             internal readonly Dictionary<int, int> PhaseOf = new Dictionary<int, int>(); // where in the repeat each of its tiles lies
         }
@@ -63,9 +64,13 @@ namespace MinishMaker.UI
         // Every place of the rooms of the game, in one list.
         int n;
         int[] sKind, sTop, sBottom, sRoom, sX, sY, sPhase;
-        bool[] sUse;
+        bool[] sUse, sOdd;
         byte[][] sWin;
         float[][] sRay;
+        byte[][] sEnd;
+        int[,] touch;
+        // How thick the game's walls are between two kinds of land, downwards and sideways: what lies before, the wall, what lies after, and each thickness with how often it is seen. 0 is the room's edge.
+        readonly Dictionary<int, Dictionary<int, int>>[] bands = { new Dictionary<int, Dictionary<int, int>>(), new Dictionary<int, Dictionary<int, int>>() };
         int[] sNear;
         readonly List<int> roomStart = new List<int>(), roomW = new List<int>(), roomH = new List<int>();
         readonly Dictionary<long, List<int>> exact = new Dictionary<long, List<int>>(), loose = new Dictionary<long, List<int>>();
@@ -340,7 +345,7 @@ namespace MinishMaker.UI
         {
             n = reads.Sum(r => r.W * r.H);
             sKind = new int[n]; sTop = new int[n]; sBottom = new int[n]; sRoom = new int[n]; sX = new int[n]; sY = new int[n];
-            sUse = new bool[n]; sWin = new byte[n][]; sRay = new float[n][]; sPhase = new int[n]; sNear = new int[n];
+            sUse = new bool[n]; sOdd = new bool[n]; sWin = new byte[n][]; sRay = new float[n][]; sEnd = new byte[n][]; sPhase = new int[n]; sNear = new int[n];
             byKind = kinds.Select(k => new List<int>()).ToArray();
             // The commonest floor tile of the room's own: it goes under a tile that has nothing under it.
             var grounds = new Dictionary<int, int>();
@@ -352,6 +357,8 @@ namespace MinishMaker.UI
             for (int a = 0; a < kinds.Count; a++)
                 for (int b = 0; b < kinds.Count; b++)
                     unlike[a + 1, b + 1] = a == b ? 0 : kinds[a].Class == kinds[b].Class ? .35f : 1;
+            touch = new int[kinds.Count, kinds.Count];
+            foreach (var r in reads) Lie(r);
             var votes = new[] { new Dictionary<long, int>(), new Dictionary<long, int>() };
             int at = 0;
             for (int ri = 0; ri < reads.Count; ri++)
@@ -369,7 +376,13 @@ namespace MinishMaker.UI
                     if (r.Class[i] == Special && r.Top[i] == None && r.Bottom[i] == None) { sTop[s] = sBottom[s] = None; continue; }
                     if (!sUse[s]) continue;
                     sWin[s] = Window(shown, r.W, r.H, i);
-                    sRay[s] = Rays(shown, r.W, r.H, i);
+                    for (int dy = -1; dy <= 1; dy++)
+                        for (int dx = -1; dx <= 1; dx++)
+                        {
+                            int a = i % r.W + dx, b = i / r.W + dy;
+                            if (a >= 0 && b >= 0 && a < r.W && b < r.H && r.Kind[b * r.W + a] == None) sOdd[s] = true;
+                        }
+                    sRay[s] = Rays(shown, r.W, r.H, i, out sEnd[s]);
                     sNear[s] = Nearest(shown, r.W, r.H, i);
                     byKind[sKind[s]].Add(s);
                     Put(exact, Ring(sWin[s], false), s);
@@ -412,6 +425,7 @@ namespace MinishMaker.UI
                 kind.Plain = shown.First(s => (top ? sTop[s] : sBottom[s]) == kind.Tile);
             }
             FindRepeats();
+            FindFills();
         }
 
         int Shown(Kind kind, int s) { return kind.Layer == 1 ? sTop[s] : sBottom[s]; }
@@ -458,6 +472,74 @@ namespace MinishMaker.UI
             }
         }
 
+        /// <summary>
+        /// Rock that is thicker than any in the game has nothing to copy deep inside. So each wall gets a patch from deep inside the
+        /// game's thickest: as wide as its repeat, and as many rows as the game shows of it.
+        /// </summary>
+        void FindFills()
+        {
+            foreach (var kind in kinds.Where(k => k.Class == Wall))
+            {
+                int wide = kind.StepX, bestRoom = -1, bestX = 0, bestY = 0, bestH = 0;
+                bool repeats = false;
+                for (int r = 0; r < roomStart.Count; r++)
+                {
+                    int w = roomW[r], h = roomH[r], at = roomStart[r];
+                    var deep = new bool[w * h];
+                    for (int i = 0; i < w * h; i++)
+                    {
+                        deep[i] = sKind[at + i] == kind.Id && sBottom[at + i] != None;
+                        for (int dy = -1; dy <= 1 && deep[i]; dy++)
+                            for (int dx = -1; dx <= 1 && deep[i]; dx++)
+                            {
+                                int a = i % w + dx, b = i / w + dy;
+                                if (a >= 0 && b >= 0 && a < w && b < h && sKind[at + b * w + a] != kind.Id) deep[i] = false;
+                            }
+                    }
+                    // Best is a stretch that the game itself lays side by side: the same tiles again, so many tiles further on.
+                    for (int step = 1; step <= 12; step++)
+                        for (int x = 0; x + 2 * step <= w; x++)
+                            for (int y = 0, run = 0; y < h; y++)
+                            {
+                                bool row = true;
+                                for (int k = 0; k < step && row; k++)
+                                {
+                                    int a = y * w + x + k, b = a + step;
+                                    row = deep[a] && deep[b] && sBottom[at + a] == sBottom[at + b] && sTop[at + a] == sTop[at + b];
+                                }
+                                run = row ? run + 1 : 0;
+                                if (run >= 2 && run <= 12 && (!repeats || run > bestH)) { repeats = true; wide = step; bestH = run; bestRoom = r; bestX = x; bestY = y - run + 1; }
+                            }
+                    if (repeats) continue;
+                    for (int x = 0; x + wide <= w; x++)
+                        for (int y = 0, run = 0; y < h; y++)
+                        {
+                            bool row = true;
+                            for (int k = 0; k < wide && row; k++) row = deep[y * w + x + k];
+                            run = row ? run + 1 : 0;
+                            if (run > bestH && run <= 12) { bestH = run; bestRoom = r; bestX = x; bestY = y - run + 1; }
+                        }
+                }
+                if (bestRoom < 0) continue;
+                Func<int, int, int> place = (x, y) => roomStart[bestRoom] + (bestY + y) * roomW[bestRoom] + bestX + x;
+                int from = 0, rows = bestH;
+                // Which of its rows go on best from the last to the first again: at least three of them, so that a boulder stays whole.
+                float least = float.MaxValue;
+                for (int high = bestH; high >= Math.Min(3, bestH); high--)
+                    for (int o = 0; o + high <= bestH; o++)
+                    {
+                        float seam = 0;
+                        for (int x = 0; x < wide; x++)
+                        {
+                            int a = place(x, o + high - 1), b = place(x, o);
+                            seam += Seam(1, sBottom[a], sBottom[b], false) + (hasTop ? Seam(0, sTop[a], sTop[b], false) : 0);
+                        }
+                        if (seam < least - .01f) { least = seam; from = o; rows = high; }
+                    }
+                kind.Fill = Enumerable.Range(0, rows).Select(y => Enumerable.Range(0, wide).Select(x => place(x, from + y)).ToArray()).ToArray();
+            }
+        }
+
         /// <summary>The shift that puts these tiles, each with its place, where the kind's tiles are known to lie in the repeat.</summary>
         static int Shift(Kind kind, IEnumerable<KeyValuePair<int, int>> tilesAt)
         {
@@ -501,6 +583,147 @@ namespace MinishMaker.UI
             if (top == None) wholeTop = hasTop && mix != null && bottom > 0 && mix.Over[bottom] != 0 ? mix.Over[bottom] : 0;
         }
 
+        // ---- what may lie beside what
+
+        /// <summary>Notes which kinds the game lays side by side, and how thick its walls are between two kinds of land.</summary>
+        void Lie(Read r)
+        {
+            int count = r.W * r.H;
+            for (int i = 0; i < count; i++)
+                foreach (int o in Beside(i, r.W, r.H))
+                    if (r.Kind[i] != None && r.Kind[o] != None && r.Kind[i] != r.Kind[o]) touch[r.Kind[i], r.Kind[o]]++;
+            for (int axis = 0; axis < 2; axis++)
+            {
+                int lines = axis == 0 ? r.W : r.H, length = axis == 0 ? r.H : r.W;
+                for (int line = 0; line < lines; line++)
+                {
+                    Func<int, int> at = k => r.Kind[axis == 0 ? k * r.W + line : line * r.W + k];
+                    for (int k = 0; k < length;)
+                    {
+                        int kind = at(k), end = k;
+                        while (end + 1 < length && at(end + 1) == kind) end++;
+                        if (kind != None && kinds[kind].Class == Wall)
+                        {
+                            int a = k == 0 ? 0 : at(k - 1) + 1, b = end == length - 1 ? 0 : at(end + 1) + 1;
+                            // A stair or a thing at its end says nothing, and neither does rock that fills the room from edge to edge.
+                            if ((k == 0 || a != 0) && (end == length - 1 || b != 0) && (a != 0 || b != 0))
+                            {
+                                Dictionary<int, int> seen;
+                                int key = a << 16 | kind << 8 | b, times;
+                                if (!bands[axis].TryGetValue(key, out seen)) bands[axis][key] = seen = new Dictionary<int, int>();
+                                seen.TryGetValue(end - k + 1, out times);
+                                seen[end - k + 1] = times + 1;
+                            }
+                        }
+                        k = end + 1;
+                    }
+                }
+            }
+        }
+
+        /// <summary>How thick the game's thinnest wall of this kind is between these two: 0 if it shows none. A thickness seen once may be a one-off.</summary>
+        int Thinnest(int axis, int a, int wall, int b)
+        {
+            // Counted over all walls between two of the same sort, a floor above and a floor below: which floors they are says little.
+            Func<int, int> sort = k => k == 0 ? -1 : kinds[k - 1].Class;
+            var seen = new Dictionary<int, int>();
+            foreach (var v in bands[axis].Where(v => (v.Key >> 8 & 255) == wall && sort(v.Key >> 16) == sort(a) && sort(v.Key & 255) == sort(b)))
+                foreach (var q in v.Value) { int was; seen.TryGetValue(q.Key, out was); seen[q.Key] = was + q.Value; }
+            if (seen.Count == 0) return 0;
+            return seen.Any(v => v.Value > 1) ? seen.Where(v => v.Value > 1).Min(v => v.Key) : seen.Keys.Min();
+        }
+
+        /// <summary>The wall that the game puts between two kinds that it never lays side by side, or -1.</summary>
+        int Between(int axis, int a, int b)
+        {
+            int wall = None, most = 0;
+            foreach (var v in bands[axis])
+                if (v.Key >> 16 == a + 1 && (v.Key & 255) == b + 1 && v.Value.Values.Sum() > most) { most = v.Value.Values.Sum(); wall = v.Key >> 8 & 255; }
+            if (wall != None) return wall;
+            foreach (var v in bands[0].Concat(bands[1]))
+                if ((v.Key >> 16 == a + 1 && (v.Key & 255) == b + 1 || v.Key >> 16 == b + 1 && (v.Key & 255) == a + 1) && v.Value.Values.Sum() > most) { most = v.Value.Values.Sum(); wall = v.Key >> 8 & 255; }
+            return wall;
+        }
+
+        /// <summary>
+        /// Makes the land that was drawn into land that the game can show. Two floors that the game always parts with a wall get that
+        /// wall between them, and a wall that is thinner than any of the game's grows to that thickness. It grows away from the
+        /// stroke as far as places may change, and into the stroke after that.
+        /// </summary>
+        void Mend(int[] land, ICollection<int> places, int[] near, int around, int w, int h)
+        {
+            for (int round = 0; round < 4; round++)
+            {
+                bool changed = false;
+                for (int axis = 0; axis < 2; axis++)
+                {
+                    int lines = axis == 0 ? w : h, length = axis == 0 ? h : w;
+                    for (int line = 0; line < lines; line++)
+                    {
+                        Func<int, int> cell = k => axis == 0 ? k * w + line : line * w + k;
+                        for (int k = 0; k < length;)
+                        {
+                            int kind = land[cell(k)], end = k;
+                            while (end + 1 < length && land[cell(end + 1)] == kind) end++;
+                            int next = end + 1;
+                            int first = k, last = end, wall = None, need = 0;
+                            if (kind != None && kinds[kind].Class == Wall)
+                            {
+                                int a = k == 0 ? 0 : land[cell(k - 1)] + 1, b = end == length - 1 ? 0 : land[cell(end + 1)] + 1;
+                                if ((k == 0 || a != 0) && (end == length - 1 || b != 0) && (a != 0 || b != 0)) { wall = kind; need = Thinnest(axis, a, kind, b) - (end - k + 1); }
+                            }
+                            else if (kind != None && end + 1 < length)
+                            {
+                                int b = land[cell(end + 1)];
+                                if (b != None && kinds[b].Class != Wall && touch[kind, b] == 0 && (wall = Between(axis, kind, b)) != None)
+                                {
+                                    need = Thinnest(axis, kind + 1, wall, b + 1);
+                                    if (need == 0) need = Thinnest(axis, b + 1, wall, kind + 1);
+                                    first = end + 1; last = end; // no wall yet: it begins between the two
+                                }
+                            }
+                            // Only what the stroke made: a wall that it drew or cut into, or two floors that it brought together.
+                            bool mine = false;
+                            for (int q = Math.Max(0, first - 1); q <= Math.Min(length - 1, last + 1) && !mine; q++) mine = places.Contains(cell(q));
+                            if (need > 0 && mine)
+                            {
+                                for (int pass = 0; pass < 2 && need > 0; pass++) // first away from the stroke, then into it
+                                    for (bool grew = true; grew && need > 0;)
+                                    {
+                                        grew = false;
+                                        foreach (int side in new[] { 1, -1 })
+                                        {
+                                            int q = side > 0 ? last + 1 : first - 1;
+                                            if (need == 0 || q < 0 || q >= length) continue;
+                                            int c = cell(q);
+                                            if (land[c] == None || near[c] > around || pass == 0 && places.Contains(c) || kinds[land[c]].Class == Wall) continue;
+                                            land[c] = wall;
+                                            if (side > 0) last++; else first--;
+                                            need--;
+                                            grew = changed = true;
+                                        }
+                                    }
+                                next = Math.Max(next, last + 1);
+                            }
+                            k = next;
+                        }
+                    }
+                }
+                if (!changed) break;
+            }
+        }
+
+        /// <summary>What was learned, for a look at it.</summary>
+        internal string Learned()
+        {
+            var lines = new List<string>();
+            for (int a = 0; a < kinds.Count; a++) for (int b = a + 1; b < kinds.Count; b++) lines.Add(kinds[a].Name + " | " + kinds[b].Name + ": " + touch[a, b]);
+            for (int axis = 0; axis < 2; axis++)
+                foreach (var v in bands[axis].OrderBy(v => v.Key))
+                    lines.Add((axis == 0 ? "down " : "right ") + (v.Key >> 16 == 0 ? "edge" : kinds[(v.Key >> 16) - 1].Name) + " / " + kinds[v.Key >> 8 & 255].Name + " / " + ((v.Key & 255) == 0 ? "edge" : kinds[(v.Key & 255) - 1].Name) + ": " + string.Join(" ", v.Value.OrderBy(q => q.Key).Select(q => q.Key + "x" + q.Value)));
+            return string.Join("\n", lines);
+        }
+
         // ---- what lies around a place
 
         /// <summary>The kinds as the places around see them: a thing on the floor, or a stair, counts as the land nearest to it.</summary>
@@ -534,16 +757,17 @@ namespace MinishMaker.UI
         static readonly int[] StepX = { -1, 1, 0, 0 }, StepY = { 0, 0, -1, 1 }; // left, right, up, down
 
         /// <summary>How near the land changes, straight up, down, left and right: 1 right beside the place, less further away, 0 for far.</summary>
-        static float[] Rays(int[] seen, int w, int h, int i)
+        static float[] Rays(int[] seen, int w, int h, int i, out byte[] ends)
         {
             var rays = new float[4];
+            ends = new byte[4];
             int x = i % w, y = i / w;
             for (int d = 0; d < 4; d++)
                 for (int k = 1; k <= RayCap; k++)
                 {
                     int a = x + RayX[d] * k, b = y + RayY[d] * k;
-                    if (a < 0 || b < 0 || a >= w || b >= h) break;
-                    if (seen[b * w + a] != seen[i]) { rays[d] = 1f / k; break; }
+                    if (a < 0 || b < 0 || a >= w || b >= h) { if (k <= 2) ends[d] = AtEdge; break; } // right at the room's edge the tiles are made for it
+                    if (seen[b * w + a] != seen[i]) { rays[d] = 1f / k; ends[d] = (byte)(seen[b * w + a] + 1); break; }
                 }
             return rays;
         }
@@ -589,17 +813,29 @@ namespace MinishMaker.UI
             return key;
         }
 
-        float Apart(byte[] win, float[] rays, int near, int s)
+        float Apart(byte[] win, float[] rays, byte[] ends, int near, int s)
         {
             var other = sWin[s];
             float sum = 0;
             for (int k = 0; k < Cells; k++) if (win[k] != other[k]) sum += Weight[k] * unlike[win[k], other[k]];
             sum *= Wide;
             var theirs = sRay[s];
-            for (int d = 0; d < 4; d++) sum += 2 * Math.Abs(rays[d] - theirs[d]);
-            return sum + NearApart(near, sNear[s]);
+            var theirEnds = sEnd[s];
+            for (int d = 0; d < 4; d++)
+            {
+                sum += 2 * Math.Abs(rays[d] - theirs[d]);
+                // What lies there counts too: a wall's side to the pit is not its side to the corridor.
+                if (ends[d] == theirEnds[d]) continue;
+                if (ends[d] == AtEdge || theirEnds[d] == AtEdge) sum += 4 * Faces;
+                else if (ends[d] != 0 && theirEnds[d] != 0) sum += Faces * Math.Max(rays[d], theirs[d]);
+            }
+            // A place beside a door, a stair or a thing is shaped for it, and looks wrong where there is none.
+            return sum + NearApart(near, sNear[s]) + (sOdd[s] ? Odd : 0);
         }
 
+        const float Faces = 1.2f, Odd = 1.5f;
+        const byte AtEdge = 255;
+        const int Rim = 2; // how many tiles of a wall's edge are shaped by what lies before it
         const float Wide = .15f; // how much the land further away counts, next to the nearest edge
 
         static uint Mixed(uint a, uint b)
@@ -621,13 +857,14 @@ namespace MinishMaker.UI
         /// The places of the game that are most like this one, with what each costs: how unlike the land around it is, whether it lies
         /// elsewhere in the repeat, and how rare its tiles are among the places that fit as well. A one-off, such as a door, is rare.
         /// </summary>
-        KeyValuePair<int[], float[]> Best(byte[] win, float[] rays, int near, int phase)
+        KeyValuePair<int[], float[]> Best(byte[] win, float[] rays, byte[] ends, int near, int phase)
         {
-            var chars = new char[Cells + 6];
+            var chars = new char[Cells + 10];
             for (int k = 0; k < Cells; k++) chars[k] = (char)win[k];
             for (int d = 0; d < 4; d++) chars[Cells + d] = (char)(rays[d] == 0 ? 0 : (int)Math.Round(1 / rays[d]));
             chars[Cells + 4] = (char)phase;
             chars[Cells + 5] = (char)near;
+            for (int d = 0; d < 4; d++) chars[Cells + 6 + d] = (char)ends[d];
             string key = new string(chars);
             KeyValuePair<int[], float[]> found;
             if (best.TryGetValue(key, out found)) return found;
@@ -636,7 +873,7 @@ namespace MinishMaker.UI
             int kind = win[Reach * Side + Reach] - 1;
             var list = from.Where(s => sKind[s] == kind).ToList();
             if (list.Count == 0) list = byKind[kind];
-            var apart = list.Select(s => Apart(win, rays, near, s) + Beat(phase, s)).ToArray();
+            var apart = list.Select(s => Apart(win, rays, ends, near, s) + Beat(phase, s)).ToArray();
             float least = apart.Min();
             var common = new Dictionary<long, int>();
             for (int k = 0; k < list.Count; k++)
@@ -714,7 +951,6 @@ namespace MinishMaker.UI
             var before = Labels(top, bottom);
             var after = (int[])before.Clone();
             foreach (int i in places) after[i] = kind.Id;
-            int[] seenBefore = Seen(before, w, h), seenAfter = Seen(after, w, h);
             // How far each place is from the stroke, counted in tiles, also on the slant.
             var near = new int[count];
             var queue = new Queue<int>();
@@ -733,7 +969,10 @@ namespace MinishMaker.UI
                         queue.Enqueue(b * w + a);
                     }
             }
+            Mend(after, places, near, around, w, h);
+            int[] seenBefore = Seen(before, w, h), seenAfter = Seen(after, w, h);
             var open = new List<int>();
+            var ends = new Dictionary<int, byte[]>();
             var wins = new Dictionary<int, byte[]>();
             var rays = new Dictionary<int, float[]>();
             var phases = new Dictionary<int, int>();
@@ -745,8 +984,9 @@ namespace MinishMaker.UI
             {
                 if (near[i] == int.MaxValue || after[i] == None) continue;
                 var win = Window(seenAfter, w, h, i);
-                var ray = Rays(seenAfter, w, h, i);
-                if (before[i] == after[i] && Ring(Window(seenBefore, w, h, i), false) == Ring(win, false) && Rays(seenBefore, w, h, i).SequenceEqual(ray)
+                byte[] end, endBefore;
+                var ray = Rays(seenAfter, w, h, i, out end);
+                if (before[i] == after[i] && Ring(Window(seenBefore, w, h, i), false) == Ring(win, false) && Rays(seenBefore, w, h, i, out endBefore).SequenceEqual(ray) && endBefore.SequenceEqual(end)
                     && Nearest(seenBefore, w, h, i) == Nearest(seenAfter, w, h, i)) continue; // the land around it lies as it did
                 var k = kinds[after[i]];
                 // Deep inside a floor there is only its plain tile. What lies on it is for the hand.
@@ -756,14 +996,23 @@ namespace MinishMaker.UI
                     newBottom[i] = sBottom[k.Plain];
                     continue;
                 }
+                if (k.Fill != null && win.All(v => v == k.Id + 1) && DeepIn(seenAfter, w, h, i))
+                {
+                    var row = k.Fill[i / w % k.Fill.Length];
+                    int s = row[i % w % row.Length];
+                    if (newTop != null) newTop[i] = sTop[s];
+                    newBottom[i] = sBottom[s];
+                    continue;
+                }
                 open.Add(i);
                 wins[i] = win;
                 rays[i] = ray;
+                ends[i] = end;
                 nears[i] = Nearest(seenAfter, w, h, i);
                 phases[i] = (i / w + shifts[k.Id] / 64) % k.StepY * 64 + (i % w + shifts[k.Id] % 64) % k.StepX;
             }
             if (open.Count == 0) return;
-            var from = Solve(open, wins, rays, nears, phases, before, newTop, newBottom, w, h);
+            var from = Solve(open, wins, rays, ends, nears, phases, before, newTop, newBottom, w, h);
             foreach (int i in open)
             {
                 int s = from[i];
@@ -772,16 +1021,28 @@ namespace MinishMaker.UI
             }
         }
 
+        /// <summary>True for a place with only its own kind around it, further than a wall's edge reaches.</summary>
+        static bool DeepIn(int[] seen, int w, int h, int i)
+        {
+            for (int dy = -Rim; dy <= Rim; dy++)
+                for (int dx = -Rim; dx <= Rim; dx++)
+                {
+                    int a = i % w + dx, b = i / w + dy;
+                    if (a >= 0 && b >= 0 && a < w && b < h && seen[b * w + a] != seen[i]) return false;
+                }
+            return true;
+        }
+
         /// <summary>
         /// Picks a place of the game for each open place: one with the same land around it, whose tiles also go with the tiles beside it.
         /// Going over the places a few times lets neighbours settle on places that lie together in the game.
         /// </summary>
-        Dictionary<int, int> Solve(List<int> open, Dictionary<int, byte[]> wins, Dictionary<int, float[]> rays, Dictionary<int, int> nears, Dictionary<int, int> phases, int[] before, int[] top, int[] bottom, int w, int h)
+        Dictionary<int, int> Solve(List<int> open, Dictionary<int, byte[]> wins, Dictionary<int, float[]> rays, Dictionary<int, byte[]> ends, Dictionary<int, int> nears, Dictionary<int, int> phases, int[] before, int[] top, int[] bottom, int w, int h)
         {
             const float joins = .5f;
             var from = new Dictionary<int, int>();
             var isOpen = new HashSet<int>(open);
-            var bests = open.ToDictionary(i => i, i => Best(wins[i], rays[i], nears[i], phases[i]));
+            var bests = open.ToDictionary(i => i, i => Best(wins[i], rays[i], ends[i], nears[i], phases[i]));
             int[] nx = StepX, ny = StepY;
             // From the edges inwards: a place deep inside goes on from the places around it.
             Func<int, int> depth = i => { int v = nears[i]; if (v == 0) return 1000; int dx = (v & 15) - 8, dy = (v >> 4 & 15) - 8; return dx * dx + dy * dy; };
@@ -827,7 +1088,7 @@ namespace MinishMaker.UI
                         int r = sRoom[so], sx = sX[so] - nx[d], sy = sY[so] - ny[d];
                         if (sx < 0 || sy < 0 || sx >= roomW[r] || sy >= roomH[r]) continue;
                         int s = roomStart[r] + sy * roomW[r] + sx;
-                        if (sUse[s] && sKind[s] == kind) weigh(s, Apart(wins[i], rays[i], nears[i], s) + Beat(phases[i], s) + Rare / 2);
+                        if (sUse[s] && sKind[s] == kind) weigh(s, Apart(wins[i], rays[i], ends[i], nears[i], s) + Beat(phases[i], s) + Rare / 2);
                     }
                     // Or from any place of the game that has the neighbour's tiles beside it.
                     for (int d = 0; d < 4; d++)
@@ -839,7 +1100,7 @@ namespace MinishMaker.UI
                         else { ot = top == null ? 0 : top[o]; ob = bottom[o]; }
                         List<int> list;
                         if (!nextTo[d].TryGetValue((long)ot << 16 | (uint)ob, out list)) continue;
-                        foreach (int s in list) if (sKind[s] == kind) weigh(s, Apart(wins[i], rays[i], nears[i], s) + Beat(phases[i], s) + Rare / 2);
+                        foreach (int s in list) if (sKind[s] == kind) weigh(s, Apart(wins[i], rays[i], ends[i], nears[i], s) + Beat(phases[i], s) + Rare / 2);
                     }
                     for (int k = 0; k < b.Key.Length; k++) weigh(b.Key[k], b.Value[k]);
                     int had;
