@@ -131,7 +131,9 @@ namespace MinishMaker.UI
                 if (autoButton == null || !autoButton.Checked) return 1;
                 AutoTiles auto;
                 AutoTiles.Family family;
-                if (!PickedFamily(out auto, out family) || family == null || !family.Raised && !AutoTiles.IsMass(family)) return 1;
+                if (!PickedFamily(out auto, out family) || family == null) return 1;
+                // With its edge under the brush, a stroke needs room for the edge on both sides.
+                if (!family.Raised && !AutoTiles.IsMass(family)) return edgeAround == 0 && !pickedSky && !(thin && AutoTiles.ByCorners(family)) ? (AutoTiles.ByCorners(family) ? 2 : 3) : 1;
                 return BrushSizes.First(n => n >= Math.Min(family.Tall + 2, BrushSizes.Last()));
             }
         }
@@ -180,6 +182,7 @@ namespace MinishMaker.UI
                     : "Clouds: draw, and their rims follow. Shift, or drawing with the open sky, cuts them away. A cloud is at least " + SmallestAutoBrush + " by " + SmallestAutoBrush + " tiles.")
                 : bucket ? family.Name + ": click to fill, and the edges follow. Turn \"Auto edges\" off above to fill with the tile as it is."
                 : family.Name + ": draw, and the edges follow. Shift takes it away." + (family.Raised ? " A hill is at least " + SmallestAutoBrush + " by " + SmallestAutoBrush + " tiles." : "")
+                    + (!bucket && !family.Raised && edgeAround == 0 && !(thin && AutoTiles.ByCorners(family)) ? " Its edge stays under the brush." : "")
                     + (AutoTiles.ByCorners(family) ? (thin ? " Thin is on: the strip is one tile wide and runs between the tiles." : " \"Thin\" above draws a strip one tile wide.") : "");
             else statusText.Text = selectedLayer == 1 ? "Top tiles have no automatic edges, so this draws the tile as it is." : "No edges are known for this tile, so it is drawn as it is.";
             mapGridBox.Invalidate();
@@ -235,6 +238,7 @@ namespace MinishMaker.UI
             autoStart = tile.Y * currentRoom.roomSize.X + tile.X;
             autoPlaces.Clear();
             autoCorners.Clear();
+            insideCells.Clear();
             if (!bucketButton.Checked)
             {
                 if (ThinNow) { lastCorner = CornerNear(tile); AutoThin(lastCorner, lastCorner); }
@@ -250,8 +254,24 @@ namespace MinishMaker.UI
         void AutoLine(Point from, Point to)
         {
             if (ThinNow && autoTrees == null && autoPieces == null && autoLand == null) { var c = CornerNear(to); AutoThin(lastCorner, c); lastCorner = c; }
+            else if (InsideNow)
+            {
+                // The edge stays under the brush: only what lies inside the stroke is filled.
+                int had = insideCells.Count, w = currentRoom.roomSize.X;
+                foreach (var t in LineOf(from, to)) insideCells.Add(t.Y * w + t.X);
+                if (insideCells.Count == had) return;
+                if (AutoTiles.ByCorners(autoFamily)) { autoCorners.Clear(); foreach (int v in CornersInside(insideCells)) autoCorners.Add(v); }
+                else { autoPlaces.Clear(); foreach (int i in CellsInside(insideCells)) autoPlaces.Add(i); }
+                AutoDraw(new Point[0], true);
+            }
             else AutoDraw(LineOf(from, to));
         }
+
+        /// <summary>True while a stroke keeps its edge under the brush: "Change around" is 0 for a path, water or other ground with edges.</summary>
+        bool InsideNow { get { return edgeAround == 0 && autoButton.Checked && !bucketButton.Checked && autoTrees == null && autoPieces == null && autoLand == null && autoFamily != null && !autoFamily.Raised && !AutoTiles.IsMass(autoFamily) && !autoRemove && !ThinNow; } }
+
+        /// <summary>True if the Thin switch is on for a tile that it works with.</summary>
+        bool ThinPicked { get { AutoTiles auto; AutoTiles.Family family; return thin && PickedFamily(out auto, out family) && AutoTiles.ByCorners(family); } }
 
         /// <summary>True while a stroke is a thin strip: the Thin switch is on and the picked tile has a whole set to draw one with.</summary>
         bool ThinNow { get { return thin && autoButton.Checked && !bucketButton.Checked && AutoTiles.ByCorners(autoFamily); } }
@@ -280,6 +300,7 @@ namespace MinishMaker.UI
             autoFrom = before[1];
             autoPlaces.Clear();
             autoCorners.Clear();
+            insideCells.Clear();
             int changed = AutoThin(from, to);
             EndStroke();
             return changed;
@@ -339,7 +360,8 @@ namespace MinishMaker.UI
             else
             {
                 now = autoFrom;
-                if (!autoFamily.Raised && !autoRemove) now = autoTiles.Clear(now, w, autoPlaces.Where(i => autoTiles.Of(now[i]) != autoFamily && !autoTiles.LiesOn(autoFamily, now[i])).ToList());
+                var under = insideCells.Count > 0 ? (ICollection<int>)insideCells : autoPlaces;
+                if (!autoFamily.Raised && !autoRemove) now = autoTiles.Clear(now, w, under.Where(i => autoTiles.Of(now[i]) != autoFamily && !autoTiles.LiesOn(autoFamily, now[i])).ToList());
                 now = autoTiles.Draw(autoFamily, now, w, autoPlaces, autoRemove, autoStart, autoCorners);
             }
             return Change(Enumerable.Range(0, now.Length).Where(i => now[i] != currentRoom.GetTileData(2, i * 2)).Select(i => new Stroke.Cell { Layer = 2, At = i, New = now[i] }).ToList());
