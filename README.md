@@ -52,6 +52,7 @@ This is a custom fork of [Minish Maker 0.6.1a](https://github.com/minishmaker/mi
 - Kinstones to hide, count and fuse, and fusions that open something anywhere in the world
 - Wind crests and the ocarina, to fly around your own world map
 - Day and night, with an ocarina that sets the time, lights that shine after dark, and a preview of any hour
+- Drift stones, which Link stills with the Hush Bell, hits, and sends flying
 - Hot and cold rooms, where water, ice, lava and fire change how warm Link is, and food or clothes protect him
 - Cutscenes, one that opens a new game included, and music and light for each room
 - See what the original characters, objects and hidden events of a room do, with pictures and their scenes step by step

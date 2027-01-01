@@ -10,7 +10,7 @@ namespace MinishMaker.Core
     public enum Can
     {
         None = 0, Climb = 1, Sword = 2, Stick = 4, Bombs = 8, Bow = 16, Boomerang = 32, GustJar = 64, Glider = 128, Lantern = 256, Cane = 512,
-        MoleMitts = 1024, Boots = 2048, Flippers = 4096, Bracelets = 8192, RockBreaker = 16384, Shield = 32768, Copies = 65536, Ocarina = 131072, All = 262143
+        MoleMitts = 1024, Boots = 2048, Flippers = 4096, Bracelets = 8192, RockBreaker = 16384, Shield = 32768, Copies = 65536, Ocarina = 131072, HushBell = 262144, All = 524287
     }
 
     /// <summary>The ground of one room, as far as walking goes.</summary>
@@ -120,6 +120,7 @@ namespace MinishMaker.Core
             public int R, X, Y, W = 1, H = 1;
             public string Opens, Who; // a signal, or a person who can walk away
             public bool Key, Gate, Boss; // Boss: it takes the big key
+            public Can Moves, With; // he can get it out of the way with these, and one of those
         }
 
         struct Trip { public int R, X, Y; public bool House; } // House: it is the inside of a tiny Minish house
@@ -312,6 +313,7 @@ namespace MinishMaker.Core
                 }
             // What a button can be held down with, so that Link can walk on.
             var weights = new HashSet<string>(world.Things.Where(t => t.Name == "block" || t.Name == "statue" || t.Name == "pot").Select(t => t.Room));
+            var stones = new HashSet<string>(world.Things.Where(t => t.Name == "drift-stone").Select(t => t.Room));
             foreach (var t in world.Things)
             {
                 int r;
@@ -361,13 +363,23 @@ namespace MinishMaker.Core
                     case "switch": q.Near = 2; q.NeedsOne = hits; break;
                     case "button":
                         q.Held = Yes(s["hold"]) && !weights.Contains(t.Room);
-                        if (Yes(s["heavy"]) && !weights.Contains(t.Room)) q.NeedsOne = Can.Copies;
+                        if (weights.Contains(t.Room) || (!Yes(s["heavy"]) && !q.Held)) break;
+                        if (stones.Contains(t.Room))
+                        {
+                            // A drift stone that flies onto it stays there. Copies of Link do too, but one way is enough to know.
+                            targets.Add(new Target { R = r, X = t.X, Y = t.Y, Near = 2, Name = q.Name, Sets = q.Sets, When = q.When, Scene = q.Scene, NeedsToo = Can.HushBell, NeedsOne = hits, Report = Yes(s["heavy"]) });
+                            if (Yes(s["heavy"])) continue;
+                        }
+                        else if (Yes(s["heavy"])) q.NeedsOne = Can.Copies;
                         break;
                     case "lever":
                         q.Near = 2;
                         q.NeedsOne = hits;
                         Put(new Block { R = r, X = t.X, Y = t.Y, Gate = false });
                         break;
+                    case "drift-stone":
+                        Put(new Block { R = r, X = t.X, Y = t.Y, Moves = Can.HushBell, With = hits });
+                        continue;
                     case "pull-lever": q.Near = 3; break;
                     case "torch":
                         q.Near = 2;
@@ -566,10 +578,10 @@ namespace MinishMaker.Core
         {
             { "hat", Can.Climb }, { "sword", Can.Sword }, { "white-sword-1", Can.Sword | Can.Copies }, { "white-sword-2", Can.Sword | Can.Copies }, { "four-sword", Can.Sword | Can.Copies }, { "stick", Can.Stick }, { "bombs", Can.Bombs }, { "bow", Can.Bow }, { "boomerang", Can.Boomerang }, { "gust-jar", Can.GustJar },
             { "glider", Can.Glider }, { "lantern", Can.Lantern }, { "cane", Can.Cane }, { "mole-mitts", Can.MoleMitts }, { "boots", Can.Boots }, { "flippers", Can.Flippers },
-            { "bracelets", Can.Bracelets }, { "rock-breaker", Can.RockBreaker }, { "shield", Can.Shield }, { "ocarina", Can.Ocarina }
+            { "bracelets", Can.Bracelets }, { "rock-breaker", Can.RockBreaker }, { "shield", Can.Shield }, { "ocarina", Can.Ocarina }, { "hush-bell", Can.HushBell }
         };
 
-        static readonly Can[] Single = Enumerable.Range(0, 18).Select(n => (Can)(1 << n)).ToArray();
+        static readonly Can[] Single = Enumerable.Range(0, 19).Select(n => (Can)(1 << n)).ToArray();
 
         static readonly HashSet<string> Pickups = new HashSet<string> { "rupee-1", "rupee-5", "rupee-20", "rupee-50", "rupee-100", "rupee-200", "heart-piece", "heart-container", "small-key", "big-key", "dungeon-map", "compass",
             "bottle", "bomb-bag", "quiver", "wallet", "fairy", "fairy-fountain" };
@@ -587,6 +599,7 @@ namespace MinishMaker.Core
                 case Can.MoleMitts: return "the mole mitts";
                 case Can.RockBreaker: return "the Rock Breaker skill";
                 case Can.Cane: return "the Cane of Pacci";
+                case Can.HushBell: return "the Hush Bell";
                 case Can.Boots: return "the Pegasus boots";
                 case Can.Bracelets: return "the power bracelets";
                 default: return "the " + c.ToString().ToLowerInvariant();
@@ -675,6 +688,7 @@ namespace MinishMaker.Core
             if (s.Open[number]) return false;
             var b = blocks[number];
             if (b.Key) return true; // opened one at a time, see UseKeys
+            if (b.Moves != 0) return !(s.Open[number] = (b.Moves & ~s.Can) == 0 && (b.With & s.Can) != 0);
             if (b.Boss) return !(s.Open[number] = s.AllBig || s.On.Contains(BigKey(b.R)));
             bool open = b.Opens != null && b.Opens != "" && (s.On.Contains(Key(b.Opens)) || world.IsTime(b.Opens) || (s.AllSignals && b.Opens != "\n"));
             // A gate stays open for Link while he is right in front of it, so a button there will do.
@@ -1063,6 +1077,8 @@ namespace MinishMaker.Core
             if (all > 0) Notes.Add(new Note { Room = world.StartId, X = start.X, Y = start.Y, Text = "Link can find " + Kinstones(s) + " of the " + all + (all == 1 ? " kinstone." : " kinstones.") });
             var crest = targets.FirstOrDefault(t => t.Crest != null);
             if (crest != null && (s.Can & Can.Ocarina) == 0) Tell(crest.Room, crest.X, crest.Y, "There is a wind crest in " + Name(crest.R) + ", but Link never gets the ocarina to fly with.");
+            var stone = world.Things.FirstOrDefault(t => t.Name == "drift-stone" && number.ContainsKey(t.Room));
+            if (stone != null && (s.Can & Can.HushBell) == 0) Tell(stone.Room, stone.X, stone.Y, "There is a drift stone in " + Name(number[stone.Room]) + ", but Link never gets the Hush Bell to move it with.");
             foreach (var t in gear) Notes.Add(new Note { Room = t.Room, X = t.X, Y = t.Y, Text = "Found " + (++n) + ": " + What(t) + ", in " + Name(t.R) });
         }
 

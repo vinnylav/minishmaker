@@ -227,6 +227,15 @@ static class PlayTest
         p = Walk("rooms that were not touched are one note, and no problem");
         Say("and that note is there", p.Notes.Any(n => n.Text.Contains("3 rooms you haven't changed")));
 
+        // drift stones
+        New(); Room("01-00", 0, 0, "#######/#Sab..s/#######", "a=sword", "b=hush-bell", "s=drift-stone"); Room("02-00", 7, 0, "###/..#/###");
+        Walk("a drift stone in the way, with the bell and a sword");
+        New(); Room("01-00", 0, 0, "#######/#Sa...s/#######", "a=sword", "s=drift-stone"); Room("02-00", 7, 0, "###/..#/###");
+        Walk("the same without the bell", "can't get into room 02-00*the Hush Bell*isn't anywhere", "drift stone*never gets the Hush Bell");
+        New(); Room("01-00", 0, 0, "#########/#Sabc.d.#/#..s....#/#########", "a=sword", "b=hush-bell", "c=button|heavy=1|sets=x", "d=door|when=x", "s=drift-stone");
+        facts["01-00"].Ground.Tiles[2 * 9 + 6].Solid = PlayGround.Wall;
+        Walk("a heavy button that a drift stone holds down");
+
         // puzzle pieces
         New(); Room("01-00", 0, 0, "########/#S.l.da#/#...r..#/########", "a=bow", "l=lever|sets=x", "r=rule|in1=x|sets=y", "d=door|when=y");
         facts["01-00"].Ground.Tiles[2 * 8 + 5].Solid = PlayGround.Wall; facts["01-00"].Ground.Tiles[2 * 8 + 6].Solid = PlayGround.Wall;
