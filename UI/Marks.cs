@@ -48,12 +48,17 @@ namespace MinishMaker.UI
                         Fields = { Field.Note("Link finds his hat here, and can climb from then on.") }
                     });
                 if (board.HasStart(area, room, t))
-                    found.Add(new MapMark
+                {
+                    var start = new MapMark
                     {
                         Key = "start", Name = "The start", Text = "S", Color = Color.DeepSkyBlue, Move = to => board.StartAt(area, room, to),
-                        Fields = { Field.Note("A new game starts here.") },
+                        Fields = { Field.Note("A new game starts here."), StoryFields.StartFace },
+                        Change = (key, value) => EditDetails("start face", w => w.StartFace = value),
                         More = { new KeyValuePair<string, Action>("Cutscene that opens the game", OpeningScene) }
-                    });
+                    };
+                    start.Values["face"] = World.StartFace;
+                    found.Add(start);
+                }
                 foreach (var l in Enumerable.Reverse(board.LinksAt(area, room, t))) found.Add(LinkMark(l));
                 var thing = board.ThingAt(area, room, t);
                 if (thing != null) found.Add(ThingMark(thing, t));

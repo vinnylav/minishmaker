@@ -62,6 +62,7 @@ namespace MinishMaker.Core
         public WorldStory Story;
         public BuiltRoom StartRoom;
         public Point Start; // the tile
+        public int StartFace; // 1 up, 2 right, 3 down, 4 left, or 0 to leave it to the game
         public int Pool = -1; // the room whose deep water a new game starts in
 
         readonly byte[] rom;
@@ -380,6 +381,7 @@ namespace MinishMaker.Core
             var m = StartRoom;
             int view = play < 0 ? 0 : Math.Max(0, m.Views.ToList().FindIndex(v => v.Phase == phase));
             bool own = key == board && spot == null;
+            if (own) StartFace = 1 + Array.IndexOf(new[] { "up", "right", "down", "left" }, Layout.StartFace);
             var s = spot ?? (own ? new Point(Layout.StartX, Layout.StartY) : new Point(m.W / 2, m.H / 2));
             if (own && m.Picture == null && s.X > 0 && s.Y > 0 && s.X < m.W - 1 && s.Y < m.H - 1)
             {

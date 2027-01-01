@@ -431,6 +431,8 @@ namespace MinishMaker.UI
             return fields;
         }
 
+        public static readonly Field StartFace = Field.Pick("face", "Facing", new[] { new KeyValuePair<string, string>("", "As the game does by itself") }.Concat(Faces).ToArray(), "", "Which way Link looks when a new game starts. On a tile of water he floats that way.");
+
         public static readonly Field[] Start =
         {
             Field.Pick("start", "Starts", Field.Pairs("", "When a character, sign or spot starts it", "enter", "When Link comes into the room", "game", "When a new game starts, before all else")),
