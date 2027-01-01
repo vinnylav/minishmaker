@@ -658,10 +658,10 @@ namespace MinishMaker.Core
         }
 
         /// <summary>The bottom layer as the original game has it, whatever was drawn since. Null if there is none.</summary>
-        public int[] OriginalGround(int areaIndex, out int width) { return metadata.OriginalGround(areaIndex, Index, out width); }
+        public int[] OriginalGround(int areaIndex, out int width) { if (ROM.Instance.IsNew(areaIndex, Index)) { width = 0; return null; } return metadata.OriginalGround(areaIndex, Index, out width); }
 
         /// <summary>The top layer as the original game has it, whatever was drawn since. Null if there is none made of tiles.</summary>
-        public int[] OriginalTop(int areaIndex, out int width) { return metadata.OriginalTop(areaIndex, Index, out width); }
+        public int[] OriginalTop(int areaIndex, out int width) { if (ROM.Instance.IsNew(areaIndex, Index)) { width = 0; return null; } return metadata.OriginalTop(areaIndex, Index, out width); }
 
         public List<ObjectData>[] OriginalLists() { return metadata.OriginalLists(); }
 
@@ -748,6 +748,26 @@ namespace MinishMaker.Core
             using (InPhase(1)) ResizeDrawing(xdim, ydim);
             metadata.SetRoomSize(xdim, ydim);
             Project.Instance.AddPendingChange(new ChangeTypes.RoomMetadataChange(areaIndex, this.Index));
+        }
+
+        /// <summary>The first drawing of a brand new room, see Project.AddRoom: plain ground (the two tiles in fill), or what the other room shows now.</summary>
+        internal void Begin(int areaIndex, Room like, int w, int h, int[] fill, bool copy)
+        {
+            if (!like.Loaded) like.LoadRoom(areaIndex);
+            LoadRoom(areaIndex);
+            metadata.SetRoomSize(like.roomSize.X, like.roomSize.Y);
+            bg1RoomData = (byte[])like.bg1RoomData.Clone();
+            bg2RoomData = (byte[])like.bg2RoomData.Clone();
+            ResizeDrawing(w, h);
+            metadata.SetRoomSize(w, h);
+            for (int i = 0; i < w * h; i++)
+            {
+                if (copy && i % w < like.roomSize.X && i / w < like.roomSize.Y) continue; // a larger copy has plain ground around it
+                bg2RoomData[i * 2] = (byte)fill[0];
+                bg2RoomData[i * 2 + 1] = (byte)(fill[0] >> 8);
+                bg1RoomData[i * 2] = (byte)fill[1];
+                bg1RoomData[i * 2 + 1] = (byte)(fill[1] >> 8);
+            }
         }
 
         private void ResizeDrawing(int xdim, int ydim)

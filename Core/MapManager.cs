@@ -66,6 +66,19 @@ namespace MinishMaker.Core
             RegenerateMapList();
         }
 
+        public bool HasRoom(int area, int room) { return MapAreas.Any(a => a.Index == area && a.Rooms.Any(r => r.Index == room)); }
+
+        /// <summary>Lists a room that was just made, see Project.AddRoom.</summary>
+        internal Room AddRoom(int area, int index)
+        {
+            var rooms = MapAreas.Single(a => a.Index == area).Rooms;
+            var room = new Room(index);
+            rooms.Insert(rooms.Count(r => r.Index < index), room);
+            return room;
+        }
+
+        internal void RemoveRoom(int area, int index) { MapAreas.Single(a => a.Index == area).Rooms.RemoveAll(r => r.Index == index); }
+
         public Room FindRoom(int areaIndex, int roomIndex)
         {
             int foundIndex = 0;

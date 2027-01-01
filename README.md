@@ -8,6 +8,7 @@ This is a custom fork of [Minish Maker 0.6.1a](https://github.com/minishmaker/mi
 
 **World window**
 - Arrange every room on one big board. Rooms that touch are connected.
+- Make brand new rooms that the original game never had, up to 64 in each area
 - Add the original overworld, or every cave, house and dungeon, from your ROM
 - Draw entrances, teleports and beam rings between rooms
 - Rough in roads, water, cliffs and ground across the whole board, then fill the rooms underneath

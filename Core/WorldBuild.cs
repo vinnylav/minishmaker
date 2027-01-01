@@ -232,6 +232,7 @@ namespace MinishMaker.Core
         void Add(int key, string folder)
         {
             BuiltRoom m = null;
+            if (!NewRooms.Has(rom, key >> 8, key & 0xFF)) { Notes.Add(name(key) + ": left out, because there is no such room."); return; }
             try { m = ReadRoom(key, folder); }
             catch (Exception e) when (e is InvalidDataException || e is IndexOutOfRangeException || e is ArgumentException) { Notes.Add(name(key) + ": left out, because its map can't be read."); }
             if (m == null) return;

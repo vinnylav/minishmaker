@@ -224,7 +224,7 @@ namespace MinishMaker.UI
             if (Seen.TryGetValue(r.Id, out small)) return small;
             if (main.OriginalOn)
             {
-                try { small = OriginalPicture(r); }
+                try { small = ROM.Instance.IsNew(r.Area, r.Room) ? null : OriginalPicture(r); }
                 catch (Exception) { small = null; }
                 return originalPictures[r.Id] = small;
             }
@@ -278,7 +278,8 @@ namespace MinishMaker.UI
             AddRoom(MainWindow.currentArea, MainWindow.currentRoom.Index);
         }
 
-        public void AddRoom(int area, int index)
+        /// <summary>Puts a room on the board, with its middle at this tile or else beside the rest.</summary>
+        public void AddRoom(int area, int index, Point? at = null)
         {
             var size = Loaded(area, index).roomSize;
             var r = new PlacedRoom { Area = area, Room = index, W = size.X, H = size.Y };
@@ -291,12 +292,13 @@ namespace MinishMaker.UI
                 return;
             }
             Remember();
-            if (world.Rooms.Count > 0) // beside the rest, so that nothing overlaps
+            if (at != null) { r.X = at.Value.X - r.W / 2; r.Y = at.Value.Y - r.H / 2; }
+            else if (world.Rooms.Count > 0) // beside the rest, so that nothing overlaps
             {
                 r.X = world.Rooms.Max(o => o.X + o.W) + 6;
                 r.Y = world.Rooms.Min(o => o.Y);
             }
-            else
+            if (world.Rooms.Count == 0)
             {
                 world.StartId = r.Id;
                 world.StartX = r.W / 2;
@@ -305,7 +307,7 @@ namespace MinishMaker.UI
             world.Rooms.Add(r);
             Select(r);
             Changed();
-            FitView();
+            if (at == null) FitView();
         }
 
         /// <summary>The overworld areas. Where each room goes, its size and its name are read from the ROM and the project.</summary>
@@ -336,7 +338,7 @@ namespace MinishMaker.UI
             foreach (var area in MapManager.Instance.MapAreas.Where(a => Overworld.Contains(a.Index)))
                 foreach (var room in area.Rooms)
                 {
-                    if (Loaded(area.Index, room.Index) == null) continue;
+                    if (ROM.Instance.IsNew(area.Index, room.Index) || Loaded(area.Index, room.Index) == null) continue;
                     var r = AsInGame(area.Index, room);
                     // Side rooms that are kept elsewhere on the original grid overlap the overworld.
                     if (r.W < 1 || r.H < 1 || r.Y >= 198 || found.Any(o => o.Bounds.IntersectsWith(r.Bounds))) continue;
@@ -1531,6 +1533,7 @@ namespace MinishMaker.UI
                     Changed();
                 });
             }
+            if (r == null) item("Make a new room here...", () => main.AskNewRoom(MainWindow.currentArea, MainWindow.currentRoom == null ? -1 : MainWindow.currentRoom.Index, t));
             item("Add a marker here", () =>
             {
                 var text = Ask("Marker", "What is here? For example, a dungeon or a village:", "");
@@ -1549,7 +1552,26 @@ namespace MinishMaker.UI
         {
             if (selected == null) return;
             Remember();
-            foreach (var gone in Group())
+            TakeOff(Group().ToList());
+        }
+
+        /// <summary>For a room that is removed from the project: undo can't bring it back to the board.</summary>
+        internal void ForgetRoom(string id)
+        {
+            var r = world.Find(id);
+            pictures.Remove(id);
+            ForgetOriginals();
+            if (r == null) return;
+            Remember();
+            TakeOff(new List<PlacedRoom> { r });
+            undo.Clear();
+            redo.Clear();
+            dirty = true;
+        }
+
+        void TakeOff(List<PlacedRoom> rooms)
+        {
+            foreach (var gone in rooms)
             {
                 world.Rooms.Remove(gone);
                 world.Doors.RemoveAll(d => d.From == gone.Id || d.To == gone.Id);

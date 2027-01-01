@@ -165,6 +165,7 @@
     <Compile Include="UI\AutoPieces.cs" />
     <Compile Include="UI\Menus.cs" />
     <Compile Include="UI\PinkTiles.cs" />
+    <Compile Include="UI\NewRoom.cs" />
     <Compile Include="UI\PinkCleanup.cs" />
     <Compile Include="UI\MixTiles.cs" />
     <Compile Include="UI\AutoLessons.cs" />
@@ -241,6 +242,7 @@
     <Compile Include="Core\MapManager.cs" />
     <Compile Include="Core\MetaTileSet.cs" />
     <Compile Include="Core\MixedTiles.cs" />
+    <Compile Include="Core\NewRooms.cs" />
     <Compile Include="Core\PaletteSet.cs" />
     <Compile Include="Core\ROM.cs" />
     <Compile Include="Core\Room.cs" />
