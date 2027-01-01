@@ -254,7 +254,11 @@ namespace MinishMaker.UI
         IEnumerable<int> OtherGrounds(int fill)
         {
             var wet = Uses(t => sorts[t] == Wet && acts[t] == 16 && t != fill && Even(t));
-            if (wet.Count > 0) yield return wet.OrderByDescending(u => u.Value).ThenBy(u => u.Key).First().Key;
+            if (wet.Count > 0 && acts[fill] != 16) yield return wet.OrderByDescending(u => u.Value).ThenBy(u => u.Key).First().Key;
+            // And deep water lies in shallow water, with its own pieces for that.
+            if (acts[fill] != 16) yield break;
+            var shallow = Uses(t => acts[t] == 15 && sorts[t] != Cliff && sorts[t] != Solid);
+            if (shallow.Count > 0) yield return shallow.OrderByDescending(u => u.Value).ThenBy(u => u.Key).First().Key;
         }
 
         /// <summary>Which set a tile of the room belongs to and which of its corners are filled there. -1 for a tile that is no part of this.</summary>
@@ -278,7 +282,11 @@ namespace MinishMaker.UI
         /// <summary>True for a tile that this may lie on as it is: the ground of one of its sets, or the bank of such a ground. Deep water under shallow water, for one.</summary>
         public bool LiesOn(Family f, int tile)
         {
-            if (f == null || f.Corners == null || tile < 0 || tile >= Count) return false;
+            if (f == null || tile < 0 || tile >= Count) return false;
+            // Or the other way round: what is there has pieces for lying on this, so this is drawn by taking that away.
+            var there = f.Member[tile] ? null : Of(tile);
+            if (there != null && there != f && there.Corners != null && there.Member[tile] && there.Corners.Sets.Any(s => f.Member[s.Ground])) return true;
+            if (f.Corners == null) return false;
             CornerSet set;
             if (CornerCode(f, tile, out set) >= 0) return true;
             var under = Of(tile);
@@ -292,7 +300,7 @@ namespace MinishMaker.UI
         /// Draws with a set of corners. A place that is drawn on is filled whole, and the edge goes into the tiles around it.
         /// corners are single corners to fill, counted in a grid that is one wider and one taller than the room: a row of them makes a narrow strip.
         /// </summary>
-        int[] DrawCorners(Family f, int[] tiles, int w, ICollection<int> places, bool remove, ICollection<int> corners, bool everywhere = false)
+        int[] DrawCorners(Family f, int[] tiles, int w, ICollection<int> places, bool remove, ICollection<int> corners, bool everywhere = false, CornerSet onto = null)
         {
             int h = tiles.Length / w, vw = w + 1;
             var result = (int[])tiles.Clone();
@@ -332,6 +340,7 @@ namespace MinishMaker.UI
             // The ground that a place lies on: its own, or that of the tiles around it.
             Func<int, CornerSet> groundAt = i =>
             {
+                if (onto != null) return onto; // what is taken away leaves this ground, whatever lies around
                 if (sets[i] != null && codes[i] != 15) return sets[i];
                 var found = new Dictionary<CornerSet, int>();
                 for (int y = Math.Max(0, i / w - 2); y <= Math.Min(h - 1, i / w + 2); y++)
