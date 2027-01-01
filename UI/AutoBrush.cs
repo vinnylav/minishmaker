@@ -207,7 +207,7 @@ namespace MinishMaker.UI
                 : family.Raised && auto.Floats ? (bucket ? "Clouds: click to fill, and their rims follow. Turn \"Auto edges\" off above to fill with the tile as it is."
                     : "Clouds: draw, and their rims follow. Shift, or drawing with the open sky, cuts them away. A cloud is at least " + SmallestAutoBrush + " by " + SmallestAutoBrush + " tiles.")
                 : bucket ? family.Name + ": click to fill, and the edges follow. Turn \"Auto edges\" off above to fill with the tile as it is."
-                : family.Name + ": draw, and the edges follow. Shift takes it away." + (family.Raised ? " A hill is at least " + SmallestAutoBrush + " by " + SmallestAutoBrush + " tiles." : "")
+                : family.Name + ": draw, and the edges follow. Shift takes it away." + (family.Raised ? " A hill is at least " + SmallestAutoBrush + " by " + SmallestAutoBrush + " tiles. A stroke that stays on the flat top of a hill draws a hill on it." : "")
                     + (!bucket && !family.Raised && edgeAround == 0 && !(thin && AutoTiles.ByCorners(family)) ? " Its edge stays under the brush." : "")
                     + (AutoTiles.ByCorners(family) ? (thin ? " Thin is on: the strip is one tile wide and runs between the tiles." : " \"Thin\" above draws a strip one tile wide.") : "");
             else statusText.Text = selectedLayer == 1 ? "Top tiles have no automatic edges, so this draws the tile as it is." : "No edges are known for this tile, so it is drawn as it is.";
@@ -415,7 +415,9 @@ namespace MinishMaker.UI
                 now = autoFrom;
                 var under = insideCells.Count > 0 ? (ICollection<int>)insideCells : autoPlaces;
                 if (!autoFamily.Raised && !autoRemove) now = autoTiles.Clear(now, w, under.Where(i => autoTiles.Of(now[i]) != autoFamily && !autoTiles.LiesOn(autoFamily, now[i])).ToList());
-                now = autoTiles.Draw(autoFamily, now, w, autoPlaces, autoRemove, autoStart, autoCorners);
+                autoTiles.Levels = autoFamily.Raised && !autoTiles.Floats && !bucketButton.Checked ? hillSteps : 1;
+                try { now = autoTiles.Draw(autoFamily, now, w, autoPlaces, autoRemove, autoStart, autoCorners); }
+                finally { autoTiles.Levels = 1; }
             }
             return Change(Enumerable.Range(0, now.Length).Where(i => now[i] != currentRoom.GetTileData(2, i * 2)).Select(i => new Stroke.Cell { Layer = 2, At = i, New = now[i] }).ToList());
         }

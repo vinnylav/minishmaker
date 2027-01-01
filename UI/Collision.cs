@@ -403,7 +403,7 @@ namespace MinishMaker.UI
                 case Kind.Solid: return "Blocked: Link can't walk here.";
                 case Kind.Corners: return "Partly blocked: only the red part stops Link.";
                 case Kind.Partly: return "Partly blocked: a slanted, thin or special edge.";
-                case Kind.Water: return "Deep water: Link needs to be able to swim.";
+                case Kind.Water: return "Deep water: Link swims here until his stamina runs out.";
                 case Kind.Shallow: return "Shallow water: Link can walk here, but tiny Link has to swim.";
                 case Kind.Hole: return "A hole: Link falls in.";
                 case Kind.Climb: return "Link can climb here, both ways.";
