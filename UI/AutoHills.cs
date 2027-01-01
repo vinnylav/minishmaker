@@ -21,6 +21,7 @@ namespace MinishMaker.UI
             public sbyte[] Out;         // for a wall that faces the edge of the room: the way it faces, or -1
             public bool[] Open;         // in a room of the game: open ground. Two places of open ground side by side are one level, whatever was worked out.
             public sbyte[] Low;         // in a room of the game: the side on which a place has lower ground, though rock of its own level stands there. Or null
+            public bool[] Wet;          // water, or null. A cliff that stands in water has other tiles at its foot
             public bool Fringe;         // the high ground of this area has a row of rocks inside its rim, so a place also sees a rim that is one place away
         }
 
@@ -149,6 +150,7 @@ namespace MinishMaker.UI
                 }
             }
             var t2 = new Terrain { W = w, H = h, Level = new int[n], FromBottom = new int[n], Tall = new int[n], Out = faces, Open = ground, Fringe = crenel };
+            t2.Wet = WetOf(tiles);
             const int far = int.MaxValue / 2;
             var dist = new int[n];
             var known = new bool[n];
@@ -231,6 +233,12 @@ namespace MinishMaker.UI
             return t2;
         }
 
+        /// <summary>Where a room has water that a cliff can stand in.</summary>
+        internal bool[] WetOf(int[] tiles)
+        {
+            return tiles.Select(t => t >= 0 && t < Count && sorts[t] != Cliff && sorts[t] != Solid && (sorts[t] == Wet || acts[t] == 15 || acts[t] == 17)).ToArray();
+        }
+
         /// <summary>A shape that is being drawn: high inside, and its lowest rows are the wall.</summary>
         internal static Terrain MaskTerrain(bool[] mask, int w, int h, int tall)
         {
@@ -255,7 +263,8 @@ namespace MinishMaker.UI
         // bit 0 is set; bits 1 to 5 are its row in a wall; then two bits for each of the eight places around it, in the order of FlatView:
         // 0 lower, 1 level, 2 higher; then one bit each for a wall to its left and to its right.
         // Where the rim has rocks inside it: one bit each for the top of the wall right below, and for lower ground two places to the left and to the right.
-        const int BandAt = 1, AroundAt = 6, WallBesideAt = 22, FringeAt = 24;
+        // And one bit for water right beside the place.
+        const int BandAt = 1, AroundAt = 6, WallBesideAt = 22, FringeAt = 24, WetAt = 27;
 
         static int HighPattern(Terrain t, int x, int y)
         {
@@ -281,6 +290,7 @@ namespace MinishMaker.UI
                 }
                 p |= rel << AroundAt + 2 * k;
             }
+            if (t.Wet != null && !t.Wet[i] && (x > 0 && t.Wet[i - 1] || x + 1 < t.W && t.Wet[i + 1] || y > 0 && t.Wet[i - t.W] || y + 1 < t.H && t.Wet[i + t.W])) p |= 1 << WetAt;
             if (t.Fringe && t.FromBottom[i] < 0)
             {
                 if (y + 1 < t.H && t.FromBottom[i + t.W] >= 0 && t.Level[i + t.W] == t.Level[i]) p |= 1 << FringeAt;
@@ -323,6 +333,7 @@ namespace MinishMaker.UI
                 if ((p >> WallBesideAt + k & 1) != (q >> WallBesideAt + k & 1)) apart += 2;
             for (int k = 0; k < 3; k++)
                 if ((p >> FringeAt + k & 1) != (q >> FringeAt + k & 1)) apart += 4;
+            if ((p >> WetAt & 1) != (q >> WetAt & 1)) apart += 5;
             return apart;
         }
 
