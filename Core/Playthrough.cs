@@ -29,18 +29,105 @@ namespace MinishMaker.Core
             public int X, Y;       // the way over a ledge
             public Can ClearedBy;  // with any of these the tile is out of the way
             public Cliff Cliff;
+            public int Down;       // the ways that a wall goes down there, as a bit for up, right, down and left
+            public bool Blank;     // nothing is drawn there
         }
 
         public static readonly ushort[] Wall = Enumerable.Repeat((ushort)0xFFFF, 16).ToArray();
 
         public readonly int W, H;
         public readonly Tile[] Tiles;
+        /// <summary>A place under the open sky. Link doesn't land on blank ground elsewhere, and doesn't jump over walls there.</summary>
+        public bool Outdoors;
         /// <summary>The middle tile of each wall that a bomb opens, and the way to its front.</summary>
         public readonly List<KeyValuePair<Point, Point>> Walls = new List<KeyValuePair<Point, Point>>();
 
         public PlayGround(int w, int h) { W = w; H = h; Tiles = new Tile[w * h]; }
         public bool Has(int x, int y) { return x >= 0 && y >= 0 && x < W && y < H; }
         public bool IsOpen(int x, int y) { return Has(x, y) && Tiles[y * W + x].Open; }
+
+        // Where Link can jump off an edge, or up onto one with the glider. The same rules as FindEdge in src/hackEdge.c of our build.
+        public enum Jump { None, Off, Up }
+        enum Seen { Open, Down, Up, Rim, Solid, Hole, Water }
+
+        static readonly int[] DX = { 0, 1, 0, -1 }, DY = { -1, 0, 1, 0 };
+        const int MostTiles = 24, WingJumpTiles = 2, Unknown = 255;
+
+        bool Inside(int x, int y, int rim) { return x >= rim && y >= rim && x < W - rim && y < H - rim; }
+
+        Seen SeenAt(int x, int y, int d)
+        {
+            var t = Tiles[y * W + x];
+            if (t.Down != 0 && (!t.Open || t.Does == Does.Climb)) return (t.Down >> d & 1) != 0 ? Seen.Down : (t.Down >> (d + 2) % 4 & 1) != 0 ? Seen.Up : Seen.Solid;
+            if (t.Does == Does.Water) return Seen.Water;
+            if (t.Does == Does.Hole) return Seen.Hole;
+            return t.Open ? Seen.Open : t.Solid != null && t.Solid.All(r => r == 0xFFFF) ? Seen.Solid : Seen.Rim;
+        }
+
+        /// <summary>How high the ground is: the rows of the wall that faces the screen, further down.</summary>
+        int HeightAt(int x, int y)
+        {
+            int between = 0;
+            while (Inside(x, y, 0))
+            {
+                var kind = SeenAt(x, y, 2);
+                if (kind == Seen.Up) // the back of higher ground that stands in between
+                {
+                    while (Inside(x, y, 0) && SeenAt(x, y, 2) == Seen.Up) y++;
+                    between++;
+                }
+                else if (kind == Seen.Down)
+                {
+                    int rows = 0;
+                    while (Inside(x, y, 0) && (kind = SeenAt(x, y, 2)) != Seen.Open && kind != Seen.Hole && kind != Seen.Water) { if (kind == Seen.Down) rows++; y++; }
+                    if (between == 0) return rows;
+                    between--;
+                }
+                else y++;
+            }
+            return Unknown;
+        }
+
+        /// <summary>What begins next to a tile, going one way: where Link lands, and how high the edge is in tiles.</summary>
+        public Jump EdgeAt(int x, int y, int d, out Point land, out int height)
+        {
+            int fromX = x, fromY = y, down = 0, up = 0, before = 0, after = 0, tiles;
+            bool solid = false;
+            var kind = Seen.Open;
+            land = new Point(x, y);
+            height = 0;
+            for (tiles = 1; tiles <= MostTiles; tiles++)
+            {
+                x += DX[d];
+                y += DY[d];
+                if (!Inside(x, y, 1)) return Jump.None;
+                kind = SeenAt(x, y, d);
+                if (kind == Seen.Open || kind == Seen.Hole || kind == Seen.Water) break;
+                if (kind == Seen.Down || kind == Seen.Up)
+                {
+                    if (kind == Seen.Down) down++; else up++;
+                    after = 0;
+                    continue;
+                }
+                if (down + up == 0) before++;
+                after++;
+                solid |= kind == Seen.Solid;
+            }
+            if (tiles > MostTiles || (!Outdoors && Tiles[y * W + x].Blank)) return Jump.None;
+            if (tiles == 1 && (kind == Seen.Open || SeenAt(fromX, fromY, d) != Seen.Rim)) return Jump.None;
+            land = new Point(x, y);
+            if (down != 0 && up == 0)
+            {
+                if (before > 1 || (before == 1 && (after > 3 || (solid && !Outdoors)))) return Jump.None;
+                height = d == 2 ? down : HeightAt(fromX, fromY);
+                if (height == Unknown) height = 0;
+                return Jump.Off;
+            }
+            if (down + up == 0) return solid || tiles > 3 || kind == Seen.Open ? Jump.None : Jump.Off;
+            if (down != 0 || before != 0 || after > 1 || (solid && !Outdoors) || kind != Seen.Open) return Jump.None;
+            height = d == 0 ? up : HeightAt(x, y);
+            return height <= WingJumpTiles ? Jump.Up : Jump.None;
+        }
 
         /// <summary>The tile itself, or open ground up to three tiles away. Our build puts entrances and the hat there too, see nearest() in world.py.</summary>
         public Point? Nearest(int x, int y)
@@ -146,7 +233,7 @@ namespace MinishMaker.Core
         // Link is followed in steps of half a tile, and his stamina is full again on the ground. It lasts for 45 tiles of swimming,
         // 90 with the flippers, and 30 of climbing, as in the game (240 points there; swimming goes 3 pixels a point). Each Breath Seed adds
         // a quarter of that, up to four. Start and SeedAdds are STAMINA_START and STAMINA_SECTION of include/hack_config.h, in the same measure.
-        const int Start = 180, SeedAdds = 45, MostSeeds = 4, SwimStep = 2, FlippersStep = 1, ClimbStep = 3, GlideSteps = 24, HopTiles = 10, Pull = 10, Body = 5, TinyBody = 3;
+        const int Start = 180, SeedAdds = 45, MostSeeds = 4, SwimStep = 2, FlippersStep = 1, ClimbStep = 3, GlideSteps = 24, HopTiles = 10, Pull = 10, DeadlyFall = 9, Body = 5, TinyBody = 3;
         const int Big = 0, Tiny = 1, Air = 2;
 
         readonly WorldLayout world;
@@ -847,6 +934,7 @@ namespace MinishMaker.Core
                 if (r.Doors.TryGetValue(at, out trips)) foreach (var t in trips) Enter(s, n, r, t, who, false);
                 if (r.OneWay.TryGetValue(at, out trips)) foreach (var t in trips) Enter(s, n, r, t, who, true);
                 if (r.Rings.TryGetValue(at, out trips)) foreach (var t in trips) Arrive(s, t, Big);
+                if (who == Big && left == s.Full && !r.House && !JumpEdges(s, n, room, at)) stopped = true;
             }
             if (who == Big)
                 foreach (var q in r.Rides.Where(q => !q.Bridge && q.From.Contains(i >> 1, j >> 1))) Reach(s, room, who, q.To.X * 2 + 1, q.To.Y * 2 + 1, s.Full);
@@ -878,6 +966,30 @@ namespace MinishMaker.Core
             int then = house ? Big : from.House ? Tiny : who;
             Arrive(s, t, then);
             if (oneWay) s.Drops.Add(new KeyValuePair<int, int>(n, Pack(t.R, then, t.X * 2 + 1, t.Y * 2 + 1)));
+        }
+
+        /// <summary>
+        /// Off every edge next to Link, and with the glider up onto low ground. Not out of water, but ice will do. A fall that kills Link with
+        /// his first three hearts is no way down, unless he can open the glider. False if he needs more for one of them. See src/hackEdge.c.
+        /// </summary>
+        bool JumpEdges(State s, int n, int room, Point at)
+        {
+            var g = rooms[room].G;
+            bool all = true, glider = (s.Can & Can.Glider) != 0;
+            if (g.Tiles[at.Y * g.W + at.X].Does == PlayGround.Does.Water && (s.Can & Can.RimeLily) == 0) return false;
+            for (int d = 0; d < 4; d++)
+            {
+                Point to;
+                int height;
+                var jump = g.EdgeAt(at.X, at.Y, d, out to, out height);
+                if (jump == PlayGround.Jump.None) continue;
+                if (!glider && (jump == PlayGround.Jump.Up || height >= DeadlyFall)) { all = false; continue; }
+                int cost = Cost(s, room, Big, to.X * 2 + 1, to.Y * 2 + 1);
+                if (cost < 0) { all = false; continue; }
+                Reach(s, room, Big, to.X * 2 + 1, to.Y * 2 + 1, s.Full - cost);
+                s.Drops.Add(new KeyValuePair<int, int>(n, Pack(room, Big, to.X * 2 + 1, to.Y * 2 + 1)));
+            }
+            return all;
         }
 
         /// <summary>Over a ledge, and down to the first place where Link can stand. False if he can't go that way.</summary>
@@ -1331,6 +1443,7 @@ namespace MinishMaker.Core
                     Reach(t, room, who, i, j, t.Full);
                     Run(t, null, null, 0);
                     if (Enumerable.Range(0, t.Best.Length).All(b => b % 3 == Air || t.Best[b] == null)) continue; // he never lands
+                    if (OnlySwims(t)) continue; // once he is tired, the game puts him back on the shore that he left
                     var lost = Enumerable.Range(0, targets.Count).Where(k => end.Done[k] && !s.Done[k] && !t.Done[k] && targets[k].Report).ToList();
                     int been = t.Been.Count(b => b), all = end.Been.Count(b => b);
                     if (lost.Count == 0 && (been > 1 || all == 1) && been * 2 >= all && Steps(t) * 4 >= Steps(end)) continue;
@@ -1339,6 +1452,18 @@ namespace MinishMaker.Core
                         + (lost.Count == 0 ? "." : ", and then he never gets " + What(targets[lost[0]]) + (lost.Count == 1 ? "." : lost.Count == 2 ? " and 1 more thing." : " and " + (lost.Count - 1) + " more things.")));
                 }
             }
+        }
+
+        bool OnlySwims(State t)
+        {
+            for (int b = 0; b < t.Best.Length; b++)
+            {
+                if (t.Best[b] == null || b % 3 == Air) continue;
+                var g = rooms[b / 3].G;
+                for (int at = 0; at < t.Best[b].Length; at++)
+                    if (t.Best[b][at] > 0 && g.Tiles[(at / (g.W * 2) >> 1) * g.W + (at % (g.W * 2) >> 1)].Does != PlayGround.Does.Water) return false;
+            }
+            return true;
         }
 
         static long Steps(State s) { return s.Best.Where(b => b != null).Sum(b => (long)b.Count(v => v > 0)); }
