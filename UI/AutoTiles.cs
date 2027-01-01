@@ -86,7 +86,7 @@ namespace MinishMaker.UI
         }
 
         /// <summary>Reads the tiles again after a change in the Metatile Editor.</summary>
-        public static void Forget() { areas.Clear(); AutoTrees.Forget(); AutoPieces.Forget(); PinkTiles.Forget(); }
+        public static void Forget() { areas.Clear(); AutoTrees.Forget(); AutoPieces.Forget(); AutoLand.Forget(); PinkTiles.Forget(); }
 
         AutoTiles(int area, Room first)
         {
