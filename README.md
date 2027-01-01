@@ -62,7 +62,7 @@ This is a custom fork of [Minish Maker 0.6.1a](https://github.com/minishmaker/mi
 - See what the original characters, objects and hidden events of a room do, with pictures and their scenes step by step
 
 **Playing it**
-- Play: opens your world in your emulator, in the room you are drawing or from the start. No other tools needed.
+- Play: opens your world in your emulator, in the room you are drawing or from the start, as a new Link or as God, who has every item. No other tools needed.
 - Play needs a game to put your world in: a file named `play-base.bps`, next to `MinishMaker.exe`. That is a game of its own, so it isn't part of this repository or the download. Without it, everything but Play works.
 
 **The app**
