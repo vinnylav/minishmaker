@@ -243,6 +243,15 @@ namespace MinishMaker.UI
                         Field.Note("It gets brighter as it gets dark. Draw the lamp or window itself with tiles, and put the light on top. Tick \"Time of day\" under Show to see it."),
                         When, Unless
                     }.Where(f => f != null).ToList();
+                case "warmth":
+                    return new List<Field>
+                    {
+                        Field.Note("Link can't see this. While he stands in it, it is warmer or colder than in the rest of the room: for a hot spring, a sunny spot, shade or a draft."),
+                        Field.Pick("by", "Here it is", Field.Pairs("much-warmer", "Much warmer", "warmer", "Warmer", "colder", "Colder", "much-colder", "Much colder"), "warmer"),
+                        Field.Number("w", "Tiles wide", 1, 63), Field.Number("h", "Tiles high", 1, 63),
+                        Field.Note("Much warmer or much colder hurts after a while, even in a room with a pleasant temperature. Water, ice, lava and fire need no spot of their own."),
+                        There, Field.Signal("when", "Only works while this signal is on", AboutSignals), Field.Signal("unless", "Stops while this signal is on", AboutSignals)
+                    };
                 case "crest":
                     return new List<Field>
                     {
@@ -329,12 +338,19 @@ namespace MinishMaker.UI
             return Room.Concat(new[] { name });
         }
 
+        static KeyValuePair<string, string>[] Climates(string none)
+        {
+            return Field.Pairs("", none, "freezing", "Freezing (hurts a lot)", "cold", "Cold (hurts)", "cool", "Cool", "mild", "Pleasant", "warm", "Warm", "hot", "Hot (hurts)", "scorching", "Scorching (hurts a lot)");
+        }
+
         static readonly Field[] Room =
         {
             Field.Pick("music", "Music", Music),
             Field.Pick("light", "Light", Field.Pairs("", "Full daylight", "75", "Dusk", "50", "Dim", "25", "Dark", "0", "Pitch black"), "", "In a dark room there is only a circle of light around Link."),
             Field.Pick("nightmusic", "Music at night", new[] { new KeyValuePair<string, string>("", "The same as by day") }.Concat(Music.Skip(1)).ToArray()),
             Field.Pick("sky", "Light of day and night", Field.Pairs("", "Only if this area is outdoors", "yes", "Always shows here", "no", "Never shows here"), "", "Caves, houses, dungeons and rooms with a light of their own stay the same all day, unless you pick \"Always\"."),
+            Field.Pick("climate", "Temperature", Climates("Not set: pleasant, and never hurts"), "", "Water and ice make Link colder, and lava, fire and a lit lantern make him warmer. In the cold and the heat he loses health after a while, unless he eats or carries something that protects him, or warms up or cools down. See Items."),
+            Field.Pick("nightclimate", "Temperature at night", Climates("The same, a little colder under the sky")),
             Field.Signal("beaten", "Beating every enemy turns on this signal", AboutSignals),
             Field.Tick("keep", "Keep the original room's own characters, enemies and events"),
         };

@@ -669,7 +669,7 @@ namespace MinishMaker.UI
             return found.Values.ToArray();
         }
 
-        static readonly string[] Sized = { "door", "key-door", "boss-door", "spot", "block", "platform" };
+        static readonly string[] Sized = { "door", "key-door", "boss-door", "spot", "warmth", "block", "platform" };
 
         /// <summary>The tiles that a gate or a spot covers, or an empty box.</summary>
         public static Rectangle AreaOf(Core.WorldLayout.PlacedThing t)
