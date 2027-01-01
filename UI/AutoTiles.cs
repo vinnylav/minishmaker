@@ -414,20 +414,45 @@ namespace MinishMaker.UI
 
         static bool Middle(int p, bool raised) { return raised ? (p & 1) != 0 && !OnEdge(p, true) : p == 511; }
 
+        /// <summary>
+        /// The banks of water and holes are cliffs too, but the ground above them is not high for that. In the sky, the drop is the low ground.
+        /// Land that such banks close in on every side is an island, though, and that is high ground: a hill that was drawn into a lake.
+        /// </summary>
+        int[] WithoutBanks(int[] tiles, int w, int h)
+        {
+            int n = tiles.Length;
+            Func<int, int, bool> low = (x, y) => x >= 0 && y >= 0 && x < w && y < h && tiles[y * w + x] >= 0 && tiles[y * w + x] < Count && sorts[tiles[y * w + x]] != Cliff && Marked.ContainsKey(acts[tiles[y * w + x]]);
+            // Pieces of land: everything but cliffs, water and holes.
+            var land = new int[n];
+            var open = new List<bool>();
+            for (int i = 0; i < n; i++) land[i] = tiles[i] >= 0 && tiles[i] < Count && sorts[tiles[i]] == Cliff || low(i % w, i / w) ? -2 : -1;
+            for (int start = 0; start < n; start++)
+            {
+                if (land[start] != -1) continue;
+                var list = new List<int> { start };
+                land[start] = open.Count;
+                bool edge = false;
+                for (int k = 0; k < list.Count; k++)
+                {
+                    int i = list[k], x = i % w, y = i / w;
+                    if (x == 0 || y == 0 || x == w - 1 || y == h - 1) edge = true;
+                    foreach (int o in Next(i, w, h)) if (land[o] == -1) { land[o] = open.Count; list.Add(o); }
+                }
+                open.Add(edge || list.Count * 2 > n);
+            }
+            Func<int, int, bool> island = (x, y) => x >= 0 && y >= 0 && x < w && y < h && (land[y * w + x] == -2 ? !low(x, y) : !open[land[y * w + x]]);
+            return tiles.Select((t, i) =>
+            {
+                if (t < 0 || t >= Count || sorts[t] != Cliff) return t;
+                int x = i % w, y = i / w, way = acts[t];
+                return way == 43 && low(x, y - 1) && !island(x, y + 1) || way == 44 && low(x + 1, y) && !island(x - 1, y) || way == 45 && low(x - 1, y) && !island(x + 1, y) ? -1 : t;
+            }).ToArray();
+        }
+
         /// <summary>Where high ground is: cliffs tell which of their sides is up, and the ground between them follows the nearest one.</summary>
         bool[] HighMask(int[] tiles, int w, int h, bool[] known)
         {
-            if (known != null && !Floats)
-            {
-                // The banks of water and holes are cliffs too, but the ground above them is not high for that. In the sky, the drop is the low ground.
-                Func<int, int, bool> low = (x, y) => x >= 0 && y >= 0 && x < w && y < h && tiles[y * w + x] >= 0 && tiles[y * w + x] < Count && sorts[tiles[y * w + x]] != Cliff && Marked.ContainsKey(acts[tiles[y * w + x]]);
-                tiles = tiles.Select((t, i) =>
-                {
-                    if (t < 0 || t >= Count || sorts[t] != Cliff) return t;
-                    int x = i % w, y = i / w, way = acts[t];
-                    return way == 43 && low(x, y - 1) || way == 44 && low(x + 1, y) || way == 45 && low(x - 1, y) ? -1 : t;
-                }).ToArray();
-            }
+            if (known != null && !Floats) tiles = WithoutBanks(tiles, w, h);
             var mask = new sbyte[tiles.Length];
             var wall = new bool[tiles.Length];
             Func<int, int, int> act = (x, y) => x < 0 || y < 0 || x >= w || y >= h || tiles[y * w + x] < 0 || tiles[y * w + x] >= Count ? 0 : acts[tiles[y * w + x]];
@@ -862,13 +887,18 @@ namespace MinishMaker.UI
             if (f.Mass != null) return DrawMass(f, tiles, w, places, remove);
             int h = tiles.Length / w;
             var view = View(f);
-            var old = MaskOf(f, tiles, w);
-            if (f.Raised && !remove && start >= 0 && old[start]) LeaveOut(old, w, h, start);
-            var mask = (bool[])old.Clone();
-            foreach (int i in places) mask[i] = !remove;
+            if (f.Raised && places.Count == 0) return (int[])tiles.Clone();
+            var old = f.Raised ? null : MaskOf(f, tiles, w);
+            var mask = f.Raised ? null : (bool[])old.Clone();
+            if (!f.Raised) foreach (int i in places) mask[i] = !remove;
+            // High ground is drawn by levels, so that a hill can stand on a hill.
+            bool[] walls = null;
+            int[] was = f.Raised ? HighLevels(tiles, w, h, f.Member, out walls) : null, now = f.Raised ? Raise(f, walls, was, w, h, places, remove, start) : null;
+            if (f.Raised && now.SequenceEqual(was)) return (int[])tiles.Clone(); // nothing to raise or lower
+            int steps = f.Raised ? Math.Max(1, Enumerable.Range(0, now.Length).Max(i => now[i] - was[i])) : 1;
             var result = (int[])tiles.Clone();
             var near = new HashSet<int>();
-            Terrain before = f.Raised ? MaskTerrain(old, w, h, f.Tall) : null, after = f.Raised ? MaskTerrain(mask, w, h, f.Tall) : null;
+            Terrain before = f.Raised ? LevelTerrain(was, w, h, f.Tall) : null, after = f.Raised ? LevelTerrain(now, w, h, f.Tall) : null;
             if (f.Raised)
             {
                 before.Fringe = after.Fringe = crenel;
@@ -877,15 +907,15 @@ namespace MinishMaker.UI
                 if (!remove) foreach (int i in places) after.Wet[i] = false; // the water under a new hill is gone
             }
             foreach (int i in places)
-                for (int y = Math.Max(0, i / w - (f.Raised ? f.Tall + 2 : 3)); y <= Math.Min(h - 1, i / w + 2); y++)
+                for (int y = Math.Max(0, i / w - (f.Raised ? f.Tall * steps + 2 : 3)); y <= Math.Min(h - 1, i / w + 2); y++)
                     for (int x = Math.Max(0, i % w - 2); x <= Math.Min(w - 1, i % w + 2); x++) near.Add(y * w + x);
             var touched = places as HashSet<int> ?? new HashSet<int>(places);
             var open = new Dictionary<int, Choice>();
             foreach (int i in near)
             {
-                int p = f.Raised ? (mask[i] ? HighPattern(after, i % w, i / w) : 0) : Pattern(mask, w, h, i % w, i / w, view), t = tiles[i];
+                int p = f.Raised ? PlaceOf(after, i % w, i / w) : Pattern(mask, w, h, i % w, i / w, view), t = tiles[i];
                 bool mine = touched.Contains(i);
-                if (!mine && p == (f.Raised ? (old[i] ? HighPattern(before, i % w, i / w) : 0) : Pattern(old, w, h, i % w, i / w, view))) continue;
+                if (!mine && p == (f.Raised ? PlaceOf(before, i % w, i / w) : Pattern(old, w, h, i % w, i / w, view))) continue;
                 bool known = t >= 0 && t < Count;
                 if (f.Raised)
                 {
@@ -895,9 +925,9 @@ namespace MinishMaker.UI
                     if (HighPlace(p)) { open[i] = f.Learned.For(p); if (known && f.Member[t] || hole) result[i] = plain; }
                     else if (known && f.Member[t]) result[i] = plain; // an edge once, and open ground now
                     // High ground over a drop has a floor: a cloud drawn in the sky can be walked on.
-                    else if (mask[i] && hole) result[i] = plain;
+                    else if ((now[i] > was[i] || mine && !remove) && hole) result[i] = plain;
                     // And where it is taken away again, the drop is back.
-                    if (!mask[i] && old[i] && mine) { int drop = DropBeside(tiles, old, w, h, i); if (drop >= 0) result[i] = drop; }
+                    if (now[i] < was[i] && mine) { int drop = DropBeside(tiles, was.Select(l => l > now[i]).ToArray(), w, h, i); if (drop >= 0) result[i] = drop; }
                     continue;
                 }
                 if ((p & 1) != 0 && f.Soft) { if (!(known && f.Member[t])) result[i] = MiddleTile(f, i); continue; }
@@ -984,21 +1014,6 @@ namespace MinishMaker.UI
             found.TryGetValue(plain, out plains);
             var most = found.OrderByDescending(n => n.Value).ThenBy(n => n.Key).FirstOrDefault();
             return most.Value >= 3 && most.Value > plains ? most.Key : plain;
-        }
-
-        /// <summary>Where most of a room is high already, a new stroke that starts there is a hill on top of it.</summary>
-        static void LeaveOut(bool[] mask, int w, int h, int start)
-        {
-            var part = new HashSet<int> { start };
-            var next = new Queue<int>(part);
-            while (next.Count > 0)
-            {
-                int i = next.Dequeue();
-                foreach (int o in Next(i, w, h))
-                    if (mask[o] && part.Add(o)) next.Enqueue(o);
-            }
-            if (part.Count * 3 < mask.Length) return;
-            foreach (int i in part) mask[i] = false;
         }
 
         /// <summary>Edges are drawn inside of the water, so a rim tile must go once it is in the middle.</summary>
