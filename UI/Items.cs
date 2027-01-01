@@ -42,11 +42,12 @@ namespace MinishMaker.UI
             yield return Field.Note("When Link uses it: he takes it in his hand on the Items page, and presses that button. An item that does nothing here is a material.");
             yield return Field.Pick("hearts", "Gives back hearts", With(HeartSteps.Select(q => Pair(q.ToString(), Hearts(q))), o["hearts"], v => v + " quarters of a heart"), WorldStory.ItemHearts(item.Key, plain).ToString());
             yield return Field.Pick("stamina", "Gives back stamina", With(Field.Pairs("0", "None", "2", "A quarter", "4", "Half", "6", "Three quarters", "8", "All of it"), o["stamina"], v => v + " eighths"), WorldStory.ItemStamina(item.Key, plain).ToString());
-            yield return Field.Pick("effect", "And for a while", Field.Pairs("", "Nothing more", "strong", "Link hits harder", "tough", "Link gets hurt less", "brave", "Both of these", "tireless", "Nothing costs stamina"));
+            yield return Field.Pick("effect", "And for a while", Field.Pairs("", "Nothing more", "strong", "Link hits harder", "tough", "Link gets hurt less", "brave", "Both of these", "tireless", "Nothing costs stamina", "warm", "The cold can't hurt Link", "cool", "The heat can't hurt Link"));
             yield return Field.Pick("seconds", "How long that lasts", With(Field.Pairs("15", "15 seconds", "30", "30 seconds", "60", "1 minute", "120", "2 minutes", "180", "3 minutes", "300", "5 minutes", "600", "10 minutes"), o["seconds"], v => v + " seconds"), "60");
             yield return new Field { Kind = Field.As.Name, Key = "words", Label = "Shows these words", Length = WorldStory.BagLine, Help = "One line in a message, such as for a letter or a map." };
             yield return Field.Signal("sets", "Using it turns on this signal", AboutSignals);
             yield return Field.Tick("keep", "Link keeps it when he uses it");
+            yield return Field.Pick("wear", "Just having it", Field.Pairs("", "Does nothing", "warm", "Keeps the cold away", "cool", "Keeps the heat away", "both", "Keeps cold and heat away"), "", "For clothes, such as a coat or a light cloak. The Room tab says how warm a room is.");
 
             yield return Field.Note("How Link gets it. You can also put it on the map, in a big chest, in a shop, or let someone give it.");
             yield return Field.Pick("from", "Enemies leave it behind", Field.Pairs("", "No enemy", "any", "Any enemy").Concat(Thing.All.Where(t => t.Enemy && !t.Lasting).Select(t => Pair(t.Id, t.Name))).ToArray());
