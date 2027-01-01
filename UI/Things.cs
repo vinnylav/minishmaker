@@ -179,6 +179,7 @@ namespace MinishMaker.UI
             put.Set["phase"] = phase;
             if (old != null && Core.ItemSpots.CanBe(old.Name) && Core.ItemSpots.CanBe(thing.Id)) // it stays the same item spot, with something else in it
                 foreach (var k in new[] { Core.ItemSpots.Number, Core.ItemSpots.Never }) put.Set[k] = old.Set[k];
+            if (old != null && Core.WorldTables.Items.ContainsKey(old.Name) && Core.WorldTables.Items.ContainsKey(thing.Id)) put.Set["sets"] = old.Set["sets"];
             world.Things.Add(put);
             Changed();
         }

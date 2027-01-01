@@ -169,6 +169,7 @@ namespace MinishMaker.UI
             }
 
             Project.Instance.AddPendingChange(new ChestDataChange(MainWindow.currentArea, MainWindow.currentRoom.Index));
+            Main.ChestGone(chestDataList[chestIndex].chestLocation);
             MainWindow.currentRoom.RemoveChestData(chestDataList[chestIndex]);
             Main.ChestsEdited();
 

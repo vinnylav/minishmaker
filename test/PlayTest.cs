@@ -43,7 +43,7 @@ static class PlayTest
                 {
                     var parts = thing.Substring(2).Split('|');
                     if (parts[0] == "hat") { world.CapId = id; world.CapX = c; world.CapY = r; }
-                    else if (parts[0].StartsWith("chest:")) facts[id].Items.Add(new Playthrough.Item { X = c, Y = r, Chest = true, Id = parts[0].Substring(6), Name = "a chest" });
+                    else if (parts[0].StartsWith("chest:")) facts[id].Items.Add(new Playthrough.Item { X = c, Y = r, Chest = true, Id = parts[0].Substring(6), Name = "a chest", Sets = WorldLayout.Settings.Read(parts.Skip(1))["sets"] });
                     else world.Things.Add(new WorldLayout.PlacedThing { Room = id, X = c, Y = r, Name = parts[0], Set = WorldLayout.Settings.Read(parts.Skip(1)) });
                 }
             }
@@ -247,6 +247,17 @@ static class PlayTest
         Walk("a slab as a bridge");
         New(); Room("01-00", 0, 0, "#########/#S.b.oo../#########", "b=metal|w=2"); Room("02-00", 9, 0, "###/..#/###");
         Walk("the same without the Lodestone", "can't get into room 02-00*the glider or the lodestone", "something metal*never gets the Lodestone");
+        // Chests, items and walls that turn on a signal
+        New(); Room("01-00", 0, 0, "#####/#.b.#/#...#/#.S.#/#####", "b=chest:rupee-5|sets=open"); Room("02-00", 50, 0, "######/#S.dc#/######", "d=door|when=open", "c=heart-piece"); Door("01-00", 1, 3, "02-00", 1, 1);
+        Walk("a chest that opens a gate in another room");
+        New(); Room("01-00", 0, 0, "######/#Sadc#/######", "a=rupee-5|sets=taken", "d=door|when=taken", "c=heart-piece");
+        Walk("a gate that opens once Link took something");
+        New(); Room("01-00", 0, 0, "######/#S.dc#/#.a###/######", "a=big-chest|item=rupee-50|sets=big", "d=door|when=big", "c=heart-piece");
+        Walk("a gate behind a big chest that only opens from below", "big-chest*nothing leads there", "heart-piece*waits for a signal");
+        New(); Room("01-00", 0, 0, "##X####/#S.ad.#/#######", "a=bombs", "d=door|when=bombed"); world.SetOpened("01-00", 2, 0, "bombed"); Room("02-00", 50, 0, "###/#c#/###", "c=heart-piece"); Door("01-00", 5, 1, "02-00", 1, 1);
+        Walk("a bombed wall that opens a gate");
+        New(); Room("01-00", 0, 0, "##X####/#S..d.#/#######", "d=door|when=bombed"); world.SetOpened("01-00", 2, 0, "bombed"); Room("02-00", 50, 0, "###/#c#/###", "c=heart-piece"); Door("01-00", 5, 1, "02-00", 1, 1);
+        Walk("the same wall without any bombs", "get to the bombable wall*needs bombs", "02-00*needs bombs");
         New(); Room("01-00", 0, 0, "#########/#Sab.oo../#########", "a=lodestone", "b=metal"); Room("02-00", 9, 0, "###/..#/###");
         Walk("a slab that is too short", "can't get into room 02-00");
         New(); Room("01-00", 0, 0, "#########/#Sab.oo../#b#######", "a=lodestone", "b=metal"); Room("02-00", 9, 0, "###/..#/###");

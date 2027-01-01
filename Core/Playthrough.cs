@@ -72,7 +72,7 @@ namespace MinishMaker.Core
         public class Item
         {
             public int X, Y;
-            public string Id, Name;
+            public string Id, Name, Sets; // Sets: the signal it turns on
             public bool Chest;       // it is solid, and opens from below
             public Can Needs;
         }
@@ -309,8 +309,14 @@ namespace MinishMaker.Core
             for (int r = 0; r < rooms.Count; r++)
                 foreach (var i in rooms[r].Facts.Items)
                 {
-                    targets.Add(new Target { R = r, X = i.X, Y = i.Y, Name = i.Name, Gives = i.Id, Below = i.Chest, NeedsOne = i.Needs });
+                    targets.Add(new Target { R = r, X = i.X, Y = i.Y, Name = i.Name, Gives = i.Id, Sets = i.Sets, Below = i.Chest, NeedsOne = i.Needs });
                     if (i.Chest) Put(new Block { R = r, X = i.X, Y = i.Y });
+                }
+            for (int r = 0; r < rooms.Count; r++)
+                foreach (var w in rooms[r].G.Walls.Where(w => world.OpenedAt(rooms[r].Id, w.Key.X, w.Key.Y) != ""))
+                {
+                    var front = rooms[r].G.Nearest(w.Key.X + w.Value.X, w.Key.Y + w.Value.Y) ?? new Point(w.Key.X + w.Value.X, w.Key.Y + w.Value.Y);
+                    targets.Add(new Target { R = r, X = front.X, Y = front.Y, Name = "the bombable wall", Sets = world.OpenedAt(rooms[r].Id, w.Key.X, w.Key.Y), NeedsOne = Can.Bombs });
                 }
             // What a button can be held down with, so that Link can walk on.
             var weights = new HashSet<string>(world.Things.Where(t => t.Name == "block" || t.Name == "statue" || t.Name == "pot").Select(t => t.Room));

@@ -146,12 +146,18 @@ namespace MinishMaker.UI
                 mark.Fields.Add(OnlyIn("Only in one phase of the room"));
                 mark.Values["phase"] = thing.Set["phase"];
             }
+            bool once = WorldTables.Items.ContainsKey(thing.Name); // food and the like come back, so those have no signal
+            if (once)
+            {
+                mark.Fields.Add(StoryFields.Turns(StoryFields.Takes));
+                mark.Values["sets"] = thing.Set["sets"];
+            }
             if (ItemSpots.CanBe(thing.Name))
             {
                 mark.Fields.AddRange(SpotFields(thing.Set));
                 mark.Values[ItemSpots.Never] = thing.Set[ItemSpots.Never];
             }
-            mark.Change = (key, value) => { if (key == ItemSpots.Never) EditDetails("never " + thing.X + "," + thing.Y, w => thing.Set[key] = value); else board.PutThing(area, room, new Point(thing.X, thing.Y), Thing.Find(key == "kind" ? value : thing.Name), key == "there" ? value : thing.Set["there"], key == "phase" ? value : thing.Set["phase"]); };
+            mark.Change = (key, value) => { if (key == ItemSpots.Never || key == "sets") EditDetails(key + " " + thing.X + "," + thing.Y, w => thing.Set[key] = value); else board.PutThing(area, room, new Point(thing.X, thing.Y), Thing.Find(key == "kind" ? value : thing.Name), key == "there" ? value : thing.Set["there"], key == "phase" ? value : thing.Set["phase"]); };
             return mark;
         }
 
@@ -169,9 +175,10 @@ namespace MinishMaker.UI
             {
                 Key = "chest", Name = "The chest", Text = "C", Color = Color.SaddleBrown, Move = to => MoveChest(t, to), Remove = () => RemoveChest(t),
                 Duplicate = to => { if (ChestAt(to) >= 0) throw new InvalidOperationException("There is already a chest on that tile."); PutChest(to, holds); },
-                Fields = { Field.Pick("item", "Holds", items.ToArray()) }
+                Fields = { Field.Pick("item", "Holds", items.ToArray()), StoryFields.Turns(StoryFields.Opens) }
             };
             mark.Values["item"] = holds.ToString();
+            mark.Values["sets"] = SignalAt(t.X, t.Y);
             int place = t.Y << 6 | t.X;
             if (ChestsInGame)
             {
@@ -180,6 +187,12 @@ namespace MinishMaker.UI
             }
             mark.Change = (key, value) =>
             {
+                if (key == "sets")
+                {
+                    if (!ChestsInGame) ChestsChanged(); // the chests of the original room are only in the game once something about them was changed
+                    SetSignalAt(t.X, t.Y, value);
+                    return;
+                }
                 if (key != ItemSpots.Never) { PutChest(t, (ItemType)Enum.Parse(typeof(ItemType), value)); return; }
                 MatchChests();
                 ChestNumbers.SetNever(HereId, place, value == "1");
@@ -249,12 +262,17 @@ namespace MinishMaker.UI
             if (isIn && o.Kind == 'O' && o.Data.objectId == 0 && o.Data.flag2 != 0) // an item that Link takes once
             {
                 var now = World == null ? null : World.PeekOwn(id, o.List, o.Slot);
+                if (o.Data.flag2 < 0x100) // else it isn't the room that remembers it
+                {
+                    mark.Fields.Add(StoryFields.Turns(StoryFields.Takes));
+                    mark.Values["sets"] = now == null ? "" : now["sets"];
+                }
                 mark.Fields.AddRange(SpotFields(now == null ? new WorldLayout.Settings() : now));
                 mark.Values[ItemSpots.Never] = now == null ? "" : now[ItemSpots.Never];
             }
             mark.Change = (key, value) =>
             {
-                if (key == ItemSpots.Never) { edit("never", s => s[key] = value); return; }
+                if (key == ItemSpots.Never || key == "sets") { edit(key, s => s[key] = value); return; }
                 if (key == "in") { put(value == "1"); return; }
                 if (key == "camera") { edit("camera", s => s["camera"] = value); return; }
                 if (value == "") return;
@@ -294,13 +312,15 @@ namespace MinishMaker.UI
                 Key = "wall", Name = "Bombable wall", Text = "X", Color = Color.FromArgb(255, 72, 72),
                 Move = to => MoveWall(wall, new Point(to.X + wall.X - t.X, to.Y + wall.Y - t.Y)),
                 Duplicate = to => MoveWall(wall, new Point(to.X + wall.X - t.X, to.Y + wall.Y - t.Y), true), Remove = () => MoveWall(wall, null), RemoveText = "Make it a plain wall",
-                Fields = { Field.Note("Link opens this wall with a bomb. It is drawn with tiles, so Undo brings it back while \"Place things\" is off.") }
+                Fields = { Field.Note("Link opens this wall with a bomb. It is drawn with tiles, so Undo brings it back while \"Place things\" is off."), StoryFields.Turns("Bombing it turns on this signal") }
             };
+            mark.Values["sets"] = SignalAt(wall.X, wall.Y);
+            mark.Change = (key, value) => SetSignalAt(wall.X, wall.Y, value);
             if (wall.Layer == 2 && looks.Contains(now))
             {
                 mark.Fields.Add(Field.Pick("look", "Look", looks.Select((c, i) => new KeyValuePair<string, string>(c.ToString(), "Look " + (i + 1))).ToArray()));
                 mark.Values["look"] = now.ToString();
-                mark.Change = (key, value) => PutWall(new Point(wall.X, wall.Y), int.Parse(value));
+                mark.Change = (key, value) => { if (key == "sets") SetSignalAt(wall.X, wall.Y, value); else PutWall(new Point(wall.X, wall.Y), int.Parse(value)); };
                 mark.Add("Hide an entrance behind it", () => { Board(); BeginLink(new Point(wall.X, wall.Y), false); });
             }
             return mark;
@@ -329,6 +349,25 @@ namespace MinishMaker.UI
             if (!copy) write(from, plain);
             if (to != null) write(to.Value, tiles);
             WallDrawn(wall.Layer);
+            if (!copy) MoveSignal(from, to);
+        }
+
+        // ---- the signals of chests and bombable walls, which the World board keeps by their tile
+
+        string SignalAt(int x, int y) { return World == null ? "" : World.OpenedAt(HereId, x, y); }
+
+        void SetSignalAt(int x, int y, string signal) { EditDetails("opened " + HereId + " " + x + "," + y, w => w.SetOpened(HereId, x, y, signal)); }
+
+        /// <summary>A chest or wall that moves takes its signal along, and without a place the signal goes too.</summary>
+        void MoveSignal(Point from, Point? to)
+        {
+            var signal = SignalAt(from.X, from.Y);
+            if (signal == "" || to == from) return;
+            EditDetails("move signal " + from + to, w =>
+            {
+                w.SetOpened(HereId, from.X, from.Y, "");
+                if (to != null) w.SetOpened(HereId, to.Value.X, to.Value.Y, signal);
+            });
         }
 
         // ---- the menu of a right-click
