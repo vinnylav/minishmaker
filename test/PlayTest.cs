@@ -242,6 +242,24 @@ static class PlayTest
         facts["01-00"].Ground.Tiles[2 * 9 + 6].Solid = PlayGround.Wall;
         Walk("a heavy button that a drift stone holds down");
 
+        // metal things
+        New(); Room("01-00", 0, 0, "#########/#Sab.oo../#########", "a=lodestone", "b=metal|w=2"); Room("02-00", 9, 0, "###/..#/###");
+        Walk("a slab as a bridge");
+        New(); Room("01-00", 0, 0, "#########/#S.b.oo../#########", "b=metal|w=2"); Room("02-00", 9, 0, "###/..#/###");
+        Walk("the same without the Lodestone", "can't get into room 02-00*the glider or the lodestone", "something metal*never gets the Lodestone");
+        New(); Room("01-00", 0, 0, "#########/#Sab.oo../#########", "a=lodestone", "b=metal"); Room("02-00", 9, 0, "###/..#/###");
+        Walk("a slab that is too short", "can't get into room 02-00");
+        New(); Room("01-00", 0, 0, "#########/#Sab.oo../#b#######", "a=lodestone", "b=metal"); Room("02-00", 9, 0, "###/..#/###");
+        Walk("two short ones together");
+        New(); Room("01-00", 0, 0, "#######/#Sabdc#/#######", "a=lodestone", "b=button|heavy=1|sets=x", "d=door|when=x", "c=heart-piece"); Room("02-00", 0, 3, "###/#m#/###", "m=metal|shape=block");
+        Walk("a heavy button, with the block in another room", "heart-piece*a White Sword", "the button*a White Sword", "room 02-00*nothing leads there");
+        New(); Room("01-00", 0, 0, "########/#Smab.d#/#....#c#/########", "a=lodestone", "m=metal|shape=block", "b=button|heavy=1|sets=x", "d=door|when=x", "c=heart-piece");
+        Walk("a heavy button that a metal block holds down");
+        New(); Room("01-00", 0, 0, "#########/#Sa.ooc.#/#...ooo.#/#########", "a=lodestone", "c=metal|shape=chest|item=boomerang");
+        Walk("a metal chest across a gap");
+        New(); Room("01-00", 0, 0, "#########/#S..~~~~#/#...~~c~#/#########", "c=metal|shape=chest|item=boomerang");
+        Walk("one in a lake without the Lodestone", "the boomerang*the lodestone", "something metal*never gets the Lodestone");
+
         // puzzle pieces
         New(); Room("01-00", 0, 0, "########/#S.l.da#/#...r..#/########", "a=bow", "l=lever|sets=x", "r=rule|in1=x|sets=y", "d=door|when=y");
         facts["01-00"].Ground.Tiles[2 * 8 + 5].Solid = PlayGround.Wall; facts["01-00"].Ground.Tiles[2 * 8 + 6].Solid = PlayGround.Wall;

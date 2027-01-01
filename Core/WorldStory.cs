@@ -19,7 +19,7 @@ namespace MinishMaker.Core
             { "fairy", 8 }, { "fairy-fountain", 8 }, { "great-fairy", 9 }, { "shrink", 10 }, { "for-sale", 40 }, { "cook-pot", 42 },
             { "kinstone", 50 }, { "crest", 53 }, { "light", 70 }, { "warmth", 71 }, // and 51 and 52, which people bring along
             { "teacher", 60 }, { "figurine", 61 }, { "gallery", 62 }, { "figurine-machine", 63 }, { "game", 64 }, { "game-piece", 65 },
-            { "block", 11 }, { "lever", 12 }, { "pull-lever", 13 }, { "torch", 14 }, { "eye", 15 }, { "clone", 16 }, { "minecart", 17 }, { "platform", 18 }, { "rule", 19 }, { "boss", 20 }, { "drift-stone", 21 },
+            { "block", 11 }, { "lever", 12 }, { "pull-lever", 13 }, { "torch", 14 }, { "eye", 15 }, { "clone", 16 }, { "minecart", 17 }, { "platform", 18 }, { "rule", 19 }, { "boss", 20 }, { "drift-stone", 21 }, { "metal", 22 },
         };
         /// <summary>These have a look, and cutscenes can name them.</summary>
         public static readonly string[] People = { "person", "teacher", "game" };
@@ -37,6 +37,7 @@ namespace MinishMaker.Core
             Pieces = new Dictionary<string, int> { { "target", 0 }, { "flag", 1 }, { "puffling", 2 }, { "enemy", 3 } }, // and 4 for an enemy that needs an area to roam in
             Fades = new Dictionary<string, int> { { "black", 0 }, { "white", 1 }, { "from-black", 2 }, { "from-white", 3 } },
             Rules = new Dictionary<string, int> { { "all", 0 }, { "any", 1 }, { "order", 2 }, { "not", 3 }, { "timer", 4 } },
+            Metals = new Dictionary<string, int> { { "slab", 0 }, { "block", 1 }, { "chest", 2 } },
             BossSizes = new Dictionary<string, int> { { "normal", 0 }, { "large", 1 }, { "huge", 2 } },
             BossHealth = new Dictionary<string, int> { { "weak", 6 }, { "normal", 12 }, { "strong", 24 }, { "mighty", 48 } }, // in fours
             Trips = new Dictionary<string, int> { { "back", 0 }, { "around", 1 }, { "once", 2 } },
@@ -453,6 +454,22 @@ namespace MinishMaker.Core
                     case "drift-stone":
                         a = Clamp(seconds == 0 ? 5 : seconds, 2, 30);
                         amount = Clamp(Number(o["far"], 2), 1, 4);
+                        break;
+                    case "metal":
+                        look = Look(Metals, o["shape"], 0);
+                        if (look == Metals["chest"])
+                        {
+                            once = done = Signal("metal@" + place);
+                            if (item == 0) { item = WorldTables.Items["rupee-20"]; amount = 0; }
+                        }
+                        else
+                        {
+                            w = Clamp(Number(o["w"], 1), 1, 4);
+                            h = Clamp(Number(o["h"], 1), 1, 4);
+                            item = 0;
+                        }
+                        px = x * 16 + w * 8;
+                        py = y * 16 + h * 8;
                         break;
                     case "lever":
                     case "pull-lever":

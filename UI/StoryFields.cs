@@ -13,7 +13,7 @@ namespace MinishMaker.UI
             "rupee-100", "Big blue rupee (100)", "rupee-200", "Big red rupee (200)", "small-key", "Small key", "big-key", "Big key", "dungeon-map", "Dungeon map", "compass", "Compass", "heart-piece", "Piece of heart",
             "heart-container", "Heart container", "sword", "Sword", "white-sword-1", "White Sword (1 copy of Link)", "white-sword-2", "White Sword (2 copies)", "four-sword", "Four Sword (3 copies)", "shield", "Shield", "bombs", "Bombs", "bomb-bag", "Bigger bomb bag",
             "bow", "Bow", "quiver", "Bigger quiver", "boomerang", "Boomerang", "gust-jar", "Gust jar", "glider", "Glider", "lantern", "Lantern",
-            "cane", "Cane of Pacci", "hush-bell", "Hush Bell", "rime-lily", "Rime Lily", "mole-mitts", "Mole mitts", "boots", "Pegasus boots", "flippers", "Flippers", "bracelets", "Power bracelets",
+            "cane", "Cane of Pacci", "hush-bell", "Hush Bell", "rime-lily", "Rime Lily", "lodestone", "Lodestone", "mole-mitts", "Mole mitts", "boots", "Pegasus boots", "flippers", "Flippers", "bracelets", "Power bracelets",
             "bottle", "Empty bottle", "wallet", "Bigger wallet", "ocarina", "Ocarina of Wind", "shells-30", "Mysterious shells (30)").Concat(Pieces("kinstone-", "Kinstone: ")).Concat(Skills("Sword skill: ")).ToArray();
 
         /// <summary>The kinstone pieces. Two pieces fit only if they have the same name.</summary>
@@ -24,6 +24,10 @@ namespace MinishMaker.UI
 
         /// <summary>How a kinstone can be hidden.</summary>
         public static readonly KeyValuePair<string, string>[] Hiding = Field.Pairs("", "Lies in the open", "touch", "Only a twinkle, until Link steps on it", "cover", "Under a bush, a rock or a place to dig");
+
+        /// <summary>The shapes of a metal thing. An empty setting is the first one.</summary>
+        public static readonly KeyValuePair<string, string>[] Metals = Field.Pairs("slab", "Metal slab", "block", "Metal block", "chest", "Metal chest");
+        public static KeyValuePair<string, string> MetalOf(WorldLayout.Settings set) { return Metals.Concat(Metals.Take(1)).First(m => m.Key == set["shape"] || set["shape"] == ""); }
 
         static KeyValuePair<string, string>[] Skills(string before)
         {
@@ -279,6 +283,18 @@ namespace MinishMaker.UI
                         Field.Pick("far", "Each hit sends it", Field.Pairs("1", "1 tile", "2", "2 tiles", "3", "3 tiles", "4", "4 tiles"), "2"),
                         Field.Note("It flies over holes, water and lava, and stops at walls. It hurts enemies, throws levers and switches, breaks pots, and holds floor buttons down. If it falls in, or Link comes back to the room, it is where you put it again."), There, When, Unless
                     };
+                case "metal":
+                    var metal = MetalOf(set).Key;
+                    return new[]
+                    {
+                        Field.Note("Link can't push it. He holds the Lodestone's button to lift it from up to 5 tiles away, and moves it with the D-pad while he stands still. It floats over water, holes and lava, and stops at walls. Dropped on an enemy, it hurts."),
+                        Field.Note(metal == "slab" ? "Link walks on it. Over water or a hole it is a bridge, if it touches ground or another slab. Away from both it falls in."
+                            : metal == "block" ? "It is in the way, and holds floor buttons down. It sinks in water, and he can lift it out again."
+                            : "It opens once it stands on dry ground. Put it in a lake and Link has to drag it out first. It stays empty once he has opened it. It holds floor buttons down too."),
+                        metal == "chest" ? Field.Pick("item", "Holds", Items.Skip(1).Concat(QuestFields.Carried).ToArray(), "rupee-20") : Field.Number("w", "Tiles wide", 1, 4),
+                        metal == "chest" ? null : Field.Number("h", "Tiles high", 1, 4),
+                        Field.Note("What falls into a hole or lava, or is left behind when Link leaves the room, is where you put it again."), There, When, Unless
+                    }.Where(f => f != null).ToList();
                 case "lever":
                     return new List<Field> { Turns("Hitting it turns this signal on, and off again"), Fresh, Field.Note("Link hits it with his sword, an arrow or the boomerang."), There, When, Unless };
                 case "pull-lever":

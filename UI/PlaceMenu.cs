@@ -22,7 +22,7 @@ namespace MinishMaker.UI
             Group("Hearts", ItemType.PieceOfHeart, ItemType.HeartContainer),
             Group("Supplies", ItemType.Bombs10, ItemType.Bombs30, ItemType.Arrows10, ItemType.Arrows30, ItemType.Shells30),
             Group("Upgrades", ItemType.Wallet, ItemType.BombBag, ItemType.LargeQuiver),
-            Group("Gear", ItemType.Bow, ItemType.Boomerang, ItemType.GustJar, ItemType.PacciCane, ItemType.FireRod, ItemType.RimeLily, ItemType.MoleMitts, ItemType.RocsCape,
+            Group("Gear", ItemType.Bow, ItemType.Boomerang, ItemType.GustJar, ItemType.PacciCane, ItemType.FireRod, ItemType.RimeLily, ItemType.OrbBlue, ItemType.MoleMitts, ItemType.RocsCape,
                 ItemType.PegasusBoots, ItemType.GripRing, ItemType.PowerBracelets, ItemType.Flippers, ItemType.SmithSword, ItemType.RedSword, ItemType.BlueSword, ItemType.FourSword, ItemType.Shield,
                 ItemType.RemoteBombs, ItemType.LanternOff, ItemType.Ocarina, ItemType.BottleEmpty),
             Group("Keys, maps and compasses", ItemType.SmallKey, ItemType.BigKey, ItemType.DungeonMap, ItemType.Compass),
@@ -37,6 +37,7 @@ namespace MinishMaker.UI
         {
             if (item == ItemType.FireRod) return "Hush Bell"; // what our game makes of it
             if (item == ItemType.RimeLily) return "Rime Lily"; // and of this
+            if (item == ItemType.OrbBlue) return "Lodestone";
             string name = item.ToString(), text = "";
             for (int i = 0; i < name.Length; i++)
             {

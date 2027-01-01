@@ -10,7 +10,7 @@ namespace MinishMaker.Core
     public enum Can
     {
         None = 0, Climb = 1, Sword = 2, Stick = 4, Bombs = 8, Bow = 16, Boomerang = 32, GustJar = 64, Glider = 128, Lantern = 256, Cane = 512,
-        MoleMitts = 1024, Boots = 2048, Flippers = 4096, Bracelets = 8192, RockBreaker = 16384, Shield = 32768, Copies = 65536, Ocarina = 131072, HushBell = 262144, RimeLily = 524288, All = 1048575
+        MoleMitts = 1024, Boots = 2048, Flippers = 4096, Bracelets = 8192, RockBreaker = 16384, Shield = 32768, Copies = 65536, Ocarina = 131072, HushBell = 262144, RimeLily = 524288, Lodestone = 1048576, All = 2097151
     }
 
     /// <summary>The ground of one room, as far as walking goes.</summary>
@@ -108,6 +108,7 @@ namespace MinishMaker.Core
             public bool Kinstone;    // it is one of those
             public Point? Crest;     // where Link lands once he has woken this wind crest
             public Can NeedsToo;  // and this
+            public Can FromAfar;  // with these he also gets it from as far as the Lodestone reaches
             public string[] Needs = new string[0]; // more signals
             public string Want = "", Once;         // what he hands over from the Bag, and a signal of our own that shuts the shop
             public int Price;
@@ -144,7 +145,7 @@ namespace MinishMaker.Core
 
         // Link is followed in steps of half a tile, and his stamina is full again on the ground. It lasts for 45 tiles of swimming,
         // 90 with the flippers, and 30 of climbing, as in the game (240 points there; swimming goes 3 pixels a point).
-        const int Full = 180, SwimStep = 2, FlippersStep = 1, ClimbStep = 3, GlideSteps = 24, HopTiles = 10, Body = 5, TinyBody = 3;
+        const int Full = 180, SwimStep = 2, FlippersStep = 1, ClimbStep = 3, GlideSteps = 24, HopTiles = 10, Pull = 10, Body = 5, TinyBody = 3;
         const int Big = 0, Tiny = 1, Air = 2;
 
         readonly WorldLayout world;
@@ -314,6 +315,7 @@ namespace MinishMaker.Core
             // What a button can be held down with, so that Link can walk on.
             var weights = new HashSet<string>(world.Things.Where(t => t.Name == "block" || t.Name == "statue" || t.Name == "pot").Select(t => t.Room));
             var stones = new HashSet<string>(world.Things.Where(t => t.Name == "drift-stone").Select(t => t.Room));
+            var metal = new HashSet<string>(world.Things.Where(t => t.Name == "metal" && IsHeavy(t)).Select(t => t.Room));
             foreach (var t in world.Things)
             {
                 int r;
@@ -364,10 +366,16 @@ namespace MinishMaker.Core
                     case "button":
                         q.Held = Yes(s["hold"]) && !weights.Contains(t.Room);
                         if (weights.Contains(t.Room) || (!Yes(s["heavy"]) && !q.Held)) break;
+                        if (metal.Contains(t.Room))
+                        {
+                            // So does a metal block or chest that Link puts down on it.
+                            targets.Add(new Target { R = r, X = t.X, Y = t.Y, Near = Pull, Name = q.Name, Sets = q.Sets, When = q.When, Scene = q.Scene, NeedsToo = Can.Lodestone, Report = Yes(s["heavy"]) && !stones.Contains(t.Room) });
+                            if (Yes(s["heavy"]) && !stones.Contains(t.Room)) continue;
+                        }
                         if (stones.Contains(t.Room))
                         {
                             // A drift stone that flies onto it stays there. Copies of Link do too, but one way is enough to know.
-                            targets.Add(new Target { R = r, X = t.X, Y = t.Y, Near = 2, Name = q.Name, Sets = q.Sets, When = q.When, Scene = q.Scene, NeedsToo = Can.HushBell, NeedsOne = hits, Report = Yes(s["heavy"]) });
+                            targets.Add(new Target { R = r, X = t.X, Y = t.Y, Near = 2, Name = q.Name, Sets = q.Sets, When = q.When, Scene = q.Scene, NeedsToo = Can.HushBell, NeedsOne = hits, Report = Yes(s["heavy"]) && !metal.Contains(t.Room) });
                             if (Yes(s["heavy"])) continue;
                         }
                         else if (Yes(s["heavy"])) q.NeedsOne = Can.Copies;
@@ -380,6 +388,18 @@ namespace MinishMaker.Core
                     case "drift-stone":
                         Put(new Block { R = r, X = t.X, Y = t.Y, Moves = Can.HushBell, With = hits });
                         continue;
+                    case "metal":
+                        int wide = Math.Min(4, Size(s["w"])), high = Math.Min(4, Size(s["h"]));
+                        if (!IsHeavy(t)) { Slab(rooms[r], t, q, wide, high); continue; }
+                        bool dry = rooms[r].G.Tiles[t.Y * rooms[r].G.W + t.X].Does == PlayGround.Does.Nothing, holds = s["shape"] == "chest";
+                        if (holds) wide = high = 1;
+                        if (dry) Put(new Block { R = r, X = t.X, Y = t.Y, W = wide, H = high, Moves = Can.Lodestone, With = Can.Lodestone });
+                        if (!holds) continue;
+                        if (q.Gives == "") q.Gives = "rupee-20";
+                        q.Below = true;
+                        q.FromAfar = Can.Lodestone;
+                        if (!dry) q.NeedsToo = Can.Lodestone; // he has to drag it out first
+                        break;
                     case "pull-lever": q.Near = 3; break;
                     case "torch":
                         q.Near = 2;
@@ -509,6 +529,36 @@ namespace MinishMaker.Core
             if (r.G.Has(back.X, back.Y)) r.Rides.Add(new Ride { From = new Rectangle(stop.X - 1, stop.Y - 1, 3, 3), To = back });
         }
 
+        static bool IsHeavy(WorldLayout.PlacedThing t) { return t.Set["shape"] == "block" || t.Set["shape"] == "chest"; }
+
+        /// <summary>Metal slabs bridge the gaps of their room that they are long enough for together, once Link has had one in reach.</summary>
+        void Slab(RoomPlan r, WorldLayout.PlacedThing t, Target lifted, int w, int h)
+        {
+            string signal = "\nslab " + r.Id;
+            lifted.W = w;
+            lifted.H = h;
+            lifted.Near = Pull;
+            lifted.NeedsToo = Can.Lodestone;
+            lifted.Gives = null;
+            lifted.Sets = signal;
+            lifted.Report = false;
+            targets.Add(lifted);
+            r.Rides.Add(new Ride { Bridge = true, From = new Rectangle(t.X, t.Y, w, h) }); // where it lies now
+            var slabs = world.Things.Where(q => q.Room == r.Id && q.Name == "metal" && !IsHeavy(q)).ToList();
+            if (slabs[0] != t) return;
+            int across = slabs.Sum(q => Math.Min(4, Size(q.Set["w"]))), down = slabs.Sum(q => Math.Min(4, Size(q.Set["h"])));
+            Func<int, int, bool> gap = (x, y) => { var does = r.G.Tiles[y * r.G.W + x].Does; return does == PlayGround.Does.Water || does == PlayGround.Does.Hole; };
+            Func<int, int, bool> bank = (x, y) => r.G.Has(x, y) && !gap(x, y) && r.G.Tiles[y * r.G.W + x].Solid == null;
+            for (int y = 0; y < r.G.H; y++)
+                for (int x = 0, from = 0; x < r.G.W; x++)
+                    if (!gap(x, y)) from = x + 1;
+                    else if (bank(x + 1, y) && bank(from - 1, y) && x + 1 - from <= across) r.Rides.Add(new Ride { Bridge = true, From = new Rectangle(from, y, x + 1 - from, 1), When = signal });
+            for (int x = 0; x < r.G.W; x++)
+                for (int y = 0, from = 0; y < r.G.H; y++)
+                    if (!gap(x, y)) from = y + 1;
+                    else if (bank(x, y + 1) && bank(x, from - 1) && y + 1 - from <= down) r.Rides.Add(new Ride { Bridge = true, From = new Rectangle(x, from, 1, y + 1 - from), When = signal });
+        }
+
         static void Bridge(RoomPlan r, WorldLayout.PlacedThing t)
         {
             int n, w = int.TryParse(t.Set["w"], out n) ? Math.Max(1, Math.Min(6, n)) : 2, h = int.TryParse(t.Set["h"], out n) ? Math.Max(1, Math.Min(6, n)) : 2;
@@ -578,10 +628,10 @@ namespace MinishMaker.Core
         {
             { "hat", Can.Climb }, { "sword", Can.Sword }, { "white-sword-1", Can.Sword | Can.Copies }, { "white-sword-2", Can.Sword | Can.Copies }, { "four-sword", Can.Sword | Can.Copies }, { "stick", Can.Stick }, { "bombs", Can.Bombs }, { "bow", Can.Bow }, { "boomerang", Can.Boomerang }, { "gust-jar", Can.GustJar },
             { "glider", Can.Glider }, { "lantern", Can.Lantern }, { "cane", Can.Cane }, { "mole-mitts", Can.MoleMitts }, { "boots", Can.Boots }, { "flippers", Can.Flippers },
-            { "bracelets", Can.Bracelets }, { "rock-breaker", Can.RockBreaker }, { "shield", Can.Shield }, { "ocarina", Can.Ocarina }, { "hush-bell", Can.HushBell }, { "rime-lily", Can.RimeLily }
+            { "bracelets", Can.Bracelets }, { "rock-breaker", Can.RockBreaker }, { "shield", Can.Shield }, { "ocarina", Can.Ocarina }, { "hush-bell", Can.HushBell }, { "rime-lily", Can.RimeLily }, { "lodestone", Can.Lodestone }
         };
 
-        static readonly Can[] Single = Enumerable.Range(0, 20).Select(n => (Can)(1 << n)).ToArray();
+        static readonly Can[] Single = Enumerable.Range(0, 21).Select(n => (Can)(1 << n)).ToArray();
 
         static readonly HashSet<string> Pickups = new HashSet<string> { "rupee-1", "rupee-5", "rupee-20", "rupee-50", "rupee-100", "rupee-200", "heart-piece", "heart-container", "small-key", "big-key", "dungeon-map", "compass",
             "bottle", "bomb-bag", "quiver", "wallet", "fairy", "fairy-fountain" };
@@ -913,6 +963,7 @@ namespace MinishMaker.Core
             if (!HasKinstones(s, t)) return false;
             if (t.Beaten) return rooms[t.R].Facts.Enemies;
             if (t.Enter) return true;
+            if (t.FromAfar != 0 && (t.FromAfar & ~s.Can) == 0 && IsNear(s, t.R, t.X, t.Y, t.W, t.H, Pull)) return true;
             if (t.Below) return IsNear(s, t.R, t.X, t.Y + 1, 1, 1, 1);
             return IsNear(s, t.R, t.X, t.Y, t.W, t.H, t.Near);
         }
@@ -1081,6 +1132,8 @@ namespace MinishMaker.Core
             if (crest != null && (s.Can & Can.Ocarina) == 0) Tell(crest.Room, crest.X, crest.Y, "There is a wind crest in " + Name(crest.R) + ", but Link never gets the ocarina to fly with.");
             var stone = world.Things.FirstOrDefault(t => t.Name == "drift-stone" && number.ContainsKey(t.Room));
             if (stone != null && (s.Can & Can.HushBell) == 0) Tell(stone.Room, stone.X, stone.Y, "There is a drift stone in " + Name(number[stone.Room]) + ", but Link never gets the Hush Bell to move it with.");
+            var iron = world.Things.FirstOrDefault(t => t.Name == "metal" && number.ContainsKey(t.Room));
+            if (iron != null && (s.Can & Can.Lodestone) == 0) Tell(iron.Room, iron.X, iron.Y, "There is something metal in " + Name(number[iron.Room]) + ", but Link never gets the Lodestone to lift it with.");
             foreach (var t in gear) Notes.Add(new Note { Room = t.Room, X = t.X, Y = t.Y, Text = "Found " + (++n) + ": " + What(t) + ", in " + Name(t.R) });
         }
 
