@@ -33,6 +33,7 @@ namespace MinishMaker.UI
             var add = new ToolStripDropDownButton("Add rooms") { DisplayStyle = ToolStripItemDisplayStyle.Text };
             topBar.Items.Add(add);
             item(add.DropDownItems, "Add open room", "Puts the room that is open in the main window on the board", AddOpenRoom);
+            item(add.DropDownItems, "New room...", "Makes a room that the original game doesn't have, and puts it on the board", () => main.AskNewRoom(MainWindow.currentArea, MainWindow.currentRoom == null ? -1 : MainWindow.currentRoom.Index, null));
             item(add.DropDownItems, "Add original world", "Places the overworld of your ROM, the way the original game has it", AddOriginalWorld);
             item(add.DropDownItems, "Open everything", "Adds every cave, house and dungeon room of your ROM, with all of its warps as entrances", OpenEverything);
             item(topBar.Items, "Fit", "Shows the whole world", FitView);

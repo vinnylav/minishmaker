@@ -688,7 +688,7 @@ namespace MinishMaker.Core
         {
             var used = new[] { new HashSet<int>(), new HashSet<int>() };
             below = new Dictionary<int, Dictionary<int, int>>();
-            foreach (var r in MapManager.Instance.MapAreas.Where(a => a.Index == from).SelectMany(a => a.Rooms))
+            foreach (var r in MapManager.Instance.MapAreas.Where(a => a.Index == from).SelectMany(a => a.Rooms).Where(r => !ROM.Instance.IsNew(from, r.Index)))
             {
                 MinishMaker.Core.Room room;
                 try { room = MinishMaker.Core.Room.Original(from, r.Index); }

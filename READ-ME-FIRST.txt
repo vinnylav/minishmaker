@@ -6,6 +6,7 @@ Run MinishMaker.exe and open your project as usual. World and Room are tabs at t
 Keep a copy of your project folder before the first use.
 
 New in this version
+- New rooms: "New room..." under the room list, in Edit, on the World board and in its "Add rooms" menu makes a room that the original game never had, with the tiles of any room you pick. An area can hold 64 rooms, and the window says how many are left. Right-click a new room in the list to remove it.
 - World window: right-click to add an entrance or teleport, then click where it leads.
 - World window: "Show the original game's warps", and "Add original world", which reads the overworld from your ROM.
 - World window: a grid, one box per game screen, and "Open everything" for every cave, house and dungeon in your ROM.
