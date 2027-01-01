@@ -53,10 +53,17 @@ namespace MinishMaker.Core
             return mix;
         }
 
+        /// <summary>The mixed tiles that this room shows, or null.</summary>
+        public MixedTiles MixOf(int area, int room)
+        {
+            var mix = MixOf(area);
+            return mix != null && mix.IsFor(room) ? mix : null;
+        }
+
         public void SetMix(int area, MixedTiles mix)
         {
             mixes[area] = mix;
-            foreach (var room in MapAreas.Where(a => a.Index == area).SelectMany(a => a.Rooms)) room.UseMix(area, mix);
+            foreach (var room in MapAreas.Where(a => a.Index == area).SelectMany(a => a.Rooms)) room.UseMix(area, mix != null && mix.IsFor(room.Index) ? mix : null);
         }
 
         public MapManager()
