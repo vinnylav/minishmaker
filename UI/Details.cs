@@ -278,8 +278,8 @@ namespace MinishMaker.UI
             if (key == "id")
             {
                 var old = thing.Set["id"];
-                if (value == "" || WorldLayout.Same(value) == "link" || World.Things.Any(t => t != thing && t.Room == thing.Room && WorldLayout.Same(t.Set["id"]) == WorldLayout.Same(value)))
-                    statusText.Text = value == "" ? "Every character needs a name, so that cutscenes can call them." : "Someone in this room is already called " + value + ".";
+                if (value == "" || WorldLayout.Same(value) == "link" || WorldLayout.Same(value) == WorldStory.Narrator || World.Things.Any(t => t != thing && t.Room == thing.Room && WorldLayout.Same(t.Set["id"]) == WorldLayout.Same(value)))
+                    statusText.Text = value == "" ? "Every character needs a name, so that cutscenes can call them." : WorldLayout.Same(value) == WorldStory.Narrator ? "Cutscenes already have a narrator. Pick another name." : "Someone in this room is already called " + value + ".";
                 else EditDetails("id", w =>
                 {
                     var was = WorldLayout.WhoIs(thing);
@@ -387,8 +387,8 @@ namespace MinishMaker.UI
             var step = new WorldLayout.Step { What = what };
             var before = DetailStep;
             // The same person usually goes on.
-            if (before != null && before.Set["who"] != "" && new[] { "say", "ask", "walk", "face", "emote", "jump", "show", "hide", "put" }.Contains(what)) step.Set["who"] = before.Set["who"];
-            else if (new[] { "say", "ask" }.Contains(what)) { var who = WhoIsHere(); if (who.Length > 1) step.Set["who"] = who[1].Key; }
+            if (before != null && before.Set["who"] != "" && new[] { "say", "ask", "walk", "face", "emote", "jump", "show", "hide", "put" }.Contains(what) && (before.Set["who"] != WorldStory.Narrator || WorldStory.CanNarrate(what))) step.Set["who"] = before.Set["who"];
+            else if (WorldStory.CanNarrate(what) && (before == null || !WorldStory.CanNarrate(before.What))) { var who = WhoIsHere(); step.Set["who"] = who.Length > 1 ? who[1].Key : WorldStory.Narrator; }
             if (what == "item") step.Set["item"] = "rupee-20";
             EditDetails("add step", w => scene.Steps.Insert(stepAt, step));
             stepAt++;
