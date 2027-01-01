@@ -36,9 +36,10 @@ namespace MinishMaker.UI
             pickerFind = new ToolStripComboBox { DropDownStyle = ComboBoxStyle.DropDownList, AutoSize = false, Width = 130, ToolTipText = "Darkens every tile that is not of this sort" };
             pickerFind.Items.Add("All tiles");
             pickerFind.Items.AddRange(Collision.Sorts);
+            pickerFind.Items.Add(MadeTiles);
             pickerFind.Items.Add(AddedTiles);
             pickerFind.SelectedIndex = 0;
-            pickerFind.SelectedIndexChanged += (s, e) => { if (OnlyAdded != listsAdded) LayOutTiles(); if (pickerFind.SelectedIndex <= 0 || !OnlyAdded) FindTiles(); };
+            pickerFind.SelectedIndexChanged += (s, e) => { if (OnlyAdded != listsAdded || OnlyMade || listsMade) LayOutTiles(); if (pickerFind.SelectedIndex <= 0 || !OnlyAdded && !OnlyMade) FindTiles(); };
             pickerBar.Items.AddRange(new ToolStripItem[] { pickerButton, pickerViews, new ToolStripLabel("Find:"), pickerFind });
             SetUpTileLayout();
             tilePanel.Controls.Add(pickerBar);
@@ -98,7 +99,7 @@ namespace MinishMaker.UI
                     if (((ToolStripMenuItem)pickerViews.DropDownItems[i]).Checked) show |= (Collision.Show)(1 << i);
                 list.Draw(g, show, 16, part);
             }
-            if (sort != null && sort != AddedTiles) list.Dim(g, sort, 16, part);
+            if (sort != null && sort != AddedTiles && sort != MadeTiles) list.Dim(g, sort, 16, part);
         }
 
         /// <summary>Darkens the other tiles, says how many there are, and goes to the first one.</summary>
@@ -112,8 +113,14 @@ namespace MinishMaker.UI
             if (list == null) return;
             var sort = (string)pickerFind.SelectedItem;
             if (sort == AddedTiles) { statusText.Text = addedText.Text; return; }
-            var found = list.Find(sort);
             string where = layer == 1 ? "top" : "bottom";
+            if (sort == MadeTiles)
+            {
+                int made = list.Tiles;
+                statusText.Text = made == 0 ? "You haven't made or changed a " + where + " tile in this area yet. \"Make a tile\" does that." : made + " " + where + (made == 1 ? " tile of this area is" : " tiles of this area are") + " made or changed by you.";
+                return;
+            }
+            var found = list.Find(sort);
             statusText.Text = found.Count == 0 ? "No " + where + " tile of this area is of the sort \"" + sort + "\"."
                 : found.Count + " " + where + (found.Count == 1 ? " tile of this area is" : " tiles of this area are") + " of the sort \"" + sort + "\".";
             if (found.Count == 0) return;

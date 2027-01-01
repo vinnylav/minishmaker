@@ -364,6 +364,7 @@ namespace MinishMaker.UI
             if (worldWindow == null) return;
             int area = currentArea, room = currentRoom.Index;
             DrawDetails(g);
+            DrawCameraLines(g);
             if (own) foreach (var m in worldWindow.MarksIn(area, room, currentRoom.Phase)) Mark(g, m.X * 16, m.Y * 16, m.Color, m.Text);
             DrawGrab(g);
         }

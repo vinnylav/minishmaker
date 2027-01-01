@@ -82,8 +82,11 @@ namespace MinishMaker.UI
                     originalLayers = room.DrawRoom(currentArea, true, true);
                     originalRoom = room;
                     originalOf = currentRoom;
+                    if (ROM.Instance.IsNew(currentArea, currentRoom.Index)) originalNote.Text = "This room is new. Here is the original room that it has its tiles from. Select, copy or right-click a tile. F6 goes back to yours.";
+                    else {
                     Point a = room.roomSize, b = currentRoom.roomSize;
                     originalNote.Text = "Original map. Select, copy or right-click a tile. F6 goes back to yours." + (a == b ? "" : " This room was " + a.X + " by " + a.Y + ", and yours is " + b.X + " by " + b.Y + ".");
+                    }
                 }
                 catch (Exception ex)
                 {

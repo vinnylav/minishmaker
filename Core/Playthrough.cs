@@ -141,8 +141,9 @@ namespace MinishMaker.Core
             public int Wide { get { return G.W * 2; } }
         }
 
-        // Link is followed in steps of half a tile. Stamina is the game's own: 240, and it is full again on the ground.
-        const int Full = 240, SwimStep = 2, ClimbStep = 4, GlideSteps = 24, HopTiles = 10, Body = 5, TinyBody = 3;
+        // Link is followed in steps of half a tile, and his stamina is full again on the ground. It lasts for 45 tiles of swimming,
+        // 90 with the flippers, and 30 of climbing, as in the game (240 points there; swimming goes 3 pixels a point).
+        const int Full = 180, SwimStep = 2, FlippersStep = 1, ClimbStep = 3, GlideSteps = 24, HopTiles = 10, Body = 5, TinyBody = 3;
         const int Big = 0, Tiny = 1, Air = 2;
 
         readonly WorldLayout world;
@@ -445,7 +446,7 @@ namespace MinishMaker.Core
                 targets.Add(trade);
             }
             foreach (var q in world.Quests) Place(q);
-            foreach (var s in world.Scenes.Where(s => s.Set["start"] == "enter" && number.ContainsKey(s.Room)))
+            foreach (var s in world.Scenes.Where(s => (s.Set["start"] == "enter" || s.Set["start"] == "game" && s.Room == world.StartId) && number.ContainsKey(s.Room)))
                 targets.Add(new Target { R = number[s.Room], Name = "the cutscene " + s.Name, Scene = s.Name, When = s.Set["when"], Enter = true, Report = false });
             foreach (var s in world.Setups.Where(s => s.Value["beaten"] != "" && number.ContainsKey(s.Key)))
                 targets.Add(new Target { R = number[s.Key], Name = "beating the enemies", Sets = s.Value["beaten"], Enter = true, Beaten = true, Report = false, NeedsOne = Can.Sword | Can.Stick | Can.Bombs | Can.Bow });
@@ -701,6 +702,9 @@ namespace MinishMaker.Core
             return !Solid(s, r, x - b, y, tiny) && !Solid(s, r, x + b - 1, y, tiny) && !Solid(s, r, x, y - b, tiny) && !Solid(s, r, x, y + b - 1, tiny);
         }
 
+        /// <summary>Link can always swim, and the flippers halve what it costs. See HackUpdateStamina in src/hackStamina.c.</summary>
+        static int Swim(State s) { return (s.Can & Can.Flippers) != 0 ? FlippersStep : SwimStep; }
+
         /// <summary>What it takes to stand, swim or climb there: 0 on the ground, or -1 if it can't be done.</summary>
         int Cost(State s, int room, int who, int i, int j)
         {
@@ -711,10 +715,9 @@ namespace MinishMaker.Core
             switch (t.Does)
             {
                 case PlayGround.Does.Water:
-                    if (who == Tiny) return -1;
                     if (startInWater && room == startRoom) return 0;
-                    return (s.Can & Can.Flippers) != 0 ? SwimStep : -1;
-                case PlayGround.Does.Shallow: return who == Tiny ? -1 : 0;
+                    return Swim(s);
+                case PlayGround.Does.Shallow: return who == Tiny ? Swim(s) : 0;
                 case PlayGround.Does.Hole: return -1;
                 case PlayGround.Does.Climb: return who == Big && (s.Can & Can.Climb) != 0 ? ClimbStep : -1;
                 case PlayGround.Does.Ledge: return -1;

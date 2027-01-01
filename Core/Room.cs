@@ -145,6 +145,7 @@ namespace MinishMaker.Core
 
             //build tileset using tile addrs from room metadata
             tset = metadata.GetTileSet();
+            PutPieces();
 
             //palettes
             pset = metadata.GetPaletteSet();
@@ -164,7 +165,7 @@ namespace MinishMaker.Core
             picture = metadata.GetPicture();
 
             Loaded = true; //do not load data a 2nd time for this room
-            if (!fromRom) UseMix(areaIndex, MapManager.Instance == null ? null : MapManager.Instance.MixOf(areaIndex));
+            if (!fromRom) UseMix(areaIndex, MapManager.Instance == null ? null : MapManager.Instance.MixOf(areaIndex, Index));
         }
 
         /// <summary>The tiles of two areas together, if this room has them. Null for the ordinary ones.</summary>
@@ -178,9 +179,53 @@ namespace MinishMaker.Core
             byte[] none1 = new byte[0x2000], none2 = new byte[0x2000];
             tset = mix == null ? metadata.GetTileSet() : new TileSet(mix.Picture);
             pset = mix == null ? metadata.GetPaletteSet() : new PaletteSet(metadata.GetPaletteSetID(), mix);
+            if (mix == null) PutPieces();
             if (mix == null) { metadata.GetBG2Data(ref none2, ref bg2MetaTiles); metadata.GetBG1Data(ref none1, ref bg1MetaTiles); return; }
             if (bg2Exists) bg2MetaTiles = new MetaTileSet(mix, false);
             if (bg1Exists) bg1MetaTiles = new MetaTileSet(mix, true);
+        }
+
+        /// <summary>Puts the small pictures that were drawn for the area's own tiles over the ROM's.</summary>
+        private void PutPieces()
+        {
+            if (fromRom || MapManager.Instance == null) return;
+            foreach (var p in MapManager.Instance.PiecesOf(area)) tset.SetChunk(p.Value, p.Key * 32);
+        }
+
+        /// <summary>Loads the small pictures again, after some were drawn.</summary>
+        public void LoadPieces()
+        {
+            if (!Loaded || picture != null) return;
+            tset = Mix != null ? new TileSet(Mix.Picture) : metadata.GetTileSet();
+            if (Mix == null) PutPieces();
+            partNow = null;
+        }
+
+        /// <summary>Whether this layer (1 is the top one) is made of tiles.</summary>
+        public bool HasTiles(int layer) { return layer == 1 ? bg1Exists && !TopIsPicture && bg1MetaTiles != null : bg2Exists && bg2MetaTiles != null; }
+
+        /// <summary>The places of small pictures that the game uses in this room without a tile: for its clouds, and where it loads others on the way.</summary>
+        public IEnumerable<int> PlacesElsewhere(int areaIndex)
+        {
+            foreach (int p in metadata.CloudPieces()) yield return p;
+            if (!SwapsTiles(areaIndex, Index)) yield break;
+            var r = ROM.Instance.reader;
+            var header = ROM.Instance.headers;
+            bool field = areaIndex == 1;
+            var seen = new HashSet<string>();
+            for (int y = 0; y < metadata.TileHeight; y += 4)
+                for (int x = 0; x < metadata.TileWidth; x += 4)
+                    foreach (int chunk in GetChunks(areaIndex, (ushort)(x * 16), (ushort)(y * 16)).Where(c => c != 0xFF))
+                    {
+                        if (!seen.Add(chunk + "")) continue;
+                        for (int j = 0; j < (field ? 8 : 2); j++)
+                        {
+                            int at = field ? header.area1SwapBase + (chunk << 6) + (j << 3) : (areaIndex != 0x15 ? header.swapBase : header.swapBase + 0x060) + (chunk << 4) + (j << 3);
+                            r.SetPosition(at + 4);
+                            int place = ((int)r.ReadUInt32() & 0xFFFFFF) / 32;
+                            for (int i = 0; i < 0x1000 / 32; i++) yield return place + i;
+                        }
+                    }
         }
 
         /// <summary>The room with its area's own tiles, whatever is mixed in, to make a mix from.</summary>
@@ -658,10 +703,10 @@ namespace MinishMaker.Core
         }
 
         /// <summary>The bottom layer as the original game has it, whatever was drawn since. Null if there is none.</summary>
-        public int[] OriginalGround(int areaIndex, out int width) { return metadata.OriginalGround(areaIndex, Index, out width); }
+        public int[] OriginalGround(int areaIndex, out int width) { if (ROM.Instance.IsNew(areaIndex, Index)) { width = 0; return null; } return metadata.OriginalGround(areaIndex, Index, out width); }
 
         /// <summary>The top layer as the original game has it, whatever was drawn since. Null if there is none made of tiles.</summary>
-        public int[] OriginalTop(int areaIndex, out int width) { return metadata.OriginalTop(areaIndex, Index, out width); }
+        public int[] OriginalTop(int areaIndex, out int width) { if (ROM.Instance.IsNew(areaIndex, Index)) { width = 0; return null; } return metadata.OriginalTop(areaIndex, Index, out width); }
 
         public List<ObjectData>[] OriginalLists() { return metadata.OriginalLists(); }
 
@@ -748,6 +793,26 @@ namespace MinishMaker.Core
             using (InPhase(1)) ResizeDrawing(xdim, ydim);
             metadata.SetRoomSize(xdim, ydim);
             Project.Instance.AddPendingChange(new ChangeTypes.RoomMetadataChange(areaIndex, this.Index));
+        }
+
+        /// <summary>The first drawing of a brand new room, see Project.AddRoom: plain ground (the two tiles in fill), or what the other room shows now.</summary>
+        internal void Begin(int areaIndex, Room like, int w, int h, int[] fill, bool copy)
+        {
+            if (!like.Loaded) like.LoadRoom(areaIndex);
+            LoadRoom(areaIndex);
+            metadata.SetRoomSize(like.roomSize.X, like.roomSize.Y);
+            bg1RoomData = (byte[])like.bg1RoomData.Clone();
+            bg2RoomData = (byte[])like.bg2RoomData.Clone();
+            ResizeDrawing(w, h);
+            metadata.SetRoomSize(w, h);
+            for (int i = 0; i < w * h; i++)
+            {
+                if (copy && i % w < like.roomSize.X && i / w < like.roomSize.Y) continue; // a larger copy has plain ground around it
+                bg2RoomData[i * 2] = (byte)fill[0];
+                bg2RoomData[i * 2 + 1] = (byte)(fill[0] >> 8);
+                bg1RoomData[i * 2] = (byte)fill[1];
+                bg1RoomData[i * 2 + 1] = (byte)(fill[1] >> 8);
+            }
         }
 
         private void ResizeDrawing(int xdim, int ydim)

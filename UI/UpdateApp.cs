@@ -130,7 +130,7 @@ namespace MinishMaker.UI
         string OpenWindows()
         {
             var names = new[] { worldWindow != null ? "world" : null, WorldShowing ? "worldtab" : null, chestEditor != null ? "chests" : null, metatileEditor != null ? "metatiles" : null,
-                areaEditor != null ? "areas" : null, warpEditor != null ? "warps" : null, objectPlacementEditor != null ? "objects" : null,
+                tileMaker != null ? "tilemaker" : null, areaEditor != null ? "areas" : null, warpEditor != null ? "warps" : null, objectPlacementEditor != null ? "objects" : null,
                 stampWindow != null && stampWindow.SavedName != null ? "stamp=" + Uri.EscapeDataString(stampWindow.SavedName) : null };
             return string.Join(",", names.Where(n => n != null));
         }
@@ -140,6 +140,7 @@ namespace MinishMaker.UI
             if (names.Contains("world")) { if (ownWorldItem.Checked || names.Contains("worldtab")) OpenWorld(); else Board(); }
             if (names.Contains("chests")) OpenChestEditor();
             if (names.Contains("metatiles")) OpenMetatileEditor();
+            if (names.Contains("tilemaker")) OpenTileMaker();
             if (names.Contains("areas")) OpenAreaEditor();
             if (names.Contains("warps")) OpenWarpEditor();
             if (names.Contains("objects")) OpenObjectPlacementEditor();

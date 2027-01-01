@@ -237,8 +237,13 @@ namespace MinishMaker.UI
                     }
                     if (HasLayer(1) && !currentRoom.TopIsPicture)
                     {
-                        var trees = AutoTrees.For(currentArea, currentRoom);
-                        if (trees.Any) landKinds.DropDownItems.Add(new ToolStripMenuItem("Trees", look(1, trees.Tile), (s, e) => PickTop(trees.Tile)) { ImageScaling = ToolStripItemImageScaling.None });
+                        var kinds = AutoTrees.All(currentArea, currentRoom).Where(t => t.Any).ToList();
+                        foreach (var trees in kinds)
+                        {
+                            int tile = trees.Tile;
+                            string name = kinds.Count == 1 ? "Trees" : trees.Kind == 0 ? "Trees: pines" : "Trees: round leafy";
+                            landKinds.DropDownItems.Add(new ToolStripMenuItem(name, look(1, tile), (s, e) => PickTop(tile)) { ImageScaling = ToolStripItemImageScaling.None });
+                        }
                     }
                 }
                 finally { Cursor = was; }

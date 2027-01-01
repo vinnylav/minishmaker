@@ -573,9 +573,10 @@ namespace MinishMaker.Core
                 if (r == null) continue;
                 var at = "Cutscene \"" + s.Name + "\" in " + name(r);
                 if (s.Steps.Count == 0) add(at + " has no steps yet.", r);
-                if (s.Set["start"] != "enter" && !Things.Any(t => t.Room == s.Room && Same(t.Set["scene"]) == Same(s.Name))) add(at + " is never started.", r);
+                if (s.Set["start"] == "game") { if (s.Room != StartId) add(at + " opens a new game, but the game starts in another room. Move the start there, or it never plays.", r); }
+                else if (s.Set["start"] != "enter" && !Things.Any(t => t.Room == s.Room && Same(t.Set["scene"]) == Same(s.Name))) add(at + " is never started.", r);
                 var people = Things.Where(t => t.Room == s.Room && WorldStory.People.Contains(t.Name)).Select(t => Same(t.Set["id"])).ToList();
-                foreach (var who in s.Steps.Select(q => q.Set["who"]).Where(w => w != "" && Same(w) != "link" && !people.Contains(Same(w))).Distinct())
+                foreach (var who in s.Steps.Where(q => !WorldStory.CanNarrate(q.What) || Same(q.Set["who"]) != WorldStory.Narrator).Select(q => q.Set["who"]).Where(w => w != "" && Same(w) != "link" && !people.Contains(Same(w))).Distinct())
                     add(at + " needs " + who + ", who isn't in the room.", r);
                 foreach (var q in s.Steps.Where(q => (q.What == "walk" || q.What == "put") && q.Set["x"] == "").Take(1))
                     add(at + ": pick a place on the map for step " + (s.Steps.IndexOf(q) + 1) + ".", r);

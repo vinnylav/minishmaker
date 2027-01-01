@@ -39,7 +39,7 @@ namespace MinishMaker.Core
                 }
                 groups.Add(group);
             }
-            var painter = new Painter { Rom = rom, MixOf = world.MixOf };
+            var painter = new Painter { Rom = rom, MixOf = world.MixOf, World = world };
             var pictures = new List<WorldPicture>();
             var taken = new HashSet<int>();
             foreach (var g in groups.OrderByDescending(g => g.Sum(r => r.W * r.H)).ThenBy(g => WorldBuild.KeyOf(g.Min(r => r.Id))).Take(Most))
@@ -132,7 +132,8 @@ namespace MinishMaker.Core
         class Painter
         {
             public byte[] Rom;
-            public Func<int, MixedTiles> MixOf;
+            public Func<int, int, MixedTiles> MixOf;
+            public WorldBuild World;
             readonly Dictionary<string, float[][][]> areas = new Dictionary<string, float[][][]>();
 
             /// <summary>For the ground and the top: red, green, blue and how much of it is covered, by tile * 4 + quarter.</summary>
@@ -141,7 +142,9 @@ namespace MinishMaker.Core
                 Func<int, int> address = at => (int)(WorldBuild.U32(Rom, at) - 0x8000000);
                 int variant = WorldBuild.U16(Rom, address(WorldBuild.RoomHeaders + area * 4) + room * 10 + 8);
                 float[][][] found;
-                if (areas.TryGetValue(area + " " + variant, out found)) return found;
+                var mix = MixOf(area, room);
+                string key = area + " " + variant + (mix == null ? "" : " mixed");
+                if (areas.TryGetValue(key, out found)) return found;
                 var vram = new byte[0x10000];
                 var colors = new float[256][];
                 for (int i = 0; i < 256; i++) colors[i] = new float[3];
@@ -165,7 +168,6 @@ namespace MinishMaker.Core
                 }
                 found = new float[2][][];
                 var tiles = new List<KeyValuePair<int, byte[]>>();
-                var mix = MixOf(area);
                 if (mix != null)
                 {
                     Buffer.BlockCopy(mix.Picture, 0, vram, 0, mix.Picture.Length);
@@ -175,8 +177,16 @@ namespace MinishMaker.Core
                 else foreach (var e in WorldBuild.Entries(Rom, address(WorldBuild.AreaTiles + area * 4)))
                 {
                     int layer = e[1] == 0x0202CEB4 ? 0 : e[1] == 0x02012654 ? 1 : -1;
-                    if (layer >= 0) tiles.Add(new KeyValuePair<int, byte[]>(layer, WorldBuild.Data(Rom, e)));
+                    if (layer < 0) continue;
+                    var raw = WorldBuild.Data(Rom, e);
+                    foreach (var t in World.OwnOf(area).Where(t => t.Layer == 2 - layer))
+                    {
+                        if (raw.Length < t.Tile * 8 + 8) Array.Resize(ref raw, t.Tile * 8 + 8);
+                        Buffer.BlockCopy(t.Parts, 0, raw, t.Tile * 8, 8);
+                    }
+                    tiles.Add(new KeyValuePair<int, byte[]>(layer, raw));
                 }
+                if (mix == null) foreach (var p in World.PiecesOf(area)) Buffer.BlockCopy(p.Value, 0, vram, p.Key * 32, 32);
                 foreach (var t in tiles)
                 {
                     int layer = t.Key;
@@ -198,7 +208,7 @@ namespace MinishMaker.Core
                         found[layer][i] = sum;
                     }
                 }
-                return areas[area + " " + variant] = found;
+                return areas[key] = found;
             }
 
             public void Room(BuiltRoom m, Rectangle to, float[][] image, int width)

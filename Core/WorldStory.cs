@@ -23,6 +23,9 @@ namespace MinishMaker.Core
         };
         /// <summary>These have a look, and cutscenes can name them.</summary>
         public static readonly string[] People = { "person", "teacher", "game" };
+        /// <summary>Who speaks the words that nobody in the room says.</summary>
+        public const string Narrator = "narrator";
+        public static bool CanNarrate(string step) { return step == "say" || step == "ask"; }
         public const int LastFigurine = 130, MaxPieces = 16; // in one room
         static readonly string[] StepNames = { "end", "wait", "say", "ask", "camera", "walk", "face", "show", "hide", "emote", "jump", "sound", "music", "fade", "shake",
             "item", "signal", "warp", "heal", "put", "fairy-rise", "fairy-gone" };
@@ -601,11 +604,12 @@ namespace MinishMaker.Core
             return scenes.Count;
         }
 
-        int Who(int key, string name, string where)
+        int Who(int key, string name, string where, bool narrates)
         {
             if (name == "" || name.ToLowerInvariant() == "link") return 0;
             int n;
             if (people.TryGetValue(key + " " + name.ToLowerInvariant(), out n)) return n;
+            if (narrates && WorldLayout.Same(name) == Narrator) return 0xFFFF;
             Note(where, "nobody in this room is called " + name);
             return 0xFFFF;
         }
@@ -617,8 +621,15 @@ namespace MinishMaker.Core
             {
                 int key = WorldBuild.KeyOf(s.Room);
                 var where = "Cutscene " + s.Name;
-                int seen = s.Set["again"] == "1" ? 0 : Signal("scene@" + s.Room + ":" + s.Name);
-                Scenes.Add(new[] { key >> 8, key & 0xFF, s.Set["start"] == "enter" ? 1 : 0, 0, Signal(s.Set["when"]), Signal(s.Set["unless"]), seen, Steps.Count });
+                bool opens = s.Set["start"] == "game";
+                int seen = s.Set["again"] == "1" && !opens ? 0 : Signal("scene@" + s.Room + ":" + s.Name);
+                if (opens && key != world.StartRoom.Key)
+                {
+                    // Trying out another room is no reason to speak up.
+                    if (world.Layout.StartId != s.Room) Note(where, "it opens a new game, but the game starts in another room");
+                    opens = false;
+                }
+                Scenes.Add(new[] { key >> 8, key & 0xFF, opens ? 2 : s.Set["start"] == "enter" ? 1 : 0, opens && s.Set["dark"] == "1" ? 1 : 0, Signal(s.Set["when"]), Signal(s.Set["unless"]), seen, Steps.Count });
                 foreach (var step in s.Steps)
                 {
                     int op = Array.IndexOf(StepNames, step.What);
@@ -641,7 +652,7 @@ namespace MinishMaker.Core
             bool placed = p["x"] != "";
             if (p["px"] != "") { a = Number(p["px"], 0); b = Number(p["py"], 0); }
             else if (placed) { a = Number(p["x"], 0) * 16 + 8; b = Number(p["y"], 0) * 16 + 8; }
-            if (Speaks.Contains(what)) who = what == "camera" && placed && p["who"] == "" ? 0xFFFF : Who(key, p["who"], where);
+            if (Speaks.Contains(what)) who = what == "camera" && placed && p["who"] == "" ? 0xFFFF : Who(key, p["who"], where, CanNarrate(what));
             switch (what)
             {
                 case "wait": a = Clamp(time, 1, 3600); break;
@@ -752,7 +763,7 @@ namespace MinishMaker.Core
                     inside = false;
                 }
                 if (e[3] != 0 && !inside) continue;
-                var row = new[] { e[0] >> 8, e[0] & 0xFF, e[1], e[2], e[3] != 0 ? 2 : inside ? 1 : 0, 0, x, y };
+                var row = new[] { e[0] >> 8, e[0] & 0xFF, e[1], e[2], e[3] != 0 ? 2 : inside ? 1 : 0, Number(o["camera"], -1) < 0 ? 0 : o["camera"] == "0" ? 0xFF : Math.Min(254, Number(o["camera"], 0)), x, y };
                 Originals.Add(row);
                 if (e[3] != 0) copies[s.Key] = row;
             }

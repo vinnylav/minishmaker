@@ -31,6 +31,7 @@ namespace MinishMaker.Core
         bg2MetaTileType,
         palette,
         mixedTiles,
+        ownPieces,
         // The other drawings of a room, see PhaseDataChange. Keep them in this order, at the end.
         phase2bg1Data, phase2bg2Data,
         phase3bg1Data, phase3bg2Data,
@@ -112,6 +113,7 @@ namespace MinishMaker.Core
             loadedChanges = new List<Change>();
             pendingRomChanges = new List<Change>();
             LoadProject();
+            ROM_.FindNewRooms(projectPath);
         }
 
 
@@ -166,6 +168,7 @@ namespace MinishMaker.Core
             loadedChanges = new List<Change>();
             pendingRomChanges = new List<Change>();
             LoadProject();
+            ROM_.FindNewRooms(projectPath);
         }
 
         /*public Project()
@@ -414,6 +417,8 @@ namespace MinishMaker.Core
                     return new Bg2MetaTileTypeChange(area);
                 case DataType.mixedTiles:
                     return new MixedTilesChange(area);
+                case DataType.ownPieces:
+                    return new OwnPiecesChange(area);
                 case DataType.palette:
                     return new PaletteChange(area);
                 default:
@@ -531,6 +536,49 @@ namespace MinishMaker.Core
             }
         }
 
+        /// <summary>Makes a room that the original game doesn't have, and saves it at once. With a copy, it starts as the other room looks now. Otherwise it is filled
+        /// with these tiles, the ground and the top. Returns null if the area is full.</summary>
+        public Room AddRoom(int area, Room like, int w, int h, int[] fill, bool copy, string name)
+        {
+            int number = NewRooms.Free(ROM.Instance.plain, projectPath, area);
+            if (number < 0) return null;
+            NewRooms.Write(projectPath, new NewRooms.NewRoom { Area = area, Room = number, Like = LenderOf(area, like.Index) });
+            ROM.Instance.FindNewRooms(projectPath);
+            var room = MapManager.Instance.AddRoom(area, number);
+            room.Begin(area, like, w, h, fill, copy);
+            roomNames[Tuple.Create(area, number)] = name;
+            StartSave();
+            foreach (var change in new Change[] { new RoomMetadataChange(area, number), new Bg2DataChange(area, number), new Bg1DataChange(area, number) }.Take(room.Bg1Exists ? 3 : 2)) SaveChange(change);
+            EndSave();
+            CreateProjectFile();
+            Edits++;
+            return room;
+        }
+
+        /// <summary>The original room that a room has its tiles from: itself, unless it is a new one.</summary>
+        int LenderOf(int area, int room)
+        {
+            return ROM.Instance.IsNew(area, room) ? NewRooms.Of(projectPath).First(r => r.Area == area && r.Room == room).Like : room;
+        }
+
+        /// <summary>Takes away a new room with everything drawn in it.</summary>
+        public void RemoveRoom(int area, int room)
+        {
+            if (!ROM.Instance.IsNew(area, room)) throw new InvalidOperationException("This room is from the original game, so it can't be removed. Take it off the World board instead.");
+            pendingRomChanges.RemoveAll(c => c.areaId == area && c.roomId == room);
+            var gone = loadedChanges.Where(c => c.areaId == area && c.roomId == room).ToList();
+            loadedChanges.RemoveAll(gone.Contains);
+            var main = projectPath + "/Main.event";
+            var lines = gone.Select(c => "#include \"./Areas" + c.GetFolderLocation() + "/" + c.changeType + ".event\"").ToList();
+            File.WriteAllLines(main, File.ReadAllLines(main).Where(l => !lines.Contains(l)).ToList());
+            Directory.Delete(Path.GetDirectoryName(FileOf(area, room, DataType.bg2Data)), true);
+            roomNames.Remove(Tuple.Create(area, room));
+            MapManager.Instance.RemoveRoom(area, room);
+            ROM.Instance.FindNewRooms(projectPath);
+            CreateProjectFile();
+            Edits++;
+        }
+
         public bool BuildProject()
         {
             // Double check
@@ -541,15 +589,23 @@ namespace MinishMaker.Core
 
             // Set up new copy of ROM
             byte[] copy = File.ReadAllBytes(projectPath + "/baserom.gba");
+            var plain = (byte[])copy.Clone();
+            NewRooms.AddTo(copy, plain, projectPath);
             File.WriteAllBytes(outputROM, copy);
-
+            // Where a new room has its lists depends on how many there are.
+            foreach (var change in loadedChanges.Where(c => c.roomId >= 0 && ROM.Instance.IsNew(c.areaId, c.roomId) && MapManager.Instance.HasRoom(c.areaId, c.roomId)).ToList()) SaveChange(change);
 
             // TODO better integration to colorzcore
             String[] args = new[] { "A", "FE8", "-input:" + projectPath + "/Main.event", "-output:" + outputROM };
             int exitcode = ColorzCore.Program.Main(args);
 
             if (exitcode == 0)
+            {
+                var built = File.ReadAllBytes(outputROM);
+                NewRooms.CarryOver(built, plain);
+                File.WriteAllBytes(outputROM, built);
                 return true;
+            }
             else
                 return false;
         }

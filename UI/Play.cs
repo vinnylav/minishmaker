@@ -60,6 +60,7 @@ namespace MinishMaker.UI
                 var game = MakeGame(room, spot);
                 Open(emulator, WriteGame(game, room));
                 TellPlayed(game, room);
+                if (room >= 0 && spot == null && !StartsIn(room)) statusText.Text += " Link is in the middle, because the game's start is not in this room.";
             }
             catch (Exception e) { PlayFailed(e); }
             finally { Cursor = Cursors.Default; }
@@ -72,11 +73,14 @@ namespace MinishMaker.UI
             var folder = Project.Instance.projectPath;
             var world = WorldLayout.Load(folder); // a copy, so nothing here can change the board
             if (room >= 0 && playTime.Checked && PreviewTime >= 0) world.Time["start"] = ClockText(PreviewTime);
-            bool starts = world.StartRoom != null && WorldBuild.KeyOf(world.StartId) == room;
+            bool starts = StartsIn(world, room);
             if (room >= 0 && spot == null && !starts && currentRoom != null && room == (currentArea << 8 | currentRoom.Index)) spot = MiddleOfView();
             return WorldFile.Make(folder, world, File.ReadAllBytes(Path.Combine(folder, "baserom.gba")), NameOfKey, room, spot, playEverything.Checked,
                 currentRoom != null && room == (currentArea << 8 | currentRoom.Index) ? currentRoom.Phase : 1);
         }
+
+        static bool StartsIn(WorldLayout world, int room) { return world != null && world.StartRoom != null && WorldBuild.KeyOf(world.StartId) == room; }
+        bool StartsIn(int room) { return StartsIn(World, room); }
 
         static string NameOfKey(int key)
         {

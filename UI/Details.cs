@@ -49,7 +49,7 @@ namespace MinishMaker.UI
             detailPanel.Controls.Add(back);
 
             var room = new TabPage("This room") { UseVisualStyleBackColor = true };
-            roomFields = NewFields((key, value) => { if (!ChangePhase(key, value)) EditDetails("room " + detailRoom + key, w => w.SetupOf(detailRoom)[key] = value); });
+            roomFields = NewFields((key, value) => { if (!ChangePhase(key, value) && !ChangeEvent(key, value)) EditDetails("room " + detailRoom + key, w => w.SetupOf(detailRoom)[key] = value); });
             room.Controls.Add(roomFields);
 
             var scenes = new TabPage("Cutscenes") { UseVisualStyleBackColor = true };
@@ -189,7 +189,7 @@ namespace MinishMaker.UI
                 if (mark == null) thingFields.Fill(new[] { Field.Note("Click a tile to put something there. Click anything that is marked on the map to see and change its properties here.") }, new WorldLayout.Settings());
                 else thingFields.Fill((fields ?? mark.Fields).Concat(thing != null && thing.Name == "person" ? PersonExtras(thing) : new Field[0]).Concat(fields != null && ItemSpots.CanBe(thing.Name) ? SpotFields(thing.Set) : new Field[0]).Concat(ButtonsOf(mark, detailTile.Value)), fields != null ? thing.Set : mark.Values);
             }
-            else if (detailTabs.SelectedIndex == 1) roomFields.Fill(StoryFields.RoomOf(World.Dungeons()).Concat(new[] { Field.Button("Day and night in the whole world...", () => { worldWindow.AskTime(this); ShowDetails(); }) }).Concat(PhaseFields()), PhaseValues());
+            else if (detailTabs.SelectedIndex == 1) roomFields.Fill(StoryFields.RoomOf(World.Dungeons()).Concat(new[] { Field.Button("Day and night in the whole world...", () => { worldWindow.AskTime(this); ShowDetails(); }) }).Concat(EventFields()).Concat(PhaseFields()), RoomValues());
             else if (detailTabs.SelectedIndex == QuestPage) ShowQuest();
             else if (detailTabs.SelectedIndex == ItemPage) ShowItems();
             else ShowScene();
@@ -231,6 +231,7 @@ namespace MinishMaker.UI
 
         string HowItStarts(WorldLayout.Scene scene)
         {
+            if (scene.Set["start"] == "game") return "Starts a new game: the very first thing" + (scene.Room == World.StartId ? "" : " (but the game starts in another room)");
             if (scene.Set["start"] == "enter") return "Starts when Link comes in";
             var by = World.Things.FirstOrDefault(t => t.Room == scene.Room && WorldLayout.Same(t.Set["scene"]) == WorldLayout.Same(scene.Name));
             switch (by == null ? "" : by.Name)
@@ -251,7 +252,7 @@ namespace MinishMaker.UI
             var step = DetailStep;
             foreach (var b in needStep) b.Enabled = step != null;
             if (scene == null) stepFields.Fill(new[] { Field.Note("A cutscene is a list of steps that play one after the other. Press \"New\" to make one in this room.") }, new WorldLayout.Settings());
-            else if (step == null) stepFields.Fill(StoryFields.Start, scene.Set);
+            else if (step == null) stepFields.Fill(scene.Set["start"] == "game" ? StoryFields.Opening().Concat(StartHere()) : StoryFields.Start, scene.Set);
             else stepFields.Fill(StoryFields.OfStep(step.What, WhoIsHere(), ScenesHere()).Concat(step.What == "item" ? SpotFields(step.Set) : new Field[0]), step.Set);
             mapGridBox.Invalidate();
         }
@@ -278,8 +279,8 @@ namespace MinishMaker.UI
             if (key == "id")
             {
                 var old = thing.Set["id"];
-                if (value == "" || WorldLayout.Same(value) == "link" || World.Things.Any(t => t != thing && t.Room == thing.Room && WorldLayout.Same(t.Set["id"]) == WorldLayout.Same(value)))
-                    statusText.Text = value == "" ? "Every character needs a name, so that cutscenes can call them." : "Someone in this room is already called " + value + ".";
+                if (value == "" || WorldLayout.Same(value) == "link" || WorldLayout.Same(value) == WorldStory.Narrator || World.Things.Any(t => t != thing && t.Room == thing.Room && WorldLayout.Same(t.Set["id"]) == WorldLayout.Same(value)))
+                    statusText.Text = value == "" ? "Every character needs a name, so that cutscenes can call them." : WorldLayout.Same(value) == WorldStory.Narrator ? "Cutscenes already have a narrator. Pick another name." : "Someone in this room is already called " + value + ".";
                 else EditDetails("id", w =>
                 {
                     var was = WorldLayout.WhoIs(thing);
@@ -310,10 +311,10 @@ namespace MinishMaker.UI
             EditDetails("step " + sceneName + stepAt + key, w =>
             {
                 set[key] = value;
-                if (key == "who" && step.What == "camera") set["x"] = set["y"] = "";
+                if (key == "who" && step != null && step.What == "camera") set["x"] = set["y"] = "";
             });
             FillSteps();
-            if (key == "who" && step.What == "camera") BeginInvoke((Action)ShowDetails);
+            if (key == "start" && step == null || key == "who" && step != null && step.What == "camera") BeginInvoke((Action)ShowDetails);
         }
 
         /// <summary>Finishes what is still being typed.</summary>
@@ -354,6 +355,33 @@ namespace MinishMaker.UI
             statusText.Text = "Use \"Add step\" to say what happens.";
         }
 
+        /// <summary>For a cutscene that opens a new game: where Link stands then.</summary>
+        IEnumerable<Field> StartHere()
+        {
+            bool here = World.StartId == detailRoom;
+            yield return Field.Note(here ? "The game starts in this room, at column " + (World.StartX + 1) + ", row " + (World.StartY + 1) + "." : World.StartRoom == null ? "The game has no start yet, so this can't play." : "Now the game starts in " + World.StartId + ", so this doesn't play. Put the start in this room.");
+            yield return Field.Button(here ? "Move the start..." : "Start the game in this room...", () => PickTile("Click where Link starts the game. Esc cancels.", false, (area, room, to) =>
+            {
+                OnMarks(() => worldWindow.StartAt(area, room, to));
+                ShowDetails();
+                statusText.Text = "A new game starts at column " + (to.X + 1) + ", row " + (to.Y + 1) + ".";
+            }));
+        }
+
+        /// <summary>Shows the cutscene that opens a new game, and makes it first if there is none.</summary>
+        void OpeningScene()
+        {
+            var has = World.Scenes.FirstOrDefault(s => s.Room == HereId && s.Set["start"] == "game");
+            if (has == null)
+            {
+                NewScene(null);
+                var made = World.Scenes.First(s => s.Room == detailRoom && s.Name == sceneName);
+                EditDetails("opening", w => { var s = w.Scenes.First(q => q.Room == made.Room && q.Name == made.Name); s.Set["start"] = "game"; });
+            }
+            else { Board(); detailRoom = HereId; sceneName = has.Name; stepAt = 0; if (!placeButton.Checked) placeButton.Checked = true; detailTabs.SelectedIndex = 2; }
+            ShowDetails();
+        }
+
         void RenameScene()
         {
             var name = worldWindow.Ask("Rename the cutscene", "What is it called?", sceneName, this);
@@ -387,8 +415,8 @@ namespace MinishMaker.UI
             var step = new WorldLayout.Step { What = what };
             var before = DetailStep;
             // The same person usually goes on.
-            if (before != null && before.Set["who"] != "" && new[] { "say", "ask", "walk", "face", "emote", "jump", "show", "hide", "put" }.Contains(what)) step.Set["who"] = before.Set["who"];
-            else if (new[] { "say", "ask" }.Contains(what)) { var who = WhoIsHere(); if (who.Length > 1) step.Set["who"] = who[1].Key; }
+            if (before != null && before.Set["who"] != "" && new[] { "say", "ask", "walk", "face", "emote", "jump", "show", "hide", "put" }.Contains(what) && (before.Set["who"] != WorldStory.Narrator || WorldStory.CanNarrate(what))) step.Set["who"] = before.Set["who"];
+            else if (WorldStory.CanNarrate(what) && (before == null || !WorldStory.CanNarrate(before.What))) { var who = WhoIsHere(); step.Set["who"] = who.Length > 1 ? who[1].Key : WorldStory.Narrator; }
             if (what == "item") step.Set["item"] = "rupee-20";
             EditDetails("add step", w => scene.Steps.Insert(stepAt, step));
             stepAt++;

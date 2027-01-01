@@ -357,11 +357,13 @@ namespace MinishMaker.UI
         static readonly KeyValuePair<string, string>[] Fades = Field.Pairs("black", "To black", "from-black", "Back from black", "white", "To white", "from-white", "Back from white");
         static readonly KeyValuePair<string, string>[] Times = Field.Pairs("0.25", "A quarter second", "0.5", "Half a second", "1", "1 second", "2", "2 seconds", "3", "3 seconds", "5", "5 seconds", "8", "8 seconds");
 
-        /// <summary>The fields of a step. Who has Link and the characters of the room.</summary>
+        /// <summary>The fields of a step. Who has Link and the characters of the room. Words can also come from a narrator.</summary>
         public static List<Field> OfStep(string what, KeyValuePair<string, string>[] who, KeyValuePair<string, string>[] scenes)
         {
             var fields = new List<Field>();
             Action<string> person = label => fields.Add(Field.Pick("who", label, who, "Link"));
+            if (WorldStory.CanNarrate(what) && !who.Any(p => WorldLayout.Same(p.Key) == WorldStory.Narrator)) // unless a character has that name
+                who = Field.Pairs(WorldStory.Narrator, "Narrator (nobody)").Concat(who).ToArray();
             var place = new Field { Kind = Field.As.Place, Label = "Where to" };
             var together = Field.Tick("together", "Go on with the next step meanwhile");
             switch (what)
@@ -391,11 +393,19 @@ namespace MinishMaker.UI
 
         public static readonly Field[] Start =
         {
-            Field.Pick("start", "Starts", Field.Pairs("", "When a character, sign or spot starts it", "enter", "When Link comes into the room")),
+            Field.Pick("start", "Starts", Field.Pairs("", "When a character, sign or spot starts it", "enter", "When Link comes into the room", "game", "When a new game starts, before all else")),
             Field.Tick("again", "Plays every time, not just once"),
             Field.Signal("when", "Only if this signal is on", AboutSignals),
             Field.Signal("unless", "Not once this signal is on", AboutSignals),
         };
+
+        /// <summary>The same for a cutscene that opens a new game.</summary>
+        public static IEnumerable<Field> Opening()
+        {
+            yield return Start[0];
+            yield return Field.Note("This is the very first thing in a new game, and never plays again after that. It plays in the room where the game starts.");
+            yield return Field.Tick("dark", "Black until a step fades it in", "Nothing shows at first, not even for a moment. Add the step \"Fade\", back from black, when the room should appear.");
+        }
 
         static string Of(IEnumerable<Field> fields, string key, WorldLayout.Settings set) { var f = fields.First(q => q.Key == key); return f.NameOf(set[key]); }
 
@@ -408,7 +418,7 @@ namespace MinishMaker.UI
         public static string Describe(WorldLayout.Step q)
         {
             var s = q.Set;
-            var who = s["who"] == "" ? "Link" : s["who"];
+            var who = s["who"] == "" ? "Link" : s["who"] == WorldStory.Narrator ? "Narrator" : s["who"];
             var f = OfStep(q.What, Field.Pairs("Link", "Link"), new KeyValuePair<string, string>[0]);
             Func<string, string> of = key => Of(f, key, s).ToLower();
             var words = s["text"].Replace("\n", " ");

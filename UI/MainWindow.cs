@@ -83,9 +83,11 @@ namespace MinishMaker.UI
             SetUpDetails();
             SetUpTilePanel();
             SetUpPicker();
+            SetUpTileMaker();
             SetUpUpdating();
             SetUpBackups();
             SetUpShell();
+            SetUpNewRooms();
             WindowPlaces.Remember(this, "main");
             EnableEditor(false);
             UpdateWindowTitle();
@@ -441,6 +443,8 @@ namespace MinishMaker.UI
 
         private void LoadProjectData()
         {
+            if (tileMaker != null) tileMaker.Dispose();
+            tileMaker = null;
             if (stampWindow != null) stampWindow.Close(); // it still saves to the project that it belongs to
             mapGridBox.Image = new Bitmap(1, 1); //reset some things on loading a rom
             bottomTileGridBox.Image = new Bitmap(1, 1);
@@ -484,6 +488,7 @@ namespace MinishMaker.UI
             objectPlacementToolStripButton.Enabled = enabled;
             warpToolStripButton.Enabled = enabled;
             ShellEnabled(enabled);
+            newRoomButton.Enabled = enabled;
             BackupsEnabled(enabled);
         }
 
@@ -600,15 +605,17 @@ namespace MinishMaker.UI
             if (currentRoom != null)
             {
                 metatileEditor.currentArea = currentArea;
-                var room = MapManager.Instance.MapAreas.Single(a => a.Index == currentArea).Rooms.First();
-                if (!room.Loaded)
-                {
-                    room.LoadRoom(currentArea);
-                }
-                metatileEditor.RedrawTiles(room);
+                metatileEditor.RedrawTiles(currentRoom);
             }
 
             metatileEditor.FormClosed += new FormClosedEventHandler(OnMetaTileEditorClose);
+            metatileEditor.Changed = area =>
+            {
+                var editor = metatileEditor;
+                metatileEditor = null; // it is up to date itself, and would lose the picked tile
+                try { TilesEdited(area); }
+                finally { metatileEditor = editor; }
+            };
             metatileEditorToolStripMenuItem.Checked = true;
             WindowPlaces.Remember(metatileEditor, "metatiles");
             metatileEditor.Show();
@@ -1136,12 +1143,13 @@ namespace MinishMaker.UI
             if (metatileEditor != null)
             {
                 metatileEditor.currentArea = currentArea;
-                room = MapManager.Instance.MapAreas.Single(a => a.Index == currentArea).Rooms.First();
-                if (!room.Loaded)
-                {
-                    room.LoadRoom(currentArea);
-                }
                 metatileEditor.RedrawTiles(currentRoom);
+            }
+
+            if (tileMaker != null)
+            {
+                if (currentRoom.GroundIsPicture) tileMaker.Enabled = false;
+                else { tileMaker.Enabled = true; tileMaker.ShowRoom(currentArea, currentRoom); }
             }
 
             if (areaEditor != null && isDifferentArea)//still in the same area? dont reload

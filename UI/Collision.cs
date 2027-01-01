@@ -48,6 +48,16 @@ namespace MinishMaker.UI
             act = known ? acts[type] : 0;
         }
 
+        /// <summary>What a type does, in words. Empty for open ground.</summary>
+        public static string TypeWords(int type)
+        {
+            var one = new Collision();
+            one.tiles[0, 0] = Read(type);
+            return one.Words(Point.Empty);
+        }
+
+        Collision() { w = h = 1; tiles = new Tile[1, 1]; }
+
         static Tile ReadKind(int type)
         {
             if (of != ROM.Instance)
@@ -162,6 +172,9 @@ namespace MinishMaker.UI
                 default: return true;
             }
         }
+
+        /// <summary>How many places of a list hold a tile.</summary>
+        public int Tiles { get { return tiles.Cast<Tile>().Count(t => t.Type >= 0); } }
 
         public List<Point> Find(string sort)
         {
@@ -390,7 +403,7 @@ namespace MinishMaker.UI
                 case Kind.Solid: return "Blocked: Link can't walk here.";
                 case Kind.Corners: return "Partly blocked: only the red part stops Link.";
                 case Kind.Partly: return "Partly blocked: a slanted, thin or special edge.";
-                case Kind.Water: return "Deep water: Link needs to be able to swim.";
+                case Kind.Water: return "Deep water: Link swims here until his stamina runs out.";
                 case Kind.Shallow: return "Shallow water: Link can walk here, but tiny Link has to swim.";
                 case Kind.Hole: return "A hole: Link falls in.";
                 case Kind.Climb: return "Link can climb here, both ways.";

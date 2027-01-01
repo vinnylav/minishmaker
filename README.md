@@ -8,6 +8,7 @@ This is a custom fork of [Minish Maker 0.6.1a](https://github.com/minishmaker/mi
 
 **World window**
 - Arrange every room on one big board. Rooms that touch are connected.
+- Make brand new rooms that the original game never had, up to 64 in each area
 - Add the original overworld, or every cave, house and dungeon, from your ROM
 - Draw entrances, teleports and beam rings between rooms
 - Rough in roads, water, cliffs and ground across the whole board, then fill the rooms underneath
@@ -26,8 +27,10 @@ This is a custom fork of [Minish Maker 0.6.1a](https://github.com/minishmaker/mi
 - Land, in caves and rooms: draw floor and walls as kinds of land, and the tiles follow, with a ring around the brush that says how far tiles may change
 - Land out of doors: "Draw" lists all the ground, paths, water, high ground and trees that an area has, also in an empty room
 - Paths that keep to the brush: "Change around" 0 holds a path's or water's edge under the brush, and the "Draw" list shows what a room's tiles can draw
-- Auto trees: pick a tree and draw a forest, on the drawing map or as a Forest stroke on the World board
-- Combine the Mine's and Gleerok's tiles, so that both rooms can use both looks
+- Auto trees: pick a tree and draw a forest, on the drawing map or as a Forest stroke on the World board. Both kinds of tree in the woods, thick forest with its vines and light, and whole dead trees with one click
+- Reanalyze: reads a whole room as a rough drawing and puts its edges right with Auto edges as it is today, in one step that undo takes back. Trees with pieces missing and the floors and walls of caves are put right too. "Redo it all" beside it picks every edge again. Each room says which auto tiles it was last reanalyzed with
+- Combine the Mine's and Gleerok's tiles, so that both rooms can use both looks, or give the Crenel Bombs fountain the tiles of Deepwood Shrine
+- Make a tile: draw a tile of your own or change one, pick what it does from a list in plain words, and use it in every room of the area. Changes from the Metatile Editor show up in Play too
 - A brush that makes any wall climbable
 - Zoom, and a tile panel you can move and resize
 - Show collision: blocked tiles, water, holes and one-way ledges
@@ -48,7 +51,8 @@ This is a custom fork of [Minish Maker 0.6.1a](https://github.com/minishmaker/mi
 - Kinstones to hide, count and fuse, and fusions that open something anywhere in the world
 - Wind crests and the ocarina, to fly around your own world map
 - Day and night, with an ocarina that sets the time, lights that shine after dark, and a preview of any hour
-- Cutscenes, and music and light for each room
+- Cutscenes, one that opens a new game included, and music and light for each room
+- See what the original characters, objects and hidden events of a room do, with pictures and their scenes step by step
 
 **Playing it**
 - Play: opens your world in your emulator, in the room you are drawing or from the start. No other tools needed.

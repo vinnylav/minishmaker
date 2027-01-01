@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using MinishMaker.Utilities;
 
 namespace MinishMaker.Core
@@ -350,6 +351,16 @@ namespace MinishMaker.Core
             return new TileSet(tileSetAddrs, roomPath);
         }
 
+        /// <summary>The places of the small pictures that the clouds are made of. Their map is loaded along with the tiles.</summary>
+        public IEnumerable<int> CloudPieces()
+        {
+            foreach (var map in tileSetAddrs.Where(a => a.dest == 0xF000))
+            {
+                var raw = DataHelper.GetData(map);
+                for (int i = 0; i + 1 < raw.Length; i += 2) yield return MixedTiles.Half + ((raw[i] | raw[i + 1] << 8) & 0x3FF);
+            }
+        }
+
         public PaletteSet GetPaletteSet()
         {
             return new PaletteSet(paletteSetID);
@@ -645,7 +656,8 @@ namespace MinishMaker.Core
             switch (type)
             {
                 case DataType.roomMetaData:
-                    retAddr = roomMetaDataTableLoc;
+                    // An area with new rooms has a longer list elsewhere. File > Build takes the original rooms' rows from the old one.
+                    retAddr = ROM.Instance.IsNew(areaIndex, roomIndex) ? roomMetaDataTableLoc : NewRooms.OriginalRow(ROM.Instance.plain, areaIndex, roomIndex, false);
                     break;
 
                 case DataType.bg1TileSet:
@@ -746,7 +758,7 @@ namespace MinishMaker.Core
                     int areaWarpTableAddr = r.ReadAddr(areaWarpTableAddrLoc);
 
                     int roomWarpTableAddrLoc = areaWarpTableAddr + (roomIndex << 2);
-                    retAddr = roomWarpTableAddrLoc;
+                    retAddr = ROM.Instance.IsNew(areaIndex, roomIndex) ? roomWarpTableAddrLoc : NewRooms.OriginalRow(ROM.Instance.plain, areaIndex, roomIndex, true);
                     break;
 
                 default:

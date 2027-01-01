@@ -20,6 +20,17 @@ namespace MinishMaker.UI
         int pnum = 0;
         int currentLayer = 1;
         public int currentArea = -1;
+
+        /// <summary>The room whose tiles are edited: the open one, or any other of the area. Changes go to every room with the same tiles.</summary>
+        Room EditedRoom
+        {
+            get
+            {
+                var here = MainWindow.currentRoom;
+                if (here != null && !here.GroundIsPicture && MainWindow.currentArea == currentArea) return here;
+                return MapManager.Instance.MapAreas.Single(a => a.Index == currentArea).Rooms.First();
+            }
+        }
         bool vFlip = false;
         bool hFlip = false;
 
@@ -69,7 +80,7 @@ namespace MinishMaker.UI
 
             var enlarged = Magnify(metaTiles[currentLayer - 1], new Rectangle(xpos * 16, ypos * 16, 16, 16), 4);
 
-            var room = MapManager.Instance.MapAreas.Single(a => a.Index == currentArea).Rooms.First();
+            var room = EditedRoom;
 
             currentTileInfo = room.GetMetaTileData(ref currentTileType, metaTileGridBox.SelectedIndex, currentLayer);
 
@@ -92,7 +103,7 @@ namespace MinishMaker.UI
             bRPalette.Text = (currentTileInfo[7] >> 4).Hex();       //last 4 bits of 8th byte
 
             mTId.Text = metaTileGridBox.SelectedIndex.Hex();
-            mTType.Text = (currentTileType[0] + (currentTileType[1] << 8) & 0x3ff).Hex();
+            mTType.Text = (currentTileType[0] + (currentTileType[1] << 8)).Hex(); // types go up to 0x573
 
             selectedMetaGridBox.Image = enlarged;
         }
@@ -103,7 +114,7 @@ namespace MinishMaker.UI
 
             pnum -= 1;
 
-            var room = MapManager.Instance.MapAreas.Single(a => a.Index == currentArea).Rooms.First();
+            var room = EditedRoom;
             DrawTileset(room.tileSet, room.palettes);
 
             if (pnum == 0)
@@ -121,7 +132,7 @@ namespace MinishMaker.UI
 
             pnum += 1;
 
-            var room = MapManager.Instance.MapAreas.Single(a => a.Index == currentArea).Rooms.First();
+            var room = EditedRoom;
             DrawTileset(room.tileSet, room.palettes);
 
             if (pnum == 15)
@@ -181,7 +192,7 @@ namespace MinishMaker.UI
 
         private Bitmap DrawTile()
         {
-            var room = MapManager.Instance.MapAreas.Single(a => a.Index == currentArea).Rooms.First();
+            var room = EditedRoom;
             var b = new Bitmap(8, 8);
             var tnum = tileSetGridBox.SelectedIndex;
 
@@ -235,7 +246,7 @@ namespace MinishMaker.UI
             if (metaTileGridBox.SelectedIndex == -1)
                 return;
 
-            var room = MapManager.Instance.MapAreas.Single(a => a.Index == currentArea).Rooms.First();
+            var room = EditedRoom;
             byte[] metatypes = new byte[2];
             var metadata = room.GetMetaTileData(ref metatypes, metaTileGridBox.SelectedIndex, currentLayer);
             var hasTypeChange = !metatypes.SequenceEqual(currentTileType);
@@ -243,28 +254,8 @@ namespace MinishMaker.UI
 
             if (hasTypeChange || hasInfoChange)
             {
-                room.SetMetaTileData(currentTileInfo, currentTileType, metaTileGridBox.SelectedIndex, currentLayer);
-                AutoTiles.Forget();
-            }
-
-            if (room.Mix != null)
-            {
-                if (hasInfoChange || hasTypeChange) Project.Instance.AddPendingChange(new MixedTilesChange(currentArea));
-                hasInfoChange = hasTypeChange = false;
-            }
-            if (hasInfoChange)
-            {
-                if (currentLayer == 1)
-                    Project.Instance.AddPendingChange(new Bg1MetaTileSetChange(currentArea));
-                if (currentLayer == 2)
-                    Project.Instance.AddPendingChange(new Bg2MetaTileSetChange(currentArea));
-            }
-            if (hasTypeChange)
-            {
-                if (currentLayer == 1)
-                    Project.Instance.AddPendingChange(new Bg1MetaTileTypeChange(currentArea));
-                if (currentLayer == 2)
-                    Project.Instance.AddPendingChange(new Bg2MetaTileTypeChange(currentArea));
+                OwnTiles.Set(currentArea, room, currentLayer, metaTileGridBox.SelectedIndex, currentTileInfo, currentTileType);
+                changed = true;
             }
 
             var image = metaTiles[currentLayer - 1];
@@ -272,7 +263,14 @@ namespace MinishMaker.UI
             int y = metaTileGridBox.SelectedIndex / 16;
             MetaTileSet.DrawTileData(ref image, currentTileInfo, new Point(x * 16, y * 16), room.tileSet, room.palettes, currentLayer == 1, true);
             metaTileGridBox.Image = image;
+            if (changed && Changed != null) Changed(currentArea);
+            changed = false;
         }
+
+        bool changed;
+
+        /// <summary>Called with the area after its tiles were changed.</summary>
+        public Action<int> Changed;
 
         private void selectedMetaTileBox_Click(object sender, EventArgs e)
         {
@@ -399,7 +397,7 @@ namespace MinishMaker.UI
 
             int palnum = data >> 12;//last 4 bits
 
-            var room = MapManager.Instance.MapAreas.Single(a => a.Index == currentArea).Rooms.First();
+            var room = EditedRoom;
             var b = new Bitmap(8, 8);
 
             if (currentLayer == 1)
@@ -484,24 +482,17 @@ namespace MinishMaker.UI
 
                 byte[] data = File.ReadAllBytes(ofd.FileName);
                 Bitmap inImage = BitmapHandler.LoadBitmap(data);
+                if (inImage.Width != 0x100 || inImage.Height != 0x80) { MessageBox.Show("The picture has to be 256 by 128 pixels, as the exported ones are."); return; }
                 byte[] tsetData = DecodeIndices(inImage);
 
-                var room = MapManager.Instance.MapAreas.Single(a => a.Index == currentArea).Rooms.First();
-                room.tileSet.SetTileSetData(tsetType, tsetData);
+                var room = EditedRoom;
+                // Only the pictures that differ are kept, so that nothing of the ROM's sheet goes into the project.
+                var before = room.tileSet.GetTileSetData(tsetType);
+                var changedPieces = Enumerable.Range(0, 512).Where(i => i > 0 && Enumerable.Range(i * 32, 32).Any(b => before[b] != tsetData[b]))
+                    .ToDictionary(i => (int)tsetType * 512 + i, i => tsetData.Skip(i * 32).Take(32).ToArray());
+                OwnTiles.SetPieces(currentArea, room, changedPieces);
                 RedrawTiles(room);
-
-                switch (tsetType)
-                {
-                    case TileSet.TileSetDataType.BG1:
-                        Project.Instance.AddPendingChange(new Bg1TileSetChange(currentArea));
-                        break;
-                    case TileSet.TileSetDataType.BG2:
-                        Project.Instance.AddPendingChange(new Bg2TileSetChange(currentArea));
-                        break;
-                    case TileSet.TileSetDataType.COMMON:
-                        Project.Instance.AddPendingChange(new CommonTileSetChange(currentArea));
-                        break;
-                }
+                if (changedPieces.Count > 0 && Changed != null) Changed(currentArea);
             }
         }
 
@@ -525,7 +516,7 @@ namespace MinishMaker.UI
         {
             using (SaveFileDialog sfd = new SaveFileDialog())
             {
-                var room = MapManager.Instance.MapAreas.Single(a => a.Index == currentArea).Rooms.First();
+                var room = EditedRoom;
                 sfd.Filter = "Bitmap files|*.png|All Files|*.*";
                 sfd.Title = "Save " + tsetType + " tileset file";
                 sfd.FileName = tsetType + "_" + currentArea.Hex() + ".png";
@@ -548,7 +539,7 @@ namespace MinishMaker.UI
         {
             using (SaveFileDialog sfd = new SaveFileDialog())
             {
-                var room = MapManager.Instance.MapAreas.Single(a => a.Index == currentArea).Rooms.First();
+                var room = EditedRoom;
                 sfd.Filter = "Palette files|*.pal|All Files|*.*";
                 sfd.Title = "Save palette file";
                 sfd.FileName = "palette_" + currentArea.Hex() + ".pal";

@@ -102,6 +102,7 @@
     <Compile Include="Core\ChangeTypes\List1DataChange.cs" />
     <Compile Include="Core\ChangeTypes\PaletteChange.cs" />
     <Compile Include="Core\ChangeTypes\MixedTilesChange.cs" />
+    <Compile Include="Core\ChangeTypes\OwnPiecesChange.cs" />
     <Compile Include="Core\ChangeTypes\PhaseDataChange.cs" />
     <Compile Include="UI\Phases.cs" />
     <Compile Include="Core\ChangeTypes\RoomMetadataChange.cs" />
@@ -137,6 +138,9 @@
     <Compile Include="UI\Details.cs" />
     <Compile Include="UI\Things.cs" />
     <Compile Include="UI\Originals.cs" />
+    <Compile Include="UI\HiddenEvents.cs" />
+    <Compile Include="UI\OriginalPicture.cs" />
+    <Compile Include="UI\OriginalScene.cs" />
     <Compile Include="UI\OriginalMap.cs" />
     <Compile Include="UI\Neighbors.cs" />
     <Compile Include="UI\RoughOnMap.cs" />
@@ -148,6 +152,7 @@
     <Compile Include="UI\Climb.cs" />
     <Compile Include="UI\SketchOnMap.cs" />
     <Compile Include="UI\TilePicker.cs" />
+    <Compile Include="UI\TileMaker.cs" />
     <Compile Include="UI\TileLayout.cs" />
     <Compile Include="UI\ShowPanel.cs" />
     <Compile Include="UI\AutoTiles.cs" />
@@ -157,14 +162,18 @@
     <Compile Include="UI\WorldLook.cs" />
     <Compile Include="UI\AutoBrush.cs" />
     <Compile Include="UI\AutoHills.cs" />
+    <Compile Include="UI\AutoRedo.cs" />
+    <Compile Include="UI\Reanalyze.cs" />
     <Compile Include="UI\AutoLand.cs" />
     <Compile Include="UI\LandBrush.cs" />
     <Compile Include="UI\AutoTrees.cs" />
+    <Compile Include="UI\AutoThings.cs" />
     <Compile Include="UI\AutoCorners.cs" />
     <Compile Include="UI\AutoMass.cs" />
     <Compile Include="UI\AutoPieces.cs" />
     <Compile Include="UI\Menus.cs" />
     <Compile Include="UI\PinkTiles.cs" />
+    <Compile Include="UI\NewRoom.cs" />
     <Compile Include="UI\PinkCleanup.cs" />
     <Compile Include="UI\MixTiles.cs" />
     <Compile Include="UI\AutoLessons.cs" />
@@ -241,6 +250,9 @@
     <Compile Include="Core\MapManager.cs" />
     <Compile Include="Core\MetaTileSet.cs" />
     <Compile Include="Core\MixedTiles.cs" />
+    <Compile Include="Core\NewRooms.cs" />
+    <Compile Include="Core\OwnTiles.cs" />
+    <Compile Include="Core\TileDraft.cs" />
     <Compile Include="Core\PaletteSet.cs" />
     <Compile Include="Core\ROM.cs" />
     <Compile Include="Core\Room.cs" />
