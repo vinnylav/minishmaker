@@ -642,6 +642,7 @@ namespace MinishMaker.UI
             ItemSpots.GiveNumbers(world);
             CheckAgain();
             main.ShowDetails();
+            main.ShowSprites();
         }
 
         void CheckAgain()

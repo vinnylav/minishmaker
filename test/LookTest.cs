@@ -232,7 +232,7 @@ static class LookTest
         Say("the board can close", Get(main, "worldWindow") == null);
 
         var tabs = (List<ToolStrip>)Get(main, "sideTabs");
-        Say("six tabs on the right", tabs.All(t => t.Items.Count == 6 && t.Items.Cast<ToolStripItem>().All(i => !i.IsOnOverflow)));
+        Say("seven tabs on the right", tabs.All(t => t.Items.Count == 7 && t.Items.Cast<ToolStripItem>().All(i => !i.IsOnOverflow)));
         ((Control)Get(main, "tilePanel")).Visible = false; // the Things tab, as when a room is open
         ((Control)Get(main, "detailPanel")).Visible = true;
         Call(main, "ShowThingList", true);

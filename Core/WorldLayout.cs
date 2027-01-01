@@ -288,6 +288,8 @@ namespace MinishMaker.Core
         public List<Quest> Quests = new List<Quest>();
         public List<Item> Items = new List<Item>();
         public List<Settings> Recipes = new List<Settings>();
+        /// <summary>The pictures of the game that were drawn over, by key: a digit for each pixel. See Sprites.cs.</summary>
+        public SortedDictionary<string, string> Sprites = new SortedDictionary<string, string>(StringComparer.Ordinal);
 
         /// <summary>A character by "ROOM NAME", the way quests name them, or null.</summary>
         public PlacedThing Person(string who)
@@ -731,6 +733,7 @@ namespace MinishMaker.Core
             foreach (var q in Quests) sb.Append("quest|" + Clean(q.Name) + q.Set + "\n");
             foreach (var i in Items) sb.Append("item|" + i.Key + i.Set + "\n");
             foreach (var r in Recipes) sb.Append("recipe" + r + "\n");
+            foreach (var s in Sprites) sb.Append("sprite|" + s.Key + "|" + s.Value + "\n");
             foreach (var room in Climb.OrderBy(r => r.Key, StringComparer.Ordinal))
                 foreach (var t in room.Value.OrderBy(t => t.Y).ThenBy(t => t.X))
                 {
@@ -831,6 +834,9 @@ namespace MinishMaker.Core
                         break;
                     case "recipe":
                         w.Recipes.Add(Settings.Read(p.Skip(1)));
+                        break;
+                    case "sprite":
+                        w.Sprites[p[1]] = p[2].ToUpperInvariant();
                         break;
                     case "climb":
                         HashSet<Point> tiles;

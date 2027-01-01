@@ -59,11 +59,13 @@ namespace MinishMaker.Core
             Buffer.BlockCopy(game, 0, made, 0, Place);
             for (int i = Place + block.Length; i < size; i++) made[i] = 0xFF;
             Buffer.BlockCopy(block, 0, made, Place, block.Length);
+            Sprites.PutAll(layout, made, world.Notes);
             foreach (var p in patches) Buffer.BlockCopy(BitConverter.GetBytes(p.Value), 0, made, p.Key, 4);
             return new Made { Game = made, Notes = world.Notes, Start = world.At(world.StartRoom.Key, world.Start.X, world.Start.Y) };
         }
 
-        static byte[] Ready(byte[] rom)
+        /// <summary>The ready-made game, to read from.</summary>
+        internal static byte[] Ready(byte[] rom)
         {
             uint from = Bps.Crc(rom, rom.Length);
             if (ready != null && readyFrom == from) return ready;

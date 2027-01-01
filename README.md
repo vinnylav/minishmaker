@@ -47,6 +47,7 @@ This is a custom fork of [Minish Maker 0.6.1a](https://github.com/minishmaker/mi
 - Shops with prices, and characters who sell or trade
 - Your own quests, on the Quests page of the game's menu
 - Items of your own: draw them, say what they do, and put them on the ground, in chests, shops, quests or with enemies
+- Sprites: draw over the buttons, menu icons and other pictures of the game in its own colors, or save a sheet as a PNG, change it in another program and open it again
 - Permanent numbers for every item spot and a "Never shuffle" tick, as groundwork for a later Randomize mode
 - Cooking pots, with recipes that you make
 - Phases: more than one drawing of the same room, switched by a signal
