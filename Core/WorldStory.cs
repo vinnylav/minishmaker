@@ -19,7 +19,7 @@ namespace MinishMaker.Core
             { "fairy", 8 }, { "fairy-fountain", 8 }, { "great-fairy", 9 }, { "shrink", 10 }, { "for-sale", 40 }, { "cook-pot", 42 },
             { "kinstone", 50 }, { "crest", 53 }, { "light", 70 }, { "warmth", 71 }, // and 51 and 52, which people bring along
             { "teacher", 60 }, { "figurine", 61 }, { "gallery", 62 }, { "figurine-machine", 63 }, { "game", 64 }, { "game-piece", 65 },
-            { "block", 11 }, { "lever", 12 }, { "pull-lever", 13 }, { "torch", 14 }, { "eye", 15 }, { "clone", 16 }, { "minecart", 17 }, { "platform", 18 }, { "rule", 19 }, { "boss", 20 },
+            { "block", 11 }, { "lever", 12 }, { "pull-lever", 13 }, { "torch", 14 }, { "eye", 15 }, { "clone", 16 }, { "minecart", 17 }, { "platform", 18 }, { "rule", 19 }, { "boss", 20 }, { "drift-stone", 21 },
         };
         /// <summary>These have a look, and cutscenes can name them.</summary>
         public static readonly string[] People = { "person", "teacher", "game" };
@@ -449,6 +449,10 @@ namespace MinishMaker.Core
                         px = x * 16 + w * 8;
                         py = y * 16 + h * 8;
                         amount = Clamp(Number(o["links"], 1), 1, 4);
+                        break;
+                    case "drift-stone":
+                        a = Clamp(seconds == 0 ? 5 : seconds, 2, 30);
+                        amount = Clamp(Number(o["far"], 2), 1, 4);
                         break;
                     case "lever":
                     case "pull-lever":
