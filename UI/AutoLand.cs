@@ -143,7 +143,7 @@ namespace MinishMaker.UI
             try
             {
                 if (!first.Bg2Exists || first.GroundIsPicture) return;
-                Outdoors = area <= LastOpenArea || AutoTrees.For(area, first).Any || AutoTiles.For(area, first).Floats;
+                Outdoors = area <= LastOpenArea || AutoTrees.All(area, first).Any(t => t.Any) || AutoTiles.For(area, first).Floats;
                 if (Outdoors) return;
                 looks[0] = hasTop ? AutoTiles.Looks(first, area, 1) : null;
                 looks[1] = AutoTiles.Looks(first, area, 2);
