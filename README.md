@@ -56,6 +56,7 @@ This is a custom fork of [Minish Maker 0.6.1a](https://github.com/minishmaker/mi
 - The Rime Lily, which freezes deep water into blocks of ice for Link to walk on
 - Metal slabs, blocks and chests, which Link lifts and carries from afar with the Lodestone
 - Hot and cold rooms, where water, ice, lava and fire change how warm Link is, and food or clothes protect him
+- Rain that makes walls slippery and puts out fires, snow, and heat waves
 - Cutscenes, one that opens a new game included, and music and light for each room
 - See what the original characters, objects and hidden events of a room do, with pictures and their scenes step by step
 
