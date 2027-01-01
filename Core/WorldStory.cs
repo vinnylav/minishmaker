@@ -99,6 +99,16 @@ namespace MinishMaker.Core
         public static readonly Dictionary<string, int>
             Climates = new Dictionary<string, int> { { "freezing", 1 }, { "cold", 2 }, { "cool", 3 }, { "mild", 4 }, { "warm", 5 }, { "hot", 6 }, { "scorching", 7 } },
             Warmths = new Dictionary<string, int> { { "much-colder", 4 }, { "colder", 6 }, { "warmer", 10 }, { "much-warmer", 12 } };
+        // Rain, snow and heat waves, see include/hackWeather.h in the game's source. 16 more is weather that comes and goes.
+        public static readonly Dictionary<string, int> Weathers = new Dictionary<string, int> { { "rain", 1 }, { "snow", 2 }, { "heat", 3 } };
+        static int WeatherOf(WorldLayout.Settings o) { int kind = Look(Weathers, o["weather"], 0); return kind != 0 && o["weathercomes"] == "1" ? kind | 16 : kind; }
+
+        /// <summary>How warm a room is at most, or at least, in the degrees of src/hackClimate.c, weather included.</summary>
+        public static int Degrees(WorldLayout.Settings o, string climate)
+        {
+            int weather = o["weather"] == "snow" ? -4 : o["weather"] == "heat" ? 4 : 0;
+            return Clamp((o[climate] == "" ? 0 : Look(Climates, o[climate], 4) * 2 - 8) + weather, -6, 6);
+        }
         public const int MostLights = 24; // in a room
 
         static uint Crc(byte[] data) { return Bps.Crc(data, data.Length); }
@@ -767,7 +777,8 @@ namespace MinishMaker.Core
                 Rooms.Add(new[] { m.Area, m.Room, Look(WorldTables.Music, o["music"], 0xFF), o["keep"] == "1" ? m.OwnChests ? 2 : 1 : 0,
                     o["light"] == "" || o["light"] == "100" ? 0xFFFF : Number(o["light"], 100) * 256 / 100, Signal(o["beaten"]), dungeons.TryGetValue(s.Key, out dungeon) ? dungeon : 0,
                     o["sky"] == "yes" ? 1 : o["sky"] == "no" ? 2 : 0, Look(WorldTables.Music, o["nightmusic"], 0xFF),
-                    Look(Climates, o["climate"], 0) | Look(Climates, o["nightclimate"], 0) << 4 });
+                    Look(Climates, o["climate"], 0) | Look(Climates, o["nightclimate"], 0) << 4,
+                    WeatherOf(o), WeatherOf(o) != 0 ? Signal(o["weatherwhen"]) : 0 });
             }
             foreach (var p in world.Rooms.Values.OrderBy(m => m.Key).SelectMany(m => m.Phases)) p.When = Signal(p.Signal);
         }
