@@ -446,7 +446,7 @@ namespace MinishMaker.Core
                 targets.Add(trade);
             }
             foreach (var q in world.Quests) Place(q);
-            foreach (var s in world.Scenes.Where(s => s.Set["start"] == "enter" && number.ContainsKey(s.Room)))
+            foreach (var s in world.Scenes.Where(s => (s.Set["start"] == "enter" || s.Set["start"] == "game" && s.Room == world.StartId) && number.ContainsKey(s.Room)))
                 targets.Add(new Target { R = number[s.Room], Name = "the cutscene " + s.Name, Scene = s.Name, When = s.Set["when"], Enter = true, Report = false });
             foreach (var s in world.Setups.Where(s => s.Value["beaten"] != "" && number.ContainsKey(s.Key)))
                 targets.Add(new Target { R = number[s.Key], Name = "beating the enemies", Sets = s.Value["beaten"], Enter = true, Beaten = true, Report = false, NeedsOne = Can.Sword | Can.Stick | Can.Bombs | Can.Bow });

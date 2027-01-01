@@ -74,7 +74,7 @@ namespace MinishMaker.UI
             "Giant rock", "Giant rock2", "Special chest", "", "Pullable lever", "Minecart", "Thought bubble", "Hidden ladder down",
             "Gentari curtain", "Lava platform", "Paper", "Bed cover", "Mask", "House door int", "Whirlwind", "Block on the stairs",
             "Swordsman newsletter", "Ezlo cap flying", "Giant twig", "", "Thunderbolt", "Ladder hole", "Water drop object", "Gleerok particle",
-            "Link emptying bottle", "Cutscene orchestrator", "Cutscene misc object", "Crenel bean sprout", "Minecart door", "Object on pillar", "Mineral water source", "Minish sized archway",
+            "Link emptying bottle", "Scene of the original game", "Cutscene misc object", "Crenel bean sprout", "Minecart door", "Object on pillar", "Mineral water source", "Minish sized archway",
             "", "Pushable grave", "Stone tablet", "Lilypad small", "Minish portal stone", "Macro crystal", "Macro leaf", "Bell",
             "Huge decoration", "Shrinking hieroglyphs", "Steam", "Pushable lever", "Huge shoes", "Object on beetle", "Mazaal object", "Pico bloom",
             "Board", "Bench", "Big vortex", "Big pushable lever", "Small ice block", "Big ice block", "Trapdoor", "Octorok boss object",
