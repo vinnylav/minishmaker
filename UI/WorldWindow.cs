@@ -1587,6 +1587,7 @@ namespace MinishMaker.UI
                 world.Setups.Remove(gone.Id);
                 world.Phases.Remove(gone.Id);
                 foreach (var key in world.Own.Keys.Where(k => k.StartsWith(gone.Id + "|")).ToList()) world.Own.Remove(key);
+                foreach (var key in world.Opened.Keys.Where(k => k.StartsWith(gone.Id + "|")).ToList()) world.Opened.Remove(key);
                 world.Scenes.RemoveAll(s => s.Room == gone.Id);
             }
             selected = null;

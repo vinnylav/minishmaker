@@ -42,7 +42,7 @@ This is a custom fork of [Minish Maker 0.6.1a](https://github.com/minishmaker/mi
 - Chests, enemies, objects, items, entrances and bombable walls. Drag to move them.
 - Characters and signs with your own words, switches, gates, hidden spots and fairies
 - Sword teachers, figurines, minigames and 36 more enemies
-- Signals that join things together, such as a switch that opens a gate
+- Signals that join things together, such as a switch that opens a gate. Chests, bombed walls and items that Link picks up can turn them on too
 - Puzzle pieces: blocks, levers, torches, eye switches, clone tiles, minecarts and moving platforms, and rules that join their signals
 - Shops with prices, and characters who sell or trade
 - Your own quests, on the Quests page of the game's menu

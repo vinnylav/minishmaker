@@ -139,7 +139,7 @@ namespace MinishMaker.UI
                     var id = IdOfItem((ItemType)c.itemId, c.itemSubNumber);
                     facts.Items.Add(new Playthrough.Item
                     {
-                        X = c.chestLocation & 63, Y = c.chestLocation >> 6 & 63, Chest = true, Id = id,
+                        X = c.chestLocation & 63, Y = c.chestLocation >> 6 & 63, Chest = true, Id = id, Sets = world.OpenedAt(r.Id, c.chestLocation & 63, c.chestLocation >> 6 & 63),
                         Name = Playthrough.IsGear(id) ? "a chest" : "a chest with " + Small(id != null && !id.StartsWith("kinstone") ? Thing.NameOf(id) : MainWindow.Words((ItemType)c.itemId))
                     });
                 }
@@ -149,10 +149,11 @@ namespace MinishMaker.UI
                 if (o.Kind != 'O' || o.Data.objectId != 0) continue;
                 var id = IdOfItem((ItemType)o.Data.d1item);
                 var at = o.PlaceIn(world, r.Id);
+                var own = world.PeekOwn(r.Id, o.List, o.Slot);
                 facts.Items.Add(new Playthrough.Item
                 {
                     X = at.X >> 4, Y = at.Y >> 4, Id = id, Name = Playthrough.IsGear(id) ? Playthrough.GearName(id) : "the " + Small(o.Name),
-                    Needs = o.Data.d3 == 7 ? Can.MoleMitts : 0 // what lies under water only takes a dive, which Link can always do
+                    Sets = own == null ? "" : own["sets"], Needs = o.Data.d3 == 7 ? Can.MoleMitts : 0 // what lies under water only takes a dive, which Link can always do
                 });
             }
             if (changed(DataType.warpData)) foreach (var w in room.GetWarpData().TakeWhile(w => w.warpType != 0xFFFF)) AddWays(facts.Ways, w);

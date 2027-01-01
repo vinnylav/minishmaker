@@ -200,6 +200,27 @@ namespace MinishMaker.Core
         /// <summary>Music, light and so on, by room.</summary>
         public SortedDictionary<string, Settings> Setups = new SortedDictionary<string, Settings>(StringComparer.Ordinal);
         public List<Scene> Scenes = new List<Scene>();
+        /// <summary>What the chests and bombable walls of the rooms do once they are open, by "room|x|y": sets (the signal it turns on). For a wall it is the
+        /// middle tile. Things that were placed have that setting themselves.</summary>
+        public SortedDictionary<string, Settings> Opened = new SortedDictionary<string, Settings>(StringComparer.Ordinal);
+
+        static string OpenedKey(string room, int x, int y) { return string.Format(CultureInfo.InvariantCulture, "{0}|{1}|{2}", room, x, y); }
+
+        /// <summary>The signal that the chest or bombable wall on this tile turns on, or "".</summary>
+        public string OpenedAt(string room, int x, int y)
+        {
+            Settings s;
+            return Opened.TryGetValue(OpenedKey(room, x, y), out s) ? s["sets"] : "";
+        }
+
+        public void SetOpened(string room, int x, int y, string signal)
+        {
+            var key = OpenedKey(room, x, y);
+            if (signal == "") { Opened.Remove(key); return; }
+            if (!Opened.ContainsKey(key)) Opened[key] = new Settings();
+            Opened[key]["sets"] = signal;
+        }
+
         /// <summary>The names of the chest groups that were made, see ChestGroups.cs.</summary>
         public List<string> ChestGroups = new List<string>();
 
@@ -282,6 +303,7 @@ namespace MinishMaker.Core
         {
             Action<Settings, string[]> change = (s, keys) => { foreach (var k in keys) if (s[k] != "" && Same(s[k]) == Same(from)) s[k] = to; };
             foreach (var t in Things) change(t.Set, new[] { "sets", "when", "unless", "done", "sold", "calm" });
+            foreach (var s in Opened.Values.Concat(Own.Values)) change(s, new[] { "sets" });
             foreach (var s in Setups.Values) change(s, new[] { "beaten", "weatherwhen" });
             foreach (var s in Phases.Values.SelectMany(p => p.Values)) change(s, new[] { "when" });
             foreach (var s in Scenes.Select(s => s.Set).Concat(Scenes.SelectMany(s => s.Steps).Select(q => q.Set))) change(s, new[] { "when", "unless", "signal" });
@@ -472,6 +494,8 @@ namespace MinishMaker.Core
                 if (t.Name == "for-sale" || t.Name == "person" && Trades(t.Set)) tell(on, t.Set["sold"], t.Room);
                 foreach (var key in t.Name == "rule" ? RuleInputs : new[] { "when", "unless", "done" }) tell(waits, t.Set[key], t.Room);
             }
+            foreach (var o in Opened) tell(on, o.Value["sets"], o.Key.Split('|')[0]);
+            foreach (var o in Own.Where(o => o.Value["in"] == "1")) tell(on, o.Value["sets"], o.Key.Split('|')[0]);
             foreach (var s in Setups) tell(on, s.Value["beaten"], s.Key);
             foreach (var s in Setups.Where(s => s.Value["weather"] != "")) tell(waits, s.Value["weatherwhen"], s.Key);
             foreach (var room in Phases) foreach (var p in room.Value) tell(waits, p.Value["when"], room.Key);
@@ -693,6 +717,7 @@ namespace MinishMaker.Core
                 sb.Append(string.Format(c, "thing|{0}|{1}|{2}|{3}{4}\n", t.Room, t.Name, t.X, t.Y, t.Set));
             if (Time.Any) sb.Append("time" + Time + "\n");
             foreach (var g in ChestGroups) sb.Append("chestgroup|" + Clean(g) + "\n");
+            foreach (var o in Opened.Where(o => o.Value.Any)) sb.Append("opened|" + o.Key + o.Value + "\n");
             foreach (var s in Setups.Where(s => s.Value.Any))
                 sb.Append("setup|" + s.Key + s.Value + "\n");
             foreach (var r in Phases) foreach (var p in r.Value) sb.Append("phase|" + r.Key + "|" + p.Key.ToString(c) + p.Value + "\n");
@@ -777,6 +802,9 @@ namespace MinishMaker.Core
                         break;
                     case "chestgroup":
                         w.ChestGroups.Add(p[1]);
+                        break;
+                    case "opened":
+                        w.Opened[OpenedKey(p[1], int.Parse(p[2], c), int.Parse(p[3], c))] = Settings.Read(p.Skip(4));
                         break;
                     case "setup":
                         w.Setups[p[1]] = Settings.Read(p.Skip(2));

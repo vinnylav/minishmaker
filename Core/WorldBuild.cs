@@ -113,6 +113,7 @@ namespace MinishMaker.Core
             FindWalls();
             Story.FinishChests();
             PlaceThings();
+            Story.FinishTaken(Opened());
             Groups.Finish(Story.Rooms);
             if (counting) return;
             ClimbWalls();
@@ -477,6 +478,34 @@ namespace MinishMaker.Core
                             m.Walls.Add(new[] { x, y, number, flag, d.X, d.Y, front != 15 && front != 255 ? 1 : 0 });
                         }
                 }
+        }
+
+        /// <summary>What turns on a signal once it is open or taken, now that all have their flags: room, x, y, flag and signal.
+        /// The order is that of tools/hack/minishmaker.py: chests and walls, things of the original rooms, and things that were placed.</summary>
+        IEnumerable<Tuple<int, Point, int, string>> Opened()
+        {
+            foreach (var o in Layout.Opened.Select(o => new { At = o.Key.Split('|'), Signal = o.Value["sets"] }).Where(o => o.Signal.Trim() != "")
+                .Select(o => new { Key = KeyOf(o.At[0]), X = int.Parse(o.At[1]), Y = int.Parse(o.At[2]), o.Signal }).OrderBy(o => o.Key).ThenBy(o => o.X).ThenBy(o => o.Y))
+            {
+                BuiltRoom m;
+                WorldLayout.Settings setup;
+                if (!Rooms.TryGetValue(o.Key, out m)) continue;
+                int place = o.X | o.Y << 6;
+                var chests = m.Chests.Where(c => c[4] == place).Select(c => c[1]);
+                if (!m.OwnChests && Layout.Setups.TryGetValue(IdOf(o.Key), out setup) && setup["keep"] == "1")
+                    chests = chests.Concat(OriginalChests(o.Key).Where(c => c[0] != 4 && c[2] == place).Select(c => c[1]));
+                var flags = chests.Take(1).ToList();
+                if (flags.Count == 0) flags = m.Views.SelectMany(v => v.Walls).Where(w => w[0] == o.X && w[1] == o.Y).Select(w => w[3]).Distinct().ToList();
+                if (flags.Count == 0) Notes.Add(At(o.Key, o.X, o.Y) + ": nothing turns on \"" + o.Signal.Trim() + "\" here, because no chest or bombable wall is there.");
+                foreach (int flag in flags) yield return Tuple.Create(o.Key, new Point(o.X, o.Y), flag, o.Signal);
+            }
+            foreach (var t in Story.TakenOriginals()) yield return t;
+            foreach (var t in Layout.Things.Where(t => !WorldStory.Kinds.ContainsKey(t.Name) && t.Set["sets"] != ""))
+            {
+                BuiltRoom m;
+                if (!Rooms.TryGetValue(KeyOf(t.Room), out m)) continue;
+                foreach (var put in m.Things.Where(q => q.Key == t && q.Value > 0)) yield return Tuple.Create(m.Key, new Point(t.X, t.Y), put.Value, t.Set["sets"]);
+            }
         }
 
         void PlaceThings()

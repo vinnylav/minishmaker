@@ -64,9 +64,10 @@ namespace MinishMaker.UI
         static readonly Field Unless = Field.Signal("unless", "Gone once this signal is on", AboutSignals);
         /// <summary>For anything that can be there only by day or only by night.</summary>
         public static readonly Field There = Field.Pick("there", "There", Field.Pairs("", "Always", "day", "Only by day", "night", "Only by night"), "", "Day is from 6:00 to 19:00. Enemies come and go while Link watches. Anything else changes when he comes back to the room.");
+        public const string Opens = "Opening it turns on this signal", Takes = "Taking it turns on this signal";
         static readonly Field Fresh = Field.Tick("fresh", "As new each time Link comes in", "Its signal goes off then.");
         static Field Number(string key, string label, int min, int max, int normal) { var f = Field.Number(key, label, min, max); f.Else = normal.ToString(); return f; }
-        static Field Turns(string label) { return Field.Signal("sets", label, AboutSignals); }
+        public static Field Turns(string label) { return Field.Signal("sets", label, AboutSignals); }
 
         /// <summary>What a character does with kinstones. What they say about fusing shows once there is a piece to fuse.</summary>
         static IEnumerable<Field> Kinstones(WorldLayout.Settings set)
@@ -217,7 +218,7 @@ namespace MinishMaker.UI
                         Field.Note("The boss comes when Link has walked a few steps into the room. Once beaten it stays away."), There, When, Unless
                     }.Where(f => f != null).ToList();
                 case "big-chest":
-                    return new List<Field> { Field.Pick("item", "Holds", Items.Skip(1).Concat(QuestFields.Carried).ToArray(), "rupee-20"), Field.Signal("when", "Appears when this signal is on", AboutSignals) };
+                    return new List<Field> { Field.Pick("item", "Holds", Items.Skip(1).Concat(QuestFields.Carried).ToArray(), "rupee-20"), Turns(Opens), Field.Signal("when", "Appears when this signal is on", AboutSignals) };
                 case "spot":
                     return new[] { Field.Note("Link can't see this. It works when he walks over it."), Field.Number("w", "Tiles wide", 1, 63), Field.Number("h", "Tiles high", 1, 63) }
                         .Concat(scene).Concat(new[] { Field.Text("text", "Shows these words", AboutWords), Turns("Turns on this signal"),
@@ -233,7 +234,7 @@ namespace MinishMaker.UI
                     return new List<Field>
                     {
                         Field.Pick("piece", "Piece", Pieces("", ""), "green-1", "Enemies and grass can drop green, blue and red ones too. Gold ones are only where you put them."),
-                        Field.Pick("hide", "Hidden", Hiding), There, When, Unless,
+                        Field.Pick("hide", "Hidden", Hiding), Turns("Finding it turns on this signal"), There, When, Unless,
                         Field.Note("Link finds it once, and it counts. The Map page of his menu shows how many he has found, and a character can wait for a number of them.")
                     };
                 case "light":
@@ -292,7 +293,7 @@ namespace MinishMaker.UI
                             : metal == "block" ? "It is in the way, and holds floor buttons down. It sinks in water, and he can lift it out again."
                             : "It opens once it stands on dry ground. Put it in a lake and Link has to drag it out first. It stays empty once he has opened it. It holds floor buttons down too."),
                         metal == "chest" ? Field.Pick("item", "Holds", Items.Skip(1).Concat(QuestFields.Carried).ToArray(), "rupee-20") : Field.Number("w", "Tiles wide", 1, 4),
-                        metal == "chest" ? null : Field.Number("h", "Tiles high", 1, 4),
+                        metal == "chest" ? Turns(Opens) : Field.Number("h", "Tiles high", 1, 4),
                         Field.Note("What falls into a hole or lava, or is left behind when Link leaves the room, is where you put it again."), There, When, Unless
                     }.Where(f => f != null).ToList();
                 case "lever":

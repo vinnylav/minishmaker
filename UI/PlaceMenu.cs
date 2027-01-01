@@ -305,6 +305,7 @@ namespace MinishMaker.UI
             int at = ChestAt(t);
             if (at < 0) return;
             currentRoom.RemoveChestData(currentRoom.GetChestData()[at]);
+            MoveSignal(t, null);
             ChestsChanged();
         }
 

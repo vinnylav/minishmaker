@@ -614,6 +614,19 @@ namespace MinishMaker.Core
         /// <summary>A big chest remembers with its own flag, which it has once all chests are known.</summary>
         public void FinishChests() { foreach (var c in chests) c.Key[12] = c.Value[1]; }
 
+        const int Taken = 72; // not a thing to place, only which flag turns on which signal. See THING_TAKEN in include/hackWorld.h of the game's source
+
+        /// <summary>Chests, bombed walls and items that turn on a signal, once they all have their flags.</summary>
+        public void FinishTaken(IEnumerable<Tuple<int, System.Drawing.Point, int, string>> rows)
+        {
+            foreach (var r in rows)
+            {
+                int sets = Signal(r.Item4);
+                if (sets != 0 && r.Item3 != 0) Things.Add(new[] { r.Item1 >> 8, r.Item1 & 0xFF, Taken, 0, r.Item2.X * 16 + 8, r.Item2.Y * 16 + 8, 0, 0, sets, 0, 0, 0, r.Item3, 0, 0, 2, 1, 1, 0, 0, 0 });
+            }
+            if (Things.Count > WorldFile.MaxThings) throw new InvalidOperationException("There are more than " + WorldFile.MaxThings + " characters, signs, switches, gates, and chests or items with a signal in the world.");
+        }
+
         static WorldLayout.Step Step(string what, params string[] set)
         {
             var s = new WorldLayout.Step { What = what };
@@ -797,7 +810,7 @@ namespace MinishMaker.Core
 
         void CompileOriginals()
         {
-            foreach (var s in world.Layout.Own.OrderBy(s => string.Concat(Which(s.Key).Select(n => n.ToString("D8")))))
+            foreach (var s in InOrder(world.Layout.Own))
             {
                 var e = Which(s.Key);
                 var o = s.Value;
@@ -813,6 +826,25 @@ namespace MinishMaker.Core
                 var row = new[] { e[0] >> 8, e[0] & 0xFF, e[1], e[2], e[3] != 0 ? 2 : inside ? 1 : 0, Number(o["camera"], -1) < 0 ? 0 : o["camera"] == "0" ? 0xFF : Math.Min(254, Number(o["camera"], 0)), x, y };
                 Originals.Add(row);
                 if (e[3] != 0) copies[s.Key] = row;
+            }
+        }
+
+        static IEnumerable<KeyValuePair<string, WorldLayout.Settings>> InOrder(IEnumerable<KeyValuePair<string, WorldLayout.Settings>> own)
+        {
+            return own.OrderBy(s => string.Concat(Which(s.Key).Select(n => n.ToString("D8"))));
+        }
+
+        /// <summary>The items on the ground of the original rooms that turn on a signal: room, place, flag and signal.</summary>
+        public IEnumerable<Tuple<int, System.Drawing.Point, int, string>> TakenOriginals()
+        {
+            foreach (var s in InOrder(world.Layout.Own).Where(s => s.Value["in"] == "1" && s.Value["sets"] != ""))
+            {
+                var e = Which(s.Key);
+                if (!world.Rooms.ContainsKey(e[0])) continue;
+                var b = world.OriginalEntity(e[0], e[1], e[2]);
+                if ((b[0] & 15) != 6 || b[2] != 0 || b[14] == 0) continue;
+                int flag = copies.ContainsKey(s.Key) ? copies[s.Key][5] : b[15] == 0 && e[3] == 0 ? b[14] : 0;
+                if (flag != 0) yield return Tuple.Create(e[0], new System.Drawing.Point(Number(s.Value["x"], b[8] | b[9] << 8) >> 4, Number(s.Value["y"], b[10] | b[11] << 8) >> 4), flag, s.Value["sets"]);
             }
         }
 

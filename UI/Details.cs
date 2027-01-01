@@ -273,7 +273,7 @@ namespace MinishMaker.UI
             {
                 var mark = DetailMark;
                 // Later, because the panel shows something else then.
-                if (mark != null) BeginInvoke((Action)(() => TryPlace(() => { try { mark.Change(key, value); } finally { ShowDetails(); } })));
+                if (mark != null) BeginInvoke((Action)(() => TryPlace(() => { try { mark.Change(key, value); } finally { if (key != "sets") ShowDetails(); } })));
                 return;
             }
             if (key == "id")

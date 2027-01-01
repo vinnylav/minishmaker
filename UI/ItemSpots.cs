@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Drawing;
 using System.IO;
 using System.Linq;
 using MinishMaker.Core;
@@ -45,7 +46,12 @@ namespace MinishMaker.UI
         bool ChestsInGame { get { return Project.Instance.IsChanged(currentArea, currentRoom.Index, DataType.chestData) || World != null && World.Setups.ContainsKey(HereId) && World.Setups[HereId]["keep"] == "1"; } }
 
         /// <summary>For the chest editor, where a place is typed.</summary>
-        internal void ChestMoved(int from, int to) { ChestNumbers.Move(HereId, from, to); }
+        internal void ChestMoved(int from, int to)
+        {
+            ChestNumbers.Move(HereId, from, to);
+            MoveSignal(new Point(from & 63, from >> 6 & 63), new Point(to & 63, to >> 6 & 63));
+        }
+        internal void ChestGone(int from) { MoveSignal(new Point(from & 63, from >> 6 & 63), null); }
         internal void ChestsEdited() { MatchChests(); }
 
         /// <summary>Before saving: every chest in the project has a number, also in worlds from before there were any.</summary>
