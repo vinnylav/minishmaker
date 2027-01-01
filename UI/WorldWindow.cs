@@ -651,7 +651,9 @@ namespace MinishMaker.UI
             if (undo.Count > 0 || redo.Count > 0) dirty = true;
             Text = "World" + (dirty ? " (not saved)" : "");
             var notes = world.Check(NameOf).Select(n => (object)new Note { Text = n.Key, Room = n.Value }).ToList();
+            GroupsChanged();
             AddWalk(notes);
+            AddGroupNotes(notes);
             if (notes.Count == 0) notes.Add(world.Rooms.Count == 0 ? "Add your first room to begin." : "Everything connects.");
             else if (notes.Count > 20) notes.Insert(0, notes.Count + " notes. Click one to go to its room.");
             checks.BeginUpdate();
@@ -1202,6 +1204,7 @@ namespace MinishMaker.UI
                         if (region != null)
                             using (var tint = new SolidBrush(Color.FromArgb(48, color))) g.FillRectangle(tint, rect);
                     }
+                    DrawGroup(g, r, rect);
                     bool later = live && spent.ElapsedMilliseconds > 160 && !tints.ContainsKey(r.Id) && showCollision.Any(b => b.Checked);
                     more |= later;
                     var collision = later ? null : Tint(r);
@@ -1544,6 +1547,7 @@ namespace MinishMaker.UI
             });
             var marker = world.Markers.FirstOrDefault(m => Math.Abs((m.X - viewX) * zoom - p.X) < 10 && Math.Abs((m.Y - viewY) * zoom - p.Y) < 10);
             if (marker != null) item("Remove the marker \"" + marker.Text + "\"", () => { Remember(); world.Markers.Remove(marker); Changed(); });
+            if (r != null) menu.Items.Add(GroupMenu());
             if (r != null) item(group.Count > 1 ? "Take the " + group.Count + " selected rooms off the board (keeps the drawings)" : "Take off the board (keeps the drawing)", RemoveSelected);
             menu.Show(board, p);
         }

@@ -113,6 +113,9 @@ namespace MinishMaker.Core
 
         static uint Crc(byte[] data) { return Bps.Crc(data, data.Length); }
 
+        internal int SignalCount { get { return signals.Count; } }
+        internal const int MostSignals = Signals - 10;
+
         /// <summary>A number for a name. It comes from the name itself, so that saves still fit after the world changes.</summary>
         int Signal(string name)
         {
@@ -124,7 +127,7 @@ namespace MinishMaker.Core
             {
                 n = (int)(Crc(Encoding.UTF8.GetBytes(name)) % Signals) + 1;
                 while (signals.ContainsValue(n)) n = n % Signals + 1;
-                if (signals.Count >= Signals - 10) throw new InvalidOperationException("There are too many signals and gifts to remember.");
+                if (signals.Count >= MostSignals) throw new InvalidOperationException("There are too many signals and gifts to remember.");
                 signals[name] = n;
             }
             return 0xC000 | n;
@@ -778,7 +781,7 @@ namespace MinishMaker.Core
                     o["light"] == "" || o["light"] == "100" ? 0xFFFF : Number(o["light"], 100) * 256 / 100, Signal(o["beaten"]), dungeons.TryGetValue(s.Key, out dungeon) ? dungeon : 0,
                     o["sky"] == "yes" ? 1 : o["sky"] == "no" ? 2 : 0, Look(WorldTables.Music, o["nightmusic"], 0xFF),
                     Look(Climates, o["climate"], 0) | Look(Climates, o["nightclimate"], 0) << 4,
-                    WeatherOf(o), WeatherOf(o) != 0 ? Signal(o["weatherwhen"]) : 0 });
+                    WeatherOf(o), 0, WeatherOf(o) != 0 ? Signal(o["weatherwhen"]) : 0 });
             }
             foreach (var p in world.Rooms.Values.OrderBy(m => m.Key).SelectMany(m => m.Phases)) p.When = Signal(p.Signal);
         }
@@ -814,7 +817,7 @@ namespace MinishMaker.Core
         }
 
         /// <summary>Originals that lie on the ground have a flag, so that they are taken once. A copy gets one of its own.</summary>
-        public void FlagItems(Func<int, HashSet<int>> flags, Func<HashSet<int>, int> free)
+        public void FlagItems()
         {
             var found = new List<string>();
             foreach (var s in world.Layout.Own)
@@ -823,10 +826,10 @@ namespace MinishMaker.Core
                 if (!world.Rooms.ContainsKey(e[0]) || s.Value["in"] != "1") continue;
                 var b = world.OriginalEntity(e[0], e[1], e[2]);
                 if ((b[0] & 15) != 6 || b[2] != 0 || b[14] == 0) continue;
-                flags(e[0]).Add(b[14]);
                 if (copies.ContainsKey(s.Key)) found.Add(s.Key);
+                world.Groups.Take(e[0], b[14], (b[8] | b[9] << 8) >> 4, (b[10] | b[11] << 8) >> 4, e[3] != 0 ? null : ChestGroups.Item);
             }
-            foreach (var key in found) copies[key][5] = free(flags(Which(key)[0]));
+            foreach (var key in found) copies[key][5] = Math.Max(0, world.Groups.Free(Which(key)[0], copies[key][6] >> 4, copies[key][7] >> 4, ChestGroups.Item));
         }
     }
 }
