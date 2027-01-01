@@ -137,6 +137,9 @@
     <Compile Include="UI\Details.cs" />
     <Compile Include="UI\Things.cs" />
     <Compile Include="UI\Originals.cs" />
+    <Compile Include="UI\HiddenEvents.cs" />
+    <Compile Include="UI\OriginalPicture.cs" />
+    <Compile Include="UI\OriginalScene.cs" />
     <Compile Include="UI\OriginalMap.cs" />
     <Compile Include="UI\Neighbors.cs" />
     <Compile Include="UI\RoughOnMap.cs" />
