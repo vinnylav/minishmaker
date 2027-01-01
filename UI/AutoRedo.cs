@@ -17,7 +17,7 @@ namespace MinishMaker.UI
         /// The number of the way in which Auto edges picks its tiles. Raise it by one with every change that makes Auto edges, Land or the trees
         /// pick other tiles than before. A room remembers the number that it was last reanalyzed with, so that it can say when there is a newer one.
         /// </summary>
-        public const int Generation = 2;
+        public const int Generation = 3;
 
         /// <summary>What happened to one kind of ground in a room that was looked at again.</summary>
         public class Redone
@@ -30,9 +30,67 @@ namespace MinishMaker.UI
         /// <summary>How unlikely a tile may be at its place and still stay: it is there at least about a twentieth as often as the likeliest one.</summary>
         internal static double RedoLimit = 3;
 
-        /// <summary>The ground of a room with its edges put right. told gets a line for each kind of ground that the room has.</summary>
-        public int[] Redo(int[] tiles, int w, List<Redone> told)
+        bool redoAll; // "Redo it all": every place that Auto edges may draw is picked again, whether or not its tile fits
+
+        /// <summary>
+        /// A whole room looked at again, on both layers: the land of a cave, then the edges of the ground, then the trees.
+        /// top is null for a room with no top layer to draw on. told gets a line for each kind of thing that the room has.
+        /// </summary>
+        public static int[] RedoRoom(int area, Room room, int[] top, int[] bottom, int w, List<Redone> told, out int[] newTop, bool all = false)
         {
+            newTop = top == null ? null : (int[])top.Clone();
+            var now = (int[])bottom.Clone();
+            // The floors and walls of a cave, where the game's own rooms of the kind pass this check untouched.
+            var land = AutoLand.For(area, room);
+            if (land.Works)
+            {
+                var one = new Redone { Name = "Floors and walls" };
+                try
+                {
+                    if (!land.ReadsBack) one.Kept = "the game's own rooms of this kind do not read back the same";
+                    else
+                    {
+                        int[] up, down;
+                        land.Redo(newTop, now, w, out up, out down, all);
+                        one.Changed = Differ(now, down) + (up == null ? 0 : Differ(newTop, up));
+                        now = down;
+                        newTop = up;
+                    }
+                }
+                catch (Exception) { one.Kept = "it could not be read"; }
+                told.Add(one);
+            }
+            now = For(area, room).Redo(now, w, told, all);
+            if (newTop != null)
+            {
+                bool[] taken = null;
+                var trees = new Redone { Name = "Trees" };
+                bool any = false;
+                foreach (var kind in AutoTrees.All(area, room))
+                {
+                    if (!kind.Any) continue;
+                    try
+                    {
+                        int[] up, down;
+                        var covered = kind.Redo(newTop, now, w, taken, out up, out down, all);
+                        if (!covered.Any(c => c)) continue;
+                        any = true;
+                        trees.Changed += Differ(now, down) + Differ(newTop, up);
+                        now = down;
+                        newTop = up;
+                        taken = taken == null ? covered : taken.Select((t, i) => t || covered[i]).ToArray();
+                    }
+                    catch (Exception) { trees.Kept = "they could not be read"; }
+                }
+                if (any || trees.Kept != null) told.Add(trees);
+            }
+            return now;
+        }
+
+        /// <summary>The ground of a room with its edges put right. told gets a line for each kind of ground that the room has.</summary>
+        public int[] Redo(int[] tiles, int w, List<Redone> told, bool all = false)
+        {
+            redoAll = all;
             var now = (int[])tiles.Clone();
             if (tiles.Any(t => t < 0 || t >= Count)) return now;
             var cleaned = MainWindow.PinkCleaned(this, now, w);
@@ -172,14 +230,15 @@ namespace MinishMaker.UI
                     if (Middle(p, false)) { if (!IsMiddle(f, t)) result[i] = MiddleTile(f, i); continue; } // a piece of a bank that lies in the middle of the water
                     if (!f.Learned.Draws(t) || others.Any(o => o.Member[t] || o.Ring[t])) continue; // something that lies in it, or shallow water in deep water
                     may[i] = true;
-                    wrong[i] = !Suits(f, p, t);
+                    wrong[i] = redoAll || !Suits(f, p, t);
                 }
                 else if (p != 0)
                 {
                     ring[i] = f.Ring[t] && f.Learned.Draws(t) || IsBank(f, tiles, mask, w, h, i);
+                    // Also in "Redo it all": the rail of a bridge is no tile that Auto edges draws, so the bridge is kept where it can be told apart.
                     if (!ring[i] && !IsFree(t) || others.Any(o => o.Member[t] || o.Ring[t])) continue; // a bridge, a tree, a house: whatever stands there stays
                     may[i] = true;
-                    wrong[i] = !Suits(f, p, ring[i] ? t : plain);
+                    wrong[i] = redoAll || !Suits(f, p, ring[i] ? t : plain);
                 }
                 else if (f.Ring[t] && sorts[t] == Ground && OnlyEdge(f, t) && !IsOtherPath(f, t)) result[i] = Around(f, tiles, w, h, i); // a piece of an edge with nothing left to be the edge of
             }
@@ -232,7 +291,7 @@ namespace MinishMaker.UI
                 if (!(f.Member[t] && f.Learned.Draws(t)) && !(ground && IsFree(t))) continue; // stairs, a cave, a waterfall
                 if (AtWater(tiles, w, i)) continue; // the bank of a lake belongs to the water
                 may[i] = true;
-                wrong[i] = !Suits(f, ps[i], ground ? plain : t);
+                wrong[i] = redoAll || !Suits(f, ps[i], ground ? plain : t);
             }
             var open = Opened(f, wrong, may, ps, w);
             if (open.Count == 0) return result;
@@ -262,7 +321,7 @@ namespace MinishMaker.UI
             {
                 if (!mask[i]) continue;
                 var choice = MassChoice(f.Mass, MassKey(terrain, tiles, mask, i % w, i / w));
-                if (choice != null && !choice.ContainsKey(tiles[i])) wrong.Add(i);
+                if (choice != null && (redoAll || !choice.ContainsKey(tiles[i]))) wrong.Add(i);
             }
             return wrong.Count == 0 ? null : DrawMass(f, tiles, w, wrong, false);
         }
@@ -274,7 +333,7 @@ namespace MinishMaker.UI
         int[] RedoCorners(Family f, int[] tiles, int w, Redone one)
         {
             if (!DrawnWhole(f)) { one.Kept = "the game itself does not draw it with an edge all around"; return null; }
-            return DrawCorners(f, tiles, w, new int[0], false, null, true);
+            return DrawCorners(f, tiles, w, new int[0], false, null, true, null, redoAll);
         }
 
         readonly Dictionary<Family, bool> drawnWhole = new Dictionary<Family, bool>();
