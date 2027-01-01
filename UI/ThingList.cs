@@ -118,7 +118,7 @@ namespace MinishMaker.UI
                 if (armed == null) return;
                 armed = null;
                 thingTree.SelectedNode = null;
-                statusText.Text = placeButton.Checked ? "Click a tile to place something there, or drag something to move it." : "Drawing is on.";
+                statusText.Text = "";
                 return;
             }
             armed = t =>

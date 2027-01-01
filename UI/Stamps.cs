@@ -185,7 +185,7 @@ namespace MinishMaker.UI
             stampButton = new ToolStripButton("Stamps")
             {
                 CheckOnClick = true, DisplayStyle = ToolStripItemDisplayStyle.Text,
-                ToolTipText = "Pieces that you saved, such as a house or some trees. Pick one in the list and click the map.\nTo make one, use Select and then \"Save as stamp\"."
+                ToolTipText = "Places saved pieces, such as a house or a cave mouth, with one click"
             };
             var others = new[] { placeButton, bucketButton, selectButton, climbButton, autoButton };
             stampButton.CheckedChanged += (s, e) =>
@@ -193,7 +193,8 @@ namespace MinishMaker.UI
                 if (stampButton.Checked) foreach (var other in others) other.Checked = false;
                 StopPasting();
                 ShowStamps(stampButton.Checked);
-                statusText.Text = !stampButton.Checked ? "Drawing is on." : stampList.Items.Count == 0 ? "No stamps yet. Use Select to drag a box around something, then press \"Save as stamp\". Or press \"From the game\"." : "Pick a stamp in the list, then click the map.";
+                statusText.Text = "";
+                SyncTools(); // the line above the map tells how to get a first stamp
             };
             foreach (var other in others)
             {

@@ -123,7 +123,7 @@ namespace MinishMaker.UI
         }
 
         /// <summary>The panels from the middle of the window outward.</summary>
-        Control[] DockOrder() { return new Control[] { mapPanel, originalNote, detailSplitter, detailPanel, tileSplitter, tilePanel, rail, optionBar, roomSplitter, roomPanel }; }
+        Control[] DockOrder() { return new Control[] { mapPanel, originalNote, detailSplitter, detailPanel, tileSplitter, tilePanel, rail, hintBar, optionBar, roomSplitter, roomPanel }; }
 
         void ShowDetailPanel()
         {

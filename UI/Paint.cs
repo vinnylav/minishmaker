@@ -46,12 +46,12 @@ namespace MinishMaker.UI
             bucketButton = new ToolStripButton("Paint bucket")
             {
                 CheckOnClick = true, DisplayStyle = ToolStripItemDisplayStyle.Text,
-                ToolTipText = "Click to fill all touching tiles that look the same.\nHold Shift to replace that tile in the whole room."
+                ToolTipText = "Fills a whole patch of ground with one click"
             };
             bucketButton.CheckedChanged += (s, e) =>
             {
                 if (bucketButton.Checked) placeButton.Checked = false;
-                statusText.Text = bucketButton.Checked ? "Click to fill touching tiles that match. Shift + click replaces that tile in the whole room." : "Drawing is on.";
+                statusText.Text = "";
                 mapGridBox.Invalidate();
             };
             placeButton.CheckedChanged += (s, e) => { if (placeButton.Checked) bucketButton.Checked = false; };
@@ -81,6 +81,7 @@ namespace MinishMaker.UI
 
         void StepBrush(int way)
         {
+            if (!RoughOn && ThinPicked) { thin = false; SetBrush(brush); return; } // from a trail back to the brush
             int at = Array.IndexOf(BrushSizes, RoughOn ? roughWide : brush) + way;
             if (at >= 0 && at < BrushSizes.Length) SetBrush(BrushSizes[at]);
         }

@@ -243,6 +243,12 @@ static class LookTest
         ((ToolStripButton)Get(main, "drawTool")).PerformClick();
         ((ToolStripButton)Get(main, "selectButton")).PerformClick();
         Shot("7c-select");
+        foreach (var tool in new[] { "autoButton", "bucketButton", "climbButton", "roughMapButton" })
+        {
+            ((ToolStripButton)Get(main, tool)).PerformClick();
+            Shot("7e-" + tool);
+            Say(tool + " says what it does", Get(Get(main, "hintBar"), "words").ToString() != "");
+        }
         ((ToolStripButton)Get(main, "drawTool")).PerformClick();
         Menus();
         Call(main, "PickLook", false);

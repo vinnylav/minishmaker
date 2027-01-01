@@ -52,11 +52,11 @@ namespace MinishMaker.UI
             placeButton = new ToolStripButton("Place things")
             {
                 CheckOnClick = true, DisplayStyle = ToolStripItemDisplayStyle.Text,
-                ToolTipText = "While this is on, click a tile to place something, click a mark to see its properties, or drag it to move it.\nCtrl + right-click does the same at any time."
+                ToolTipText = "Puts characters, enemies, chests, doors and more on the map. Click a mark to see its properties, or drag it to move it.\nCtrl + right-click opens the same list with any tool."
             };
             placeButton.CheckedChanged += (s, e) =>
             {
-                statusText.Text = placeButton.Checked ? "Click a tile to place something there, or drag something to move it. Drawing is off." : "Drawing is on.";
+                statusText.Text = "";
                 if (placeButton.Checked && currentRoom != null) Board();
                 mapGridBox.Invalidate();
             };

@@ -10,18 +10,22 @@ namespace MinishMaker.UI
     /// <summary>
     /// Where everything sits in the main window. The other files make their own buttons, and this one, which runs last, puts them in place:
     /// tools in the strip beside the map, the options of the picked tool above it, and everything that can be shown or hidden in the Show panel.
-    /// A new tool belongs in Tools(), its options in ShowOptions(), a new overlay in SetUpShow(), and a new thing to place in ThingList.cs.
+    /// A new tool belongs in Tools(), its options in SetUpOptions() and ShowOptions(), its words in ShowHint() (ToolHints.cs), a new overlay in SetUpShow(), and a new thing to place in ThingList.cs.
     /// </summary>
     public partial class MainWindow
     {
         ToolStrip rail, optionBar;
         ToolStripButton drawTool, worldTab, roomTab, showButton, packButton;
-        ToolStripLabel toolName, sizeLabel, placeHint, wallLabel, stepsLabel;
+        ToolStripLabel toolName, pickedLook, sizeLabel, fillLabel, wallLabel, stepsLabel;
         readonly ToolStripButton[] stepButtons = new ToolStripButton[3];
         int hillSteps = 1; // how many levels a stroke with a cliff tile draws
         ToolStripButton bucketEdges;
+        ToolStripLabel layerLabel;
+        ToolStripDropDownButton sizeList, layerList; // in place of the buttons, where the window is too narrow for those
+        bool trailFits;
         readonly ToolStripButton[] wallButtons = new ToolStripButton[4];
-        readonly List<ToolStripButton> sizeButtons = new List<ToolStripButton>(), selectOptions = new List<ToolStripButton>(), autoOptions = new List<ToolStripButton>(), stampOptions = new List<ToolStripButton>();
+        readonly List<ToolStripButton> sizeButtons = new List<ToolStripButton>();
+        readonly List<ToolStripItem> selectOptions = new List<ToolStripItem>(), autoOptions = new List<ToolStripItem>(), stampOptions = new List<ToolStripItem>();
         readonly ToolStripButton[] fillWays = new ToolStripButton[2], layerButtons = new ToolStripButton[3];
         readonly List<ToolStrip> sideTabs = new List<ToolStrip>();
         ShowPanel showPanel;
@@ -115,15 +119,18 @@ namespace MinishMaker.UI
         void SetUpRail()
         {
             rail = Rail();
-            drawTool = new ToolStripButton("Brush") { ToolTipText = "Draws with the picked tile. Right-click the map to pick a tile up. [ and ] change the size." };
+            drawTool = new ToolStripButton("Brush") { ToolTipText = "Draws the picked tile as it is" };
             drawTool.Click += (s, e) => { foreach (var t in Tools()) t.Checked = false; SyncTools(); };
             AddTool(rail, drawTool, "brush");
             AddTool(rail, autoButton, "auto");
             AddTool(rail, bucketButton, "bucket");
+            rail.Items.Add(new ToolStripSeparator());
             AddTool(rail, selectButton, "select");
             AddTool(rail, stampButton, "stamp");
+            rail.Items.Add(new ToolStripSeparator());
             AddTool(rail, climbButton, "climb");
             AddTool(rail, roughMapButton, "rough");
+            rail.Items.Add(new ToolStripSeparator());
             AddTool(rail, placeButton, "place");
             foreach (var t in Tools()) t.CheckedChanged += (s, e) => SyncTools();
             Controls.Add(rail);
@@ -158,47 +165,64 @@ namespace MinishMaker.UI
             };
             toolName = new ToolStripLabel("Brush") { Font = Theme.Bold, Margin = new Padding(2, 1, 10, 2) };
             optionBar.Items.Add(toolName);
-            optionBar.Items.Add(sizeLabel = new ToolStripLabel("Size:"));
+            Func<List<ToolStripItem>, ToolStripItem> rule = list => { var line = new ToolStripSeparator(); optionBar.Items.Add(line); list.Add(line); return line; };
+            Func<string, string, ToolStripLabel> name = (text, tip) => { var l = new ToolStripLabel(text) { Margin = new Padding(10, 1, 0, 2), ToolTipText = tip }; optionBar.Items.Add(l); return l; };
+            SetUpDrawList();
+            optionBar.Items.Add(pickedLook = new ToolStripLabel("Tile:") { TextImageRelation = TextImageRelation.TextBeforeImage, ImageScaling = ToolStripItemImageScaling.None, Margin = new Padding(0, 1, 4, 2), ToolTipText = "The picked tile. Pick another one in the list on the right, or right-click one on the map." });
+            sizeList = new ToolStripDropDownButton("Size") { DisplayStyle = ToolStripItemDisplayStyle.Text, Visible = false, ToolTipText = "How many tiles wide the brush is. The [ and ] keys change it too." };
+            sizeList.DropDownItems.Add(""); // or it would not open
+            sizeList.DropDownOpening += (s, e) =>
+            {
+                sizeList.DropDownItems.Clear();
+                if (trailFits) sizeList.DropDownItems.Add(Same(thinOption, () => { thin = true; TellAuto(); }));
+                for (int i = 0; i < BrushSizes.Length; i++) { int n = BrushSizes[i]; sizeList.DropDownItems.Add(Same(sizeButtons[i], () => PickSize(n))); }
+            };
+            optionBar.Items.Add(sizeList);
+            sizeLabel = name("Size:", "How many tiles wide the brush is. The [ and ] keys change it too.");
+            thinOption = option("Trail", "The thinnest path or brook, one tile wide with both of its edges. It runs along the lines between the tiles.\nA number goes back to a square brush.", null);
+            thinOption.Click += (s, e) => { thin = !thin; TellAuto(); };
             foreach (int size in BrushSizes)
             {
                 int n = size;
                 sizeButtons.Add(option(n.ToString(), n + " by " + n + " tiles. The [ and ] keys change it too.", null));
-                sizeButtons.Last().Click += (s, e) => { SetBrush(n); SyncTools(); };
+                sizeButtons.Last().Click += (s, e) => PickSize(n);
             }
+            fillLabel = name("Fill:", "What a click changes");
             for (int i = 0; i < 2; i++)
             {
                 bool all = i == 1;
-                fillWays[i] = option(all ? "Replace everywhere" : "Fill touching", all ? "A click replaces that tile in the whole room. Hold Shift for the other way." : "A click fills all touching tiles that look the same. Hold Shift for the other way.", null);
+                fillWays[i] = option(all ? "Whole room" : "Touching tiles", all ? "A click replaces that tile everywhere in the room. Hold Shift for the other way." : "A click fills all touching tiles that look the same. Hold Shift for the other way.", null);
                 fillWays[i].Click += (s, e) => { fillEverywhere = all; SyncTools(); };
             }
-            bucketEdges = option("Auto edges", "On: the fill gets the edges and corners of the picked tile, as with the Auto edges tool.\nOff: it fills with the picked tile as it is.", null);
+            bucketEdges = option("Auto edges", "On: the fill gets edges and corners by itself, like the Auto brush.\nOff: it fills with the picked tile as it is.", null);
+            bucketEdges.Margin = new Padding(12, 1, 0, 2);
             bucketEdges.Click += (s, e) => { bucketAuto = !bucketAuto; TellAuto(); };
-            optionBar.Items.Add(wallLabel = new ToolStripLabel("Wall:") { Margin = new Padding(10, 1, 0, 2) });
+            wallLabel = name("Cliff height:", "How many tiles tall the cliff along the bottom of a hill is");
             for (int i = 0; i < wallButtons.Length; i++)
             {
                 int tall = i + 1;
-                wallButtons[i] = option(tall.ToString(), "The wall under a hill is drawn " + tall + (tall == 1 ? " tile" : " tiles") + " tall.", null);
+                wallButtons[i] = option(tall.ToString(), "The cliff under the hill is " + tall + (tall == 1 ? " tile" : " tiles") + " tall. Taller cliffs need a bigger brush.", null);
                 wallButtons[i].Click += (s, e) => { wallHeight = tall; TellAuto(); };
             }
-            optionBar.Items.Add(stepsLabel = new ToolStripLabel("Steps:") { Margin = new Padding(10, 1, 0, 2) });
+            stepsLabel = name("Levels:", "How many hills one stroke stacks on each other, like big steps");
             for (int i = 0; i < stepButtons.Length; i++)
             {
                 int steps = i + 1;
-                stepButtons[i] = option(steps.ToString(), steps == 1 ? "A stroke draws one hill." : "A stroke draws a hill of " + steps + " levels, one on the other like steps. Each level starts as far in as its wall needs, so draw it large.", null);
+                stepButtons[i] = option(steps.ToString(), steps == 1 ? "A stroke draws one hill." : "A stroke draws " + steps + " hills on top of each other, like big steps. Each one is smaller than the one below, so draw a large area.", null);
                 stepButtons[i].Click += (s, e) => { hillSteps = steps; TellAuto(); };
             }
-            thinOption = option("Thin", "On: draws a strip one tile wide. It runs between the tiles, through their corners, as the narrow paths and brooks of the game do.\nOff: what you draw on is filled whole, and the edge goes around it.", null);
-            thinOption.Click += (s, e) => { thin = !thin; TellAuto(); };
-            SetUpLandOptions(option);
+            SetUpLandOptions(option, name);
             selectOptions.Add(cutOption = option("Cut", "Ctrl + X", CutSelection));
             selectOptions.Add(option("Copy", "Ctrl + C", () => CopySelection()));
             selectOptions.Add(option("Paste", "Ctrl + V", StartPasting));
             selectOptions.Add(deleteOption = option("Delete", "Del", DeleteSelection));
             selectOptions.Add(putOption = option("Put in my map", "Puts the selected piece of the original into your own room, on the same place", PutOriginal));
-            selectOptions.Add(option("Whole room", "Ctrl + A", SelectAll));
-            selectOptions.Add(option("Learn from this", "Auto edges learns the edges, corners and middle of the selected patch.\nPut the box around a finished patch, with some ground around it.", LearnFromSelection));
+            rule(selectOptions);
+            selectOptions.Add(option("Select whole room", "Ctrl + A", SelectAll));
+            rule(selectOptions);
             selectOptions.Add(saveStampButton = option("Save as stamp", "Keeps the selected piece under a name, to put into any room that has the same tiles.\nIt saves the layers that show.", AskSaveStamp));
-            stampOptions.Add(groundButton = option("Leave out its ground", "On: the commonest ground tile around the stamp is left out, and the ground of the room stays there.\nOff: the whole box is placed.", null));
+            selectOptions.Add(option("Teach Auto brush", "Shows the Auto brush a patch that you finished by hand. From then on it draws that kind of ground with your edges, corners and middle.\nPut the box around the patch, with some ground around it.", LearnFromSelection));
+            stampOptions.Add(groundButton = option("Keep the room's ground", "On: only the thing itself is placed, such as the house without the grass around it.\nOff: the whole box is placed, with the ground that it was saved with.", null));
             groundButton.Checked = Theme.Setting("stampground") == "1";
             groundButton.Click += (s, e) =>
             {
@@ -206,28 +230,39 @@ namespace MinishMaker.UI
                 Theme.Keep("stampground", groundButton.Checked ? "1" : "0");
                 if (pasting && PickedStamp != null) HoldStamp(PickedStamp);
             };
-            stampOptions.Add(option("New stamp", "Turns on Select: drag a box around something, then press \"Save as stamp\"", () => { selectButton.Checked = true; statusText.Text = "Drag a box around something, then press \"Save as stamp\"."; }));
-            stampOptions.Add(option("Blank stamp", "Opens the stamp editor with an empty stamp, for the tiles of the open room", () => TryPlace(AskBlankStamp)));
-            stampOptions.Add(option("Edit", "Opens the picked stamp in the stamp editor. One from the game opens as a copy.", () => TryPlace(EditStamp)));
+            rule(stampOptions);
+            stampOptions.Add(option("New from the map", "Turns on Select: drag a box around something, then press \"Save as stamp\"", () => { selectButton.Checked = true; statusText.Text = "Drag a box around something, then press \"Save as stamp\"."; }));
+            stampOptions.Add(option("New, empty", "Opens the stamp editor with an empty stamp, for the tiles of the open room", () => TryPlace(AskBlankStamp)));
+            rule(stampOptions);
+            stampOptions.Add(option("Edit stamp", "Opens the picked stamp in the stamp editor. One from the game opens as a copy.", () => TryPlace(EditStamp)));
             stampOptions.Add(option("Rename", "Gives the picked stamp another name", AskRenameStamp));
             stampOptions.Add(option("Delete", "Deletes the picked stamp from the list", AskDeleteStamp));
-            autoOptions.Add(option("Teach it", "Shows Auto edges how you want it: select a patch that you finished by hand", StartTeaching));
-            autoOptions.Add(option("Forget the last lesson", "Takes back the last \"Learn from this\". What is drawn stays.", ForgetLastLesson));
-            SetUpReanalyze(option);
-            placeHint = new ToolStripLabel("Pick a thing on the right, then click the map. With nothing picked, a click opens the menu.");
-            optionBar.Items.Add(placeHint);
+            rule(autoOptions);
+            SetUpReanalyze();
+            var teach = new ToolStripDropDownButton("Teach") { DisplayStyle = ToolStripItemDisplayStyle.Text, ToolTipText = "Teaches the Auto brush to draw edges your way" };
+            teach.DropDownItems.Add(new ToolStripMenuItem("Learn from a patch I finished...", null, (s, e) => { if (currentRoom != null) StartTeaching(); }) { ToolTipText = "Turns on Select. Drag a box around a patch that you finished by hand, then press \"Teach Auto brush\"." });
+            teach.DropDownItems.Add(new ToolStripMenuItem("Forget the last lesson", null, (s, e) => { if (currentRoom != null) ForgetLastLesson(); }) { ToolTipText = "Takes back the last patch that it learned. What is drawn stays." });
+            optionBar.Items.Add(teach);
+            autoOptions.Add(teach);
 
             SetUpRoughOptions();
 
-            string[] names = { "Top Layer", "Bottom Layer", "Both Layers" };
+            string[] names = { "Top", "Bottom", "Both" };
             var views = new[] { ViewLayer.Top, ViewLayer.Bottom, ViewLayer.Both };
             SetUpPhases();
             for (int i = 2; i >= 0; i--) // from the right edge inward
             {
                 var view = views[i];
-                layerButtons[i] = option(names[i], "Shows " + names[i].ToLower() + " of the room (Ctrl + " + (i + 1) + ")", () => UpdateViewLayer(view));
+                layerButtons[i] = option(names[i], (i == 2 ? "Shows both layers" : "Shows only the " + names[i].ToLower() + " layer") + " of the room. Copying and stamps take what shows. (Ctrl + " + (i + 1) + ")", () => UpdateViewLayer(view));
                 layerButtons[i].Alignment = ToolStripItemAlignment.Right;
             }
+            optionBar.Items.Add(layerLabel = new ToolStripLabel("Layers:") { Alignment = ToolStripItemAlignment.Right });
+            layerList = new ToolStripDropDownButton("Layers") { DisplayStyle = ToolStripItemDisplayStyle.Text, Alignment = ToolStripItemAlignment.Right, Visible = false, ToolTipText = "Which layers of the room show. Copying and stamps take what shows." };
+            for (int i = 0; i < 3; i++) { var view = views[i]; layerList.DropDownItems.Add(Same(layerButtons[i], () => { if (currentRoom != null) UpdateViewLayer(view); })); }
+            optionBar.Items.Add(layerList);
+            int wide = 0;
+            optionBar.SizeChanged += (s, e) => { if (optionBar.Width != wide) { wide = optionBar.Width; SyncTools(); } };
+            Controls.Add(hintBar = new HintBar());
             Controls.Add(optionBar);
         }
 
@@ -245,11 +280,17 @@ namespace MinishMaker.UI
         {
             optionBar.SuspendLayout();
             toolName.Text = tool.Text;
+            AutoTiles auto = null;
+            AutoTiles.Family family = null;
+            bool picked = tool == autoButton && PickedFamily(out auto, out family), hill = picked && family != null && family.Raised;
+            bool trail = picked && AutoTiles.ByCorners(family);
+            thinOption.Visible = trail;
+            thinOption.Checked = thin;
             int smallest = SmallestAutoBrush; // high ground needs some room
             for (int i = 0; i < sizeButtons.Count; i++)
             {
                 sizeButtons[i].Visible = tool == drawTool || tool == climbButton || tool == autoButton || tool == roughMapButton;
-                sizeButtons[i].Checked = BrushSizes[i] == (tool == roughMapButton ? roughWide : Math.Max(brush, smallest));
+                sizeButtons[i].Checked = !(trail && thin) && BrushSizes[i] == (tool == roughMapButton ? roughWide : Math.Max(brush, smallest));
                 sizeButtons[i].Enabled = BrushSizes[i] >= smallest;
             }
             sizeLabel.Visible = sizeButtons[0].Visible;
@@ -258,13 +299,9 @@ namespace MinishMaker.UI
                 fillWays[i].Visible = tool == bucketButton;
                 fillWays[i].Checked = fillEverywhere == (i == 1);
             }
+            fillLabel.Visible = tool == bucketButton;
             bucketEdges.Visible = tool == bucketButton;
             bucketEdges.Checked = bucketAuto;
-            AutoTiles auto = null;
-            AutoTiles.Family family = null;
-            bool hill = tool == autoButton && PickedFamily(out auto, out family) && family != null && family.Raised;
-            thinOption.Visible = tool == autoButton && AutoTiles.ByCorners(family);
-            thinOption.Checked = thin;
             wallLabel.Visible = hill;
             stepsLabel.Visible = hill && !auto.Floats;
             for (int i = 0; i < stepButtons.Length; i++)
@@ -272,6 +309,7 @@ namespace MinishMaker.UI
                 stepButtons[i].Visible = hill && !auto.Floats;
                 stepButtons[i].Checked = hillSteps == i + 1;
             }
+            ShowPicked(tool);
             ShowLandOptions(tool);
             for (int i = 0; i < wallButtons.Length; i++)
             {
@@ -284,9 +322,67 @@ namespace MinishMaker.UI
             foreach (var b in autoOptions) b.Visible = tool == autoButton;
             ShowReanalyzed(tool);
             foreach (var b in stampOptions) b.Visible = tool == stampButton;
-            placeHint.Visible = tool == placeButton;
             ShowRoughOptions(tool == roughMapButton);
+            trailFits = trail;
+            FitOptions();
             optionBar.ResumeLayout(true);
+            ShowHint(tool);
+        }
+
+        void PickSize(int size)
+        {
+            if (ThinPicked) thin = false;
+            SetBrush(size);
+            TellPicked();
+        }
+
+        /// <summary>A menu item for a button that is hidden. It can't press the button, because hidden ones can't be pressed.</summary>
+        static ToolStripMenuItem Same(ToolStripButton b, Action act)
+        {
+            return new ToolStripMenuItem(b.Text, null, (s, e) => act()) { Checked = b.Checked, Enabled = b.Enabled, ToolTipText = b.ToolTipText };
+        }
+
+        /// <summary>In a narrow window, the layers and then the sizes become lists, and the name of the tool goes, which the strip on the left shows too.</summary>
+        void FitOptions()
+        {
+            toolName.Visible = layerLabel.Visible = true;
+            foreach (var b in layerButtons) b.Visible = true;
+            layerList.Visible = sizeList.Visible = false;
+            Func<bool> fits = () => optionBar.Items.Cast<ToolStripItem>().Where(i => i.Available).Sum(i => i.GetPreferredSize(Size.Empty).Width + i.Margin.Horizontal) + optionBar.Padding.Horizontal + 8 <= optionBar.Width;
+            if (fits()) return;
+            layerLabel.Visible = false;
+            foreach (var b in layerButtons) b.Visible = false;
+            layerList.Visible = true;
+            layerList.Text = "Layers: " + layerButtons[viewLayer == ViewLayer.Top ? 0 : viewLayer == ViewLayer.Bottom ? 1 : 2].Text;
+            if (fits()) return;
+            toolName.Visible = false;
+            if (fits() || !sizeLabel.Available) return;
+            var on = trailFits && thin ? thinOption : sizeButtons.FirstOrDefault(b => b.Checked);
+            sizeLabel.Visible = thinOption.Visible = false;
+            foreach (var b in sizeButtons) b.Visible = false;
+            sizeList.Visible = true;
+            sizeList.Text = "Size: " + (on == null ? "" : on.Text);
+        }
+
+        /// <summary>The picked tile changed, or something that decides what it draws.</summary>
+        void TellPicked() { if (AutoOn) TellAuto(); else SyncTools(); }
+
+        /// <summary>Shows a picture of the tile that the brush or the bucket lays down, or that the Auto brush goes by.</summary>
+        void ShowPicked(ToolStripButton tool)
+        {
+            bool auto = tool == autoButton || tool == bucketButton && bucketAuto;
+            pickedLook.Visible = tool == drawTool || tool == bucketButton && !auto;
+            var old = pickedLook.Image;
+            Bitmap now = null;
+            if (currentRoom != null && selectedTileData >= 0 && (selectedLayer == 1 || selectedLayer == 2) && HasLayer(selectedLayer) && (auto || pickedLook.Visible))
+            {
+                now = new Bitmap(16, 16, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+                try { currentRoom.DrawTile(ref now, Point.Empty, currentArea, selectedLayer, selectedTileData); }
+                catch (ArgumentException) { } // past the last tile that this room has
+            }
+            pickedLook.Text = now == null ? "Tile: none picked" : "Tile:";
+            pickedLook.Image = landKinds.Image = now;
+            if (old != null) old.Dispose();
         }
 
         void SyncLayers()
@@ -295,6 +391,8 @@ namespace MinishMaker.UI
             layerButtons[0].Checked = viewLayer == ViewLayer.Top;
             layerButtons[1].Checked = viewLayer == ViewLayer.Bottom;
             layerButtons[2].Checked = viewLayer == ViewLayer.Both;
+            for (int i = 0; i < 3; i++) ((ToolStripMenuItem)layerList.DropDownItems[i]).Checked = layerButtons[i].Checked;
+            layerList.Text = "Layers: " + layerButtons.First(b => b.Checked).Text;
         }
 
         // ---- the panel on the right: tiles, things, the room and its cutscenes
