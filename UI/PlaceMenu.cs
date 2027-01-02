@@ -41,6 +41,8 @@ namespace MinishMaker.UI
             if (item == ItemType.RocsCape) return "Windcap";
             if (item == ItemType.PacciCane) return "Wand";
             if (item == ItemType.WindElement) return "Ice element";
+            if (item == ItemType.EarthElement) return "Dark element";
+            if (item == ItemType.WaterElement) return "Light element";
             if (item == ItemType.OrbRed) return "Breath Seed (stamina)";
             string name = item.ToString(), text = "";
             for (int i = 0; i < name.Length; i++)
