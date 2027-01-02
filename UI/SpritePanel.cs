@@ -71,7 +71,7 @@ namespace MinishMaker.UI
             add("Save the picked picture...", "Only the one that you are drawing on", () => SaveFile(true));
             savePicked = (ToolStripMenuItem)file.DropDownItems[1];
             file.DropDownItems.Add(new ToolStripSeparator());
-            add("Open a PNG...", "A whole sheet, laid out as it is here, or one picture. Each pixel takes the nearest color that the game has for it.", OpenFile);
+            add("Open a PNG...", "A whole sheet, laid out as it is here, or one picture. Each pixel takes the nearest color that the game has for it, but the layers of the title screen take the colors of the file.", OpenFile);
             top.Items.Add(file);
             if (!large) Button(top, "Larger", "Opens this in a window of its own, with more room to draw", main.OpenSpriteWindow).Alignment = ToolStripItemAlignment.Right;
 
@@ -148,7 +148,7 @@ namespace MinishMaker.UI
             canvas.Resize += (s, e) => FitCanvas();
             swatches.Paint += (s, e) => Safe(() => PaintSwatches(e.Graphics));
             swatches.MouseDown += (s, e) => PickColor(e.Location);
-            swatches.MouseDoubleClick += (s, e) => { int c = SwatchAt(e.Location); if (c > 0 && Outfits.Shown != 0) AskColor(c); };
+            swatches.MouseDoubleClick += (s, e) => { int c = SwatchAt(e.Location); if (c > 0 && (Outfits.Shown != 0 && HasOutfits || Sprites.HasOwnColors(sprite))) AskColor(c); };
             swatches.Resize += (s, e) => FitSwatches();
             Pick(Tool.Draw);
         }
@@ -179,8 +179,8 @@ namespace MinishMaker.UI
             }
         }
 
-        static int Value(char c) { return Convert.ToInt32(c.ToString(), 16); }
-        static char Digit(int n) { return "0123456789ABCDEF"[n]; }
+        static int Value(char c) { return Sprites.Value(c); }
+        static char Digit(int n) { return Sprites.Digit(n); }
 
         void Pick(Tool t)
         {
@@ -384,7 +384,14 @@ namespace MinishMaker.UI
         void AskColor(int c)
         {
             picker.Color = colors[c];
-            if (picker.ShowDialog(FindForm()) == DialogResult.OK) Dye(new KeyValuePair<int, Color>(c, picker.Color));
+            if (picker.ShowDialog(FindForm()) == DialogResult.OK) Recolor(c, picker.Color);
+        }
+
+        public void Recolor(int c, Color to)
+        {
+            var s = sprite;
+            if (Sprites.HasOwnColors(s)) main.EditSprites("color of " + s.Key, w => Sprites.SetColor(s, c, to, w, game));
+            else Dye(new KeyValuePair<int, Color>(c, to));
         }
 
         void AskCloth()
@@ -457,7 +464,7 @@ namespace MinishMaker.UI
         }
 
         /// <summary>Long strips scroll, and small sheets are shown larger.</summary>
-        int SheetZoom { get { if (sheet.Figure != null) return sheet.H * sheet.W > 250000 || sheet.W > 200 && !large ? 1 : 2; return Math.Max(2, Math.Min(large ? 4 : 3, (sheetView.Width - 2 * Edge - SystemInformation.VerticalScrollBarWidth) / sheet.W)); } }
+        int SheetZoom { get { if (sheet.Figure != null) return sheet.H * sheet.W > 250000 || sheet.W > 200 && !large ? 1 : 2; return Math.Max(sheet.W > 300 && !large ? 1 : 2, Math.Min(large ? 4 : 3, (sheetView.Width - 2 * Edge - SystemInformation.VerticalScrollBarWidth) / sheet.W)); } }
 
         int Dot
         {
@@ -495,12 +502,13 @@ namespace MinishMaker.UI
         void FitSwatches()
         {
             if (sprite == null) return;
-            int high = Swatch * (colors.Length > 8 ? 2 : 1) + 8;
+            int high = Swatch * ((colors.Length + Across - 1) / Across) + 8;
             if (swatches.Height != high) swatches.Height = high;
             swatches.Invalidate();
         }
 
-        int Swatch { get { return Math.Max(16, Math.Min(30, (swatches.Width - 2 * Edge) / 8)); } }
+        int Across { get { return colors.Length <= 16 ? 8 : Math.Max(16, (swatches.Width - 2 * Edge) / 14); } }
+        int Swatch { get { return colors.Length > 16 ? 14 : Math.Max(16, Math.Min(30, (swatches.Width - 2 * Edge) / 8)); } }
 
         // ---- drawing
 
@@ -627,12 +635,13 @@ namespace MinishMaker.UI
         {
             Dictionary<Sprite, string> found;
             int outside, clash = 0;
-            using (var b = new Bitmap(path)) found = Sprites.FromFile(b, sheet, sprite, main.SpriteWorld, game, out outside);
+            string joined;
+            using (var b = new Bitmap(path)) found = Sprites.FromFile(b, sheet, sprite, main.SpriteWorld, game, out outside, out joined);
             if (found == null)
                 throw new InvalidOperationException("The size of this picture doesn't fit. The sheet \"" + sheet.Name + "\" is " + sheet.W + " x " + sheet.H + " pixels, and \"" + sprite.Name + "\" is " + sprite.W + " x " + sprite.H + "." + (sheet.Figure == null || sheet.Figure.Moves.Count == 0 ? "" : " If you saved the frames of one movement, pick that movement first."));
             if (found.Count > 0) main.EditSprites("sprites from a file", w => clash = Sprites.SetAll(found, w, game));
             main.Tell(found.Count == 0 ? "Nothing looks different in this file." : (found.Count == 1 ? "\"" + found.Keys.First().Name + "\" was" : found.Count + " pictures were") + " taken from the file. Undo puts everything back." + (clash == 0 ? "" : " Frames that share a drawing had it different in " + clash + " pixels; the last frame won.")
-                + (outside == 0 ? "" : " " + outside + " pixels were left out, because the game has no room there (the darker parts of a frame)."));
+                + (outside == 0 ? "" : " " + outside + " pixels were left out, because the game has no room there (the darker parts of a frame).") + joined + (found.Keys.Any(WholePictures.Is) ? " " + WholePictures.Crowded(main.SpriteWorld, game) : ""));
         }
 
         // ---- painting
@@ -685,7 +694,7 @@ namespace MinishMaker.UI
             }
         }
 
-        Rectangle Place(int c) { return new Rectangle(Edge + c % 8 * Swatch, 4 + c / 8 * Swatch, Swatch - 2, Swatch - 2); }
+        Rectangle Place(int c) { return new Rectangle(Edge + c % Across * Swatch, 4 + c / Across * Swatch, Swatch - 2, Swatch - 2); }
 
         void PaintSwatches(Graphics g)
         {
