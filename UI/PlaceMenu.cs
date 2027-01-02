@@ -39,6 +39,7 @@ namespace MinishMaker.UI
             if (item == ItemType.RimeLily) return "Chill"; // and of this
             if (item == ItemType.OrbBlue) return "Magnet";
             if (item == ItemType.RocsCape) return "Windcap";
+            if (item == ItemType.PacciCane) return "Wand";
             if (item == ItemType.OrbRed) return "Breath Seed (stamina)";
             string name = item.ToString(), text = "";
             for (int i = 0; i < name.Length; i++)

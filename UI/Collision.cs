@@ -258,7 +258,7 @@ namespace MinishMaker.UI
                 case 19: letter = "M"; color = Color.YellowGreen; words = "Swamp: it slows Link, and he sinks and gets hurt if he stays too long."; break;
                 case 22: case 23: letter = "D"; color = Color.Khaki; words = "Dust: it slows Link down."; break;
                 case 24: letter = "S"; color = Color.OrangeRed; words = "Spikes: they hurt Link and push him back."; break;
-                case 25: letter = "H"; color = Color.Violet; words = "A small hole: Link drops in and jumps out again, and the Cane of Pacci makes it launch him. Tiny Link falls down it."; break;
+                case 25: letter = "H"; color = Color.Violet; words = "A small hole: Link drops in and jumps out again, and the Wand makes it launch him. Tiny Link falls down it."; break;
                 case 27: case 29: letter = "B"; color = Color.Gold; words = "A floor switch."; break;
                 case 86: letter = "G"; color = Color.SandyBrown; words = "Dirt: Link can dig through it with the Mole Mitts."; break;
                 case 87: letter = "C"; color = Color.Aquamarine; words = "Clone panel: a charged sword makes copies of Link here."; break;

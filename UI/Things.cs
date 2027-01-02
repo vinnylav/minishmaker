@@ -50,7 +50,7 @@ namespace MinishMaker.UI
                 "small-key", "Small key", "big-key", "Big key", "dungeon-map", "Dungeon map", "compass", "Compass"))
             .Concat(Make(false, "Gear on the ground (once)",
                 "sword", "Sword", "white-sword-1", "White Sword (1 copy of Link)", "white-sword-2", "White Sword (2 copies)", "four-sword", "Four Sword (3 copies)", "shield", "Shield", "bombs", "Bombs", "bow", "Bow", "boomerang", "Boomerang", "gust-jar", "Gust jar", "glider", "Windcap",
-                "lantern", "Lantern", "cane", "Cane of Pacci", "hush-bell", "Stop (holds a drift stone)", "rime-lily", "Chill (freezes water)", "lodestone", "Magnet", "mole-mitts", "Mole mitts", "boots", "Pegasus boots", "flippers", "Flippers",
+                "lantern", "Lantern", "cane", "Wand", "hush-bell", "Stop (holds a drift stone)", "rime-lily", "Chill (freezes water)", "lodestone", "Magnet", "mole-mitts", "Mole mitts", "boots", "Pegasus boots", "flippers", "Flippers",
                 "bracelets", "Power bracelets", "bottle", "Empty bottle", "bomb-bag", "Bigger bomb bag", "quiver", "Bigger quiver", "wallet", "Bigger wallet", "ocarina", "Ocarina of Wind"))
             .Concat(Core.GamePack.Bag.Keys.Select(k => new Thing { Id = k, Name = Core.GamePack.Ready[k][0].Substring(0, 1) + Core.GamePack.Ready[k][0].Substring(1).ToLowerInvariant(), Group = "Weapons, food and materials" }))
             .Concat(Core.GamePack.Objects.Select(o => new Thing { Id = o.Key, Name = o.Value, Group = "People and quests" }))

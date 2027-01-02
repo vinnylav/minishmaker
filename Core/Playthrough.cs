@@ -762,7 +762,7 @@ namespace MinishMaker.Core
                 case Can.GustJar: return "the gust jar";
                 case Can.MoleMitts: return "the mole mitts";
                 case Can.RockBreaker: return "the Rock Breaker skill";
-                case Can.Cane: return "the Cane of Pacci";
+                case Can.Cane: return "the Wand";
                 case Can.HushBell: return "Stop";
                 case Can.RimeLily: return "Chill";
                 case Can.Lodestone: return "the Magnet";
