@@ -313,6 +313,15 @@ static class PlayTest
         foreach (var y in Enumerable.Range(2, 9)) for (int x = 1; x < 4; x++) facts["01-00"].Ground.Tiles[y * 5 + x].Does = PlayGround.Does.Nothing;
         Walk("a fall that kills him", "heart-piece*he needs the glider");
 
+        // gliding against a wall that he climbs
+        string gap = "/#ooo#/#ooo#/#ooo#/#ooo#", cliff = "/#CCC#/#CCC#/#CCC#";
+        New(); Room("01-00", 0, 0, "#####/#.a.#" + cliff + gap + "/#S..#/#g.h#/#...#/#####", "a=bow", "g=glider", "h=hat");
+        Walk("over holes and up the wall behind them");
+        New(); Room("01-00", 0, 0, "#####/#ha.#" + cliff + gap + "/#S..#/#g..#/#...#/#####", "a=bow", "g=glider", "h=hat");
+        Walk("the same with the hat on top", "the bow", "the hat");
+        New(); Room("01-00", 0, 0, "#####/#.a.#" + cliff + cliff + cliff + cliff + gap + gap + "/#S..#/#g.h#/#...#/#####", "a=bow", "g=glider", "h=hat");
+        Walk("a long glide leaves too little stamina for a high wall", "the bow*stamina");
+
         // dungeons
         New(); Room("01-00", 0, 0, "#########/#Sk.....#/##d###b##/##a###c##/#########", "k=big-key", "d=boss-door", "a=bow", "b=wood");
         Walk("a boss door and its big key");

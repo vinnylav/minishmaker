@@ -64,6 +64,9 @@ namespace MinishMaker.Core
             return t.Open ? Seen.Open : t.Solid != null && t.Solid.All(r => r == 0xFFFF) ? Seen.Solid : Seen.Rim;
         }
 
+        /// <summary>A wall that Link climbs, going up that way.</summary>
+        public bool ClimbsUp(int x, int y, int d) { return Has(x, y) && Tiles[y * W + x].Does == Does.Climb && SeenAt(x, y, d) == Seen.Up; }
+
         /// <summary>How high the ground is: the rows of the wall that faces the screen, further down.</summary>
         int HeightAt(int x, int y)
         {
@@ -1036,15 +1039,22 @@ namespace MinishMaker.Core
         bool Glide(State s, int n, int room, int i, int j, int left)
         {
             var r = rooms[room];
-            int cost = Cost(s, room, Big, i, j);
+            int cost = Cost(s, room, Big, i, j), rest = s.Tireless ? s.Full : s.Full * left / (GlideSteps * s.Full / Start); // gliding has used up some
             if (cost == 0) Reach(s, room, Big, i, j, s.Full);
-            else if (cost > 0) Reach(s, room, Big, i, j, s.Full - cost);
+            else if (cost > 0 && rest > cost) Reach(s, room, Big, i, j, rest - cost);
             bool stopped = false;
             for (int d = 0; d < 4; d++)
             {
                 int ni = i + DX[d], nj = j + DY[d];
                 if (ni < 1 || nj < 1 || ni >= r.Wide || nj >= r.G.H * 2) continue;
                 if (!AirFits(s, r, i, j, ni, nj)) { stopped = true; continue; }
+                if (r.G.ClimbsUp(ni >> 1, nj >> 1, d) && !r.G.ClimbsUp(i >> 1, j >> 1, d))
+                {
+                    // He glides against a wall, gets hold of it, and climbs on. See HackGlideOntoWall in src/hackEdge.c.
+                    cost = Cost(s, room, Big, ni, nj);
+                    if (cost > 0 && rest > cost) Reach(s, room, Big, ni, nj, rest - cost); else stopped = true;
+                    continue;
+                }
                 bool falls = CliffAt(r, ni, nj) == PlayGround.Cliff.Face;
                 if (left > 1 || falls || s.Tireless) Reach(s, room, Air, ni, nj, falls || s.Tireless ? left : left - 1);
                 if (falls || CliffAt(r, i, j) == PlayGround.Cliff.Face) s.Drops.Add(new KeyValuePair<int, int>(n, Pack(room, Air, ni, nj)));
