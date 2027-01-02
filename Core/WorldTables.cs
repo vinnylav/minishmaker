@@ -128,7 +128,7 @@ namespace MinishMaker.Core
         {
             { "spin-attack", new[] { "", "Hold the sword button until\nthe blade glows, then let go." } },
             { "roll-attack", new[] { "", "Roll, and swing your sword\nbefore you are back on your feet." } },
-            { "dash-attack", new[] { "boots", "Keep your sword at hand, and run\nwith your boots until you race." } },
+            { "dash-attack", new[] { "boots", "Sprint with your boots, and hold\nyour sword button as you run." } },
             { "rock-breaker", new[] { "", "Find a pot, and strike it\nwith your sword." } },
             { "sword-beam", new[] { "", "With all your hearts full,\nswing your sword at the air." } },
             { "peril-beam", new[] { "", "When only one heart is left,\nswing your sword at the air." } },
