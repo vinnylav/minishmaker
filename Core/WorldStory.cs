@@ -723,7 +723,7 @@ namespace MinishMaker.Core
                 var where = "Cutscene " + s.Name;
                 bool opens = s.Set["start"] == "game";
                 int seen = s.Set["again"] == "1" && !opens ? 0 : Signal("scene@" + s.Room + ":" + s.Name);
-                if (opens && key != world.StartRoom.Key)
+                if (opens && world.StartRoom != null && key != world.StartRoom.Key) // none is picked while only counting chest groups
                 {
                     // Trying out another room is no reason to speak up.
                     if (world.Layout.StartId != s.Room) Note(where, "it opens a new game, but the game starts in another room");
