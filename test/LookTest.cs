@@ -48,6 +48,21 @@ static class LookTest
         Directory.Delete(folder, true);
     }
 
+    /// <summary>An Aseprite file, written and read again.</summary>
+    static void KeepsLayers()
+    {
+        using (var b = new Bitmap(24, 16))
+        {
+            b.SetPixel(3, 2, Color.FromArgb(200, 40, 8));
+            b.SetPixel(23, 15, Color.White);
+            var file = MinishMaker.Core.AseFile.Write(b, new[] { Color.Red, Color.White }, "Test");
+            var back = MinishMaker.Core.AseFile.Read(file);
+            bool same = back.Layers == 1 && !back.Special && back.Picture.Size == b.Size;
+            for (int y = 0; same && y < 16; y++) for (int x = 0; x < 24; x++) same &= back.Picture.GetPixel(x, y).ToArgb() == b.GetPixel(x, y).ToArgb();
+            Say("an Aseprite file is read as it was written", same);
+        }
+    }
+
     /// <summary>Everything that shows has room for its words.</summary>
     static void Fits(string name)
     {
@@ -257,6 +272,7 @@ static class LookTest
         Say("seven tabs on the right", tabs.All(t => t.Items.Count == 7 && t.Items.Cast<ToolStripItem>().All(i => !i.IsOnOverflow)));
         Say("and none is cut off", tabs.Where(t => t.Visible).All(t => t.Items.Cast<ToolStripItem>().All(i => i.Bounds.Right <= t.Width && i.Bounds.Bottom <= t.Height)));
         FindsAseprite();
+        KeepsLayers();
         ((Control)Get(main, "tilePanel")).Visible = false; // the Things tab, as when a room is open
         ((Control)Get(main, "detailPanel")).Visible = true;
         Call(main, "ShowThingList", true);

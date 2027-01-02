@@ -71,7 +71,7 @@ namespace MinishMaker.UI
             add("Save the picked picture...", "Only the one that you are drawing on", () => SaveFile(true));
             savePicked = (ToolStripMenuItem)file.DropDownItems[1];
             file.DropDownItems.Add(new ToolStripSeparator());
-            add("Open a PNG...", "A whole sheet, laid out as it is here, or one picture. Each pixel takes the nearest color that the game has for it, but the layers of the title screen take the colors of the file.", OpenFile);
+            add("Open a PNG or an Aseprite file...", "A whole sheet, laid out as it is here, or one picture. Each pixel takes the nearest color that the game has for it, but the layers of the title screen take the colors of the file.", OpenFile);
             top.Items.Add(file);
             var aseprite = new ToolStripDropDownButton("Aseprite") { DisplayStyle = ToolStripItemDisplayStyle.Text, ToolTipText = "Draws in Aseprite. Each time you save there, it changes here too." };
             Action<string, string, Action> addTo = (text, tip, act) => aseprite.DropDownItems.Add(new ToolStripMenuItem(text, null, (s, e) => Try(act)) { ToolTipText = tip });
@@ -79,6 +79,7 @@ namespace MinishMaker.UI
             addTo("Open the picked picture in Aseprite", "Only the one that you are drawing on", () => OpenAseprite(true));
             openPicked = (ToolStripMenuItem)aseprite.DropDownItems[1];
             aseprite.DropDownItems.Add(new ToolStripSeparator());
+            addTo("Use a file of my own...", "An Aseprite file or a PNG from any folder. It is taken now and each time you save it, and it opens the next time.", UseOwnFile);
             addTo("Where is Aseprite...", "Picks the program, if the wrong one opens or none was found", () => main.AskAseprite());
             top.Items.Add(aseprite);
             if (!large) Button(top, "Larger", "Opens this in a window of its own, with more room to draw", main.OpenSpriteWindow).Alignment = ToolStripItemAlignment.Right;
@@ -687,7 +688,7 @@ namespace MinishMaker.UI
         void OpenFile()
         {
             if (sprite == null) return;
-            using (var f = new OpenFileDialog { Title = "Open a PNG", Filter = "Pictures|*.png;*.bmp;*.gif" })
+            using (var f = new OpenFileDialog { Title = "Open a picture", Filter = "Pictures|*.png;*.aseprite;*.ase;*.bmp;*.gif" })
                 if (f.ShowDialog(FindForm()) == DialogResult.OK) Take(f.FileName);
         }
 
@@ -696,11 +697,29 @@ namespace MinishMaker.UI
             if (sprite != null && game != null) main.OpenInAseprite(sheet, sprite, one, game);
         }
 
+        void UseOwnFile()
+        {
+            if (sprite == null || game == null) return;
+            using (var f = new OpenFileDialog { Title = "Which file is this sheet or picture?", Filter = "Aseprite files and PNGs|*.aseprite;*.ase;*.png" })
+                if (f.ShowDialog(FindForm()) == DialogResult.OK) main.UseForAseprite(f.FileName, sheet, sprite, game);
+        }
+
+        /// <summary>How many pictures a file would change.</summary>
+        internal int Changes(Bitmap b, SpriteSheet sheet, Sprite sprite, byte[] game)
+        {
+            int outside;
+            string joined;
+            var found = Sprites.FromFile(b, sheet, sprite, main.SpriteWorld, game, out outside, out joined);
+            return found == null ? 1 : found.Count;
+        }
+
         internal bool Drawing { get { return stroke; } }
 
         public void Take(string path)
         {
-            using (var b = new Bitmap(path)) main.Tell(Take(b, sheet, sprite, game, s => true));
+            bool special;
+            int layers;
+            using (var b = MainWindow.ReadPicture(path, out special, out layers)) main.Tell(Take(b, sheet, sprite, game, s => true));
         }
 
         /// <summary>Takes pictures from a file with this sheet, or with the picked picture alone, and says what came of it. With "only", just some of them.</summary>
