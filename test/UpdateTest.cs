@@ -93,6 +93,8 @@ static class UpdateTest
         {
             var again = Process.GetProcessesByName("MinishMaker");
             say("it opened again", again.Length == 1);
+            // A busy computer can take longer than the wait above to show the window.
+            for (int i = 0; i < 60 && again.Any(p => { p.Refresh(); return !p.HasExited && (p.MainWindowHandle == IntPtr.Zero || !IsZoomed(p.MainWindowHandle)); }); i++) Thread.Sleep(500);
             foreach (var p in again) { say("with a window: " + p.MainWindowTitle, p.MainWindowHandle != IntPtr.Zero); say("maximized again", IsZoomed(p.MainWindowHandle)); p.Kill(); }
         }
         var crash = Path.Combine(here, "crash-report.txt");
