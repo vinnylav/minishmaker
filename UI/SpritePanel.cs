@@ -365,10 +365,13 @@ namespace MinishMaker.UI
                 var name = main.AskName("Rename outfit", o.Name);
                 if (!string.IsNullOrWhiteSpace(name)) main.EditSprites("outfit name", w => Outfits.Find(w, o.Number).Name = name.Trim());
             });
-            add("Delete", "Cutscenes that put it on give Link his own outfit instead", o != null, () => { main.EditSprites("outfit gone", w => Outfits.Remove(w, o.Number)); main.Tell("\"" + o.Name + "\" is gone. Undo brings it back."); });
+            if (o != null && Outfits.IsReady(o)) add("As it came", "Takes back your changes to this outfit, which every world has", Outfits.IsChanged(o), () => main.EditSprites("outfit as it came", w => Outfits.Remove(w, o.Number)));
+            else add("Delete", "Cutscenes that put it on give Link his own outfit instead", o != null, () => { main.EditSprites("outfit gone", w => Outfits.Remove(w, o.Number)); main.Tell("\"" + o.Name + "\" is gone. Undo brings it back."); });
             items.Add(new ToolStripSeparator());
             add("Color of the cloth...", "One color for the clothes, the hat and the parachute, with its darker and paler shades", o != null, AskCloth);
             add("Change the picked color...", "You can also double-click a color below", o != null && color > 0, () => AskColor(color));
+            add("Without the hat", "Link goes bare-headed. The hat only comes out when he glides.", o != null, () => main.EditSprites("outfit hat", w => { var t = Outfits.Find(w, o.Number); t.Bare = !t.Bare; }));
+            if (o != null) ((ToolStripMenuItem)items[items.Count - 1]).Checked = o.Bare;
             add("Link's own colors", "Takes back all colors of this outfit. What is drawn stays.", o != null && o.Colors != null, () => main.EditSprites("outfit colors", w => Outfits.Find(w, o.Number).Colors = null));
             items.Add(new ToolStripSeparator());
             add("Show swimming", "Every frame of Link in the water, on one sheet", true, () => ShowPart("link-2", "Swimming"));
@@ -389,7 +392,7 @@ namespace MinishMaker.UI
         public void MakeOutfit(string name, Outfit like)
         {
             main.EditSprites("new outfit", w => Outfits.Shown = Outfits.Add(w, name, like).Number);
-            main.Tell("You now draw \"" + name + "\". A cutscene, the start or the hat can put it on.");
+            main.Tell("You now draw \"" + name + "\". A wardrobe, a cutscene, the start or the hat can put it on.");
         }
 
         static readonly ColorDialog picker = new ColorDialog { FullOpen = true };

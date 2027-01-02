@@ -16,7 +16,7 @@ namespace MinishMaker.Core
     static class WorldFile
     {
         public const int MaxThings = 2048;
-        const int Place = 0xE80000, Version = 15, MostRom = 0x2000000;
+        const int Place = 0xE80000, Version = 16, MostRom = 0x2000000;
         const uint Rom = 0x8000000;
 
         [Flags]

@@ -259,6 +259,13 @@ namespace MinishMaker.UI
                         Field.Note("Much warmer or much colder hurts after a while, even in a room with a pleasant temperature. Water, ice, lava and fire need no spot of their own."),
                         There, Field.Signal("when", "Only works while this signal is on", AboutSignals), Field.Signal("unless", "Stops while this signal is on", AboutSignals)
                     };
+                case "wardrobe":
+                    return new List<Field>
+                    {
+                        Field.Note("Link opens it from the front, tries on his outfits and keeps the one that he picks, also after saving. Each is his clothes, hat and parachute together. Until he has found his hat, he goes without it in all of them."),
+                        Field.Note("It shows every outfit on the Sprites tab: those that come with MinishMaker and your own. It is a tile and a half wide and three high, and its doors are on this tile, so leave the tile below it free."),
+                        When, Unless
+                    };
                 case "crest":
                     return new List<Field>
                     {
