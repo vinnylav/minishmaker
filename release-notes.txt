@@ -1,20 +1,29 @@
-The first release of our custom fork of [Minish Maker 0.6.1a](https://github.com/minishmaker/minishmaker), the Minish Cap level editor by the minishmaker team. It isn't the official version, so please don't take problems with it to them.
+An update of our custom fork of [Minish Maker 0.6.1a](https://github.com/minishmaker/minishmaker), the Minish Cap level editor by the minishmaker team. It isn't the official version, so please don't take problems with it to them.
 
-Download `MinishMaker-World.zip` below, unpack it anywhere and run `MinishMaker.exe` (Windows). You need your own ROM. No game data is included. Keep a copy of your project folder before the first use. After that, Help > "Update app" gets newer versions.
+Already have 0.7.0? Use Help > "Update app". If not, download `MinishMaker-World.zip` below, unpack it anywhere and run `MinishMaker.exe` (Windows). You need your own ROM. No game data is included. Keep a copy of your project folder before the first use.
 
-**What it adds**
+**New since 0.7.0**
 
-- World board: arrange every room on one big map, connect rooms, and rough in roads, water, cliffs and forests
-- Drawing tools: brush sizes, paint bucket, select, copy and paste, undo, stamps, and edges and trees that draw themselves
-- Things to place: characters with your own words, enemies, chests, gates, puzzles, shops, minigames, bosses and whole dungeons
-- Phases: more than one drawing of the same room, switched by a signal, such as before and after a flood
-- Your own quests, cutscenes, items and cooking recipes
-- Kinstones, wind crests, the ocarina, and day and night
-- "Walk through the world" lists what Link can't reach and where he can get stuck
-- Automatic backups, a dark or light look, and updates from inside the app
+- Auto brush (once "Auto edges"): draws floors and walls, hills of several levels, whole woods, and its best guess for hedges, garden walls and flower beds
+- Reanalyze: puts the edges, trees and cave walls of a whole room right in one step, and undo takes it back
+- New rooms that the original game never had, and tiles of your own with "Make a tile"
+- Sprites tab: redraw Link, enemies, characters, buttons, menu icons and the title screen, here or in Aseprite
+- Outfits for Link, six of them ready, and a wardrobe where he changes
+- Weather and temperature: rain, snow, thunderstorms, heat waves, and hot and cold rooms
+- New abilities to place: the Magnet, Stop, Chill and the Mirror, and Breath Seeds for more stamina
+- Chest groups: see how much the save can still remember, and make room for more
+- "Play as God", with every item, and a cutscene that opens a new game
+- Clearer drawing tools, and "Walk through the world" knows swimming, climbing, gliding and jumping off edges
 
-**Not included**
+**Also new**
 
-Play (F5) needs a game to put your world in: a file named `play-base.bps`, next to `MinishMaker.exe`. That is a game of its own, so it isn't part of this download. Characters, quests, shops, items and most other placed things only show up in such a game. Drawn rooms and chests work with the original Build button, without it.
+- Chests, bombed walls and items that Link picks up can turn on a signal
+- See what the original characters, objects and hidden events of a room do
+- The Crenel Bombs fountain can use the tiles of Deepwood Shrine
+- Fixed: a crash after giving the starting room a cutscene that opens a new game
+
+**Play needs a matching game**
+
+Play (F5) needs a game to put your world in: a file named `play-base.bps`, next to `MinishMaker.exe`. That is a game of its own, so it isn't part of this download. One made for 0.7.0 is too old for this version. Characters, quests, shops, items, weather, outfits, redrawn sprites and most other placed things only show up in such a game. Drawn rooms and chests work with the original Build button, without it.
 
 The full list is in the [README](https://github.com/vinnylav/minishmaker#what-we-changed) and in READ-ME-FIRST.txt in the zip.
