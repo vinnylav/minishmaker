@@ -62,7 +62,7 @@ This is a custom fork of [Minish Maker 0.6.1a](https://github.com/minishmaker/mi
 - The Mirror, which makes a copy of Link that walks the other way round, with its own walls and holes. It strikes, shoots, presses floor buttons and pushes blocks
 - Hot and cold rooms, where water, ice, lava and fire change how warm Link is, and food or clothes protect him
 - Breath Seeds, which give Link more stamina
-- Rain that makes walls slippery and puts out fires, snow, and heat waves
+- Rain that makes the ground wet, walls slippery and puts out fires, snow that collects on the ground, thunderstorms, and heat waves
 - Cutscenes, one that opens a new game included, and music and light for each room
 - See what the original characters, objects and hidden events of a room do, with pictures and their scenes step by step
 

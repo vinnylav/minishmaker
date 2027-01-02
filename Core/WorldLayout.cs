@@ -591,7 +591,7 @@ namespace MinishMaker.Core
                 if (far != null && !Items.Any(i => i.Set["effect"] == does || i.Set["wear"] == does || i.Set["wear"] == "both"))
                     add(name(far) + " is " + (cold ? "freezing" : "scorching") + ", and no item in your world keeps the " + (cold ? "cold" : "heat") + " away. Make one under Items.", far);
             }
-            foreach (var s in Setups.Where(s => Find(s.Key) != null && s.Value["weather"] == "rain" && s.Value["weathercomes"] != "1" && s.Value["weatherwhen"].Trim() == ""))
+            foreach (var s in Setups.Where(s => Find(s.Key) != null && (s.Value["weather"] == "rain" || s.Value["weather"] == "storm") && s.Value["weathercomes"] != "1" && s.Value["weatherwhen"].Trim() == ""))
             {
                 if (Things.Any(t => t.Room == s.Key && t.Name == "torch")) add("It always rains in " + name(Find(s.Key)) + ", so the torches there never burn and Link can't light them.", Find(s.Key));
                 if (Things.Any(t => t.Room == s.Key && t.Name == "cook-pot")) add("It always rains in " + name(Find(s.Key)) + ", so nobody can cook there.", Find(s.Key));
