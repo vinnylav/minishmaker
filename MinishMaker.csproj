@@ -124,6 +124,7 @@
     <Compile Include="Core\WholePictures.cs" />
     <Compile Include="Core\Figures.cs" />
     <Compile Include="UI\SpritePanel.cs" />
+    <Compile Include="UI\Aseprite.cs" />
     <Compile Include="Core\ItemSpots.cs" />
     <Compile Include="Core\Magnet.cs" />
     <Compile Include="UI\Magnetable.cs" />
