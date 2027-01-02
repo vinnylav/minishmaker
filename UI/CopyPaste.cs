@@ -274,7 +274,11 @@ namespace MinishMaker.UI
                     if (x >= 0 && y >= 0 && x < w && y < h) cells.Add(new Stroke.Cell { Layer = layer, At = y * w + x, New = tiles[i] });
                 }
             }
+            var magnet = stampButton.Checked && PickedStamp != null && cells.Count > 0 ? PickedStamp.Magnet : "";
+            var box = new Rectangle(corner.X, corner.Y, held.W, held.H);
+            string leaves = magnet == "" ? "" : GroundUnder(box);
             ChangeOnce(cells);
+            if (magnet != "") { PlacedMagnet(box, magnet, leaves); return; }
             statusText.Text = cells.Count == 0 ? "Nothing was placed: this room has none of the layers of this piece here."
                 : (stampButton.Checked ? "Placed." : "Pasted.") + " Click again for another, or right-click to stop. Ctrl + Z takes it back.";
         }

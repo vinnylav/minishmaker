@@ -221,6 +221,7 @@ namespace MinishMaker.UI
             selectOptions.Add(option("Select whole room", "Ctrl + A", SelectAll));
             rule(selectOptions);
             selectOptions.Add(saveStampButton = option("Save as stamp", "Keeps the selected piece under a name, to put into any room that has the same tiles.\nIt saves the layers that show.", AskSaveStamp));
+            selectOptions.Add(option("Magnetable...", "Lets Link move what is selected with the Magnet: the things in it, or the drawn tiles as one piece", AskMagnet));
             selectOptions.Add(option("Teach Auto brush", "Shows the Auto brush a patch that you finished by hand. From then on it draws that kind of ground with your edges, corners and middle.\nPut the box around the patch, with some ground around it.", LearnFromSelection));
             stampOptions.Add(groundButton = option("Keep the room's ground", "On: only the thing itself is placed, such as the house without the grass around it.\nOff: the whole box is placed, with the ground that it was saved with.", null));
             groundButton.Checked = Theme.Setting("stampground") == "1";
@@ -235,6 +236,7 @@ namespace MinishMaker.UI
             stampOptions.Add(option("New, empty", "Opens the stamp editor with an empty stamp, for the tiles of the open room", () => TryPlace(AskBlankStamp)));
             rule(stampOptions);
             stampOptions.Add(option("Edit stamp", "Opens the picked stamp in the stamp editor. One from the game opens as a copy.", () => TryPlace(EditStamp)));
+            stampOptions.Add(option("Magnetable...", "Makes the picked stamp a piece that Link can lift off the map with the Magnet, everywhere you place it from now on", AskStampMagnet));
             stampOptions.Add(option("Rename", "Gives the picked stamp another name", AskRenameStamp));
             stampOptions.Add(option("Delete", "Deletes the picked stamp from the list", AskDeleteStamp));
             rule(autoOptions);

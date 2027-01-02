@@ -79,7 +79,7 @@ namespace MinishMaker.UI
                 "big-chest", "Big chest", "spot", "Hidden spot that starts something")
             .Concat(Make(false, "a puzzle piece",
                 "block", "Block to push", "lever", "Lever to hit", "pull-lever", "Lever to pull", "torch", "Torch", "eye", "Eye switch", "clone", "Clone tile",
-                "drift-stone", "Drift stone (for Stop)", "metal", "Metal thing (for the Magnet)", "minecart", "Minecart with rails", "platform", "Moving platform", "rule", "Rule that joins signals"))
+                "drift-stone", "Drift stone (for Stop)", "metal", "Metal thing (for the Magnet)", Core.Magnet.Tiles, "Piece of the drawing (for the Magnet)", "minecart", "Minecart with rails", "platform", "Moving platform", "rule", "Rule that joins signals"))
             .Concat(Make(false, "a boss or boss door", "boss", "Boss", "boss-door", "Boss door (needs the big key)"))
             .Concat(Make(false, "a fairy or shrink spot", "fairy", "Fairy", "fairy-fountain", "Fairy fountain (four fairies)", "great-fairy", "Great Fairy", "shrink", "Stump that shrinks Link"))
             .Concat(Make(false, "a kinstone or wind crest", "kinstone", "Kinstone", "crest", "Wind crest"))
@@ -110,7 +110,7 @@ namespace MinishMaker.UI
             { "fairy", "Fa" }, { "fairy-fountain", "FF" }, { "great-fairy", "GF" }, { "shrink", "Sh" }, { "kinstone", "Ki" }, { "crest", "WC" }, { "for-sale", "$" }, { "cook-pot", "Po" },
             { "teacher", "Te" }, { "figurine", "Fi" }, { "figurine-machine", "FM" }, { "gallery", "Fs" }, { "game", "Mg" }, { "game-piece", "Mp" },
             { "target", "Ta" }, { "flag", "Fl" }, { "puffling", "Pu" }, { "enemy", "En" },
-            { "block", "Bl" }, { "lever", "Le" }, { "pull-lever", "Pl" }, { "torch", "To" }, { "eye", "Ey" }, { "clone", "Cl" }, { "minecart", "Mc" }, { "platform", "Pf" }, { "rule", "Ru" }, { "drift-stone", "Ds" }, { "metal", "Me" }, { "boss", "Bo" }, { "boss-door", "BD" }, { "light", "Li" }, { "warmth", "HC" },
+            { "block", "Bl" }, { "lever", "Le" }, { "pull-lever", "Pl" }, { "torch", "To" }, { "eye", "Ey" }, { "clone", "Cl" }, { "minecart", "Mc" }, { "platform", "Pf" }, { "rule", "Ru" }, { "drift-stone", "Ds" }, { "metal", "Me" }, { Core.Magnet.Tiles, "Ma" }, { "boss", "Bo" }, { "boss-door", "BD" }, { "light", "Li" }, { "warmth", "HC" },
         };
 
         /// <summary>The same for a thing that is on the map. A character has the first letters of the name.</summary>
@@ -125,6 +125,7 @@ namespace MinishMaker.UI
         public static IEnumerable<KeyValuePair<string, Action<Core.WorldLayout.Settings>>> Ways(Thing t)
         {
             if (t.Id == "metal") return StoryFields.Metals.Select(m => new KeyValuePair<string, Action<Core.WorldLayout.Settings>>(m.Value + " (for the Magnet)", s => s["shape"] = m.Key));
+            if (t.Id == Core.Magnet.Tiles) return StoryFields.PieceShapes.Select(m => new KeyValuePair<string, Action<Core.WorldLayout.Settings>>("Drawn " + char.ToLower(m.Value[0]) + m.Value.Substring(1) + " (for the Magnet)", s => s["shape"] = m.Key));
             if (t.Id != "kinstone") return new[] { new KeyValuePair<string, Action<Core.WorldLayout.Settings>>(t.Name, null) };
             return StoryFields.Hiding.Select(h => new KeyValuePair<string, Action<Core.WorldLayout.Settings>>("Kinstone: " + char.ToLower(h.Value[0]) + h.Value.Substring(1), s => s["hide"] = h.Key));
         }
@@ -163,7 +164,7 @@ namespace MinishMaker.UI
                 ?? world.Things.LastOrDefault(q => q.Room == id && q.Name != "great-fairy" && AreaOf(q).Contains(t));
         }
 
-        public void PutThing(int area, int room, Point t, Thing thing, string there = "", string phase = "")
+        public void PutThing(int area, int room, Point t, Thing thing, string there = "", string phase = "", Core.WorldLayout.Settings like = null)
         {
             var r = PlaceRoom(area, room);
             var old = world.Things.LastOrDefault(q => q.Room == r.Id && q.X == t.X && q.Y == t.Y);
@@ -177,6 +178,9 @@ namespace MinishMaker.UI
             var put = new Core.WorldLayout.PlacedThing { Room = r.Id, Name = thing.Id, X = t.X, Y = t.Y };
             put.Set["there"] = there;
             put.Set["phase"] = phase;
+            var ticks = like ?? (old == null ? put.Set : old.Set); // what was ticked for the Magnet
+            if (Core.Magnet.CanSparkle(thing.Id)) put.Set[Core.Magnet.Sparkle] = ticks[Core.Magnet.Sparkle];
+            if (Core.Magnet.CanMove(thing.Id)) put.Set[Core.Magnet.Moved] = ticks[Core.Magnet.Moved];
             if (old != null && Core.ItemSpots.CanBe(old.Name) && Core.ItemSpots.CanBe(thing.Id)) // it stays the same item spot, with something else in it
                 foreach (var k in new[] { Core.ItemSpots.Number, Core.ItemSpots.Never }) put.Set[k] = old.Set[k];
             if (old != null && Core.WorldTables.Items.ContainsKey(old.Name) && Core.WorldTables.Items.ContainsKey(thing.Id)) put.Set["sets"] = old.Set["sets"];

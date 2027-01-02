@@ -187,7 +187,7 @@ namespace MinishMaker.UI
                 detailTitle.Text = mark == null ? "Nothing picked" : fields != null ? Thing.NameOf(thing) : mark.Name;
                 ShowThingList(mark == null);
                 if (mark == null) thingFields.Fill(new[] { Field.Note("Click a tile to put something there. Click anything that is marked on the map to see and change its properties here.") }, new WorldLayout.Settings());
-                else thingFields.Fill((fields ?? mark.Fields).Concat(thing != null && thing.Name == "person" ? PersonExtras(thing) : new Field[0]).Concat(fields != null && ItemSpots.CanBe(thing.Name) && (thing.Name != "metal" || thing.Set["shape"] == "chest") ? SpotFields(thing.Set) : new Field[0]).Concat(ButtonsOf(mark, detailTile.Value)), fields != null ? thing.Set : mark.Values);
+                else thingFields.Fill((fields ?? mark.Fields).Concat(thing != null && thing.Name == "person" ? PersonExtras(thing) : new Field[0]).Concat(fields != null && ItemSpots.CanBe(thing.Name) && (thing.Name != "metal" || thing.Set["shape"] == "chest") ? SpotFields(thing.Set) : new Field[0]).Concat(fields != null ? MagnetFields(thing.Name) : new Field[0]).Concat(ButtonsOf(mark, detailTile.Value)), fields != null ? thing.Set : mark.Values);
             }
             else if (detailTabs.SelectedIndex == 1) roomFields.Fill(StoryFields.RoomOf(World.Dungeons()).Concat(new[] { Field.Button("Day and night in the whole world...", () => { worldWindow.AskTime(this); ShowDetails(); }) }).Concat(EventFields()).Concat(PhaseFields()), RoomValues());
             else if (detailTabs.SelectedIndex == QuestPage) ShowQuest();
@@ -672,7 +672,7 @@ namespace MinishMaker.UI
             return found.Values.ToArray();
         }
 
-        static readonly string[] Sized = { "door", "key-door", "boss-door", "spot", "warmth", "block", "platform", "metal" };
+        static readonly string[] Sized = { "door", "key-door", "boss-door", "spot", "warmth", "block", "platform", "metal", Core.Magnet.Tiles };
 
         /// <summary>The tiles that a gate or a spot covers, or an empty box.</summary>
         public static Rectangle AreaOf(Core.WorldLayout.PlacedThing t)

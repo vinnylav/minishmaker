@@ -125,6 +125,8 @@
     <Compile Include="Core\Figures.cs" />
     <Compile Include="UI\SpritePanel.cs" />
     <Compile Include="Core\ItemSpots.cs" />
+    <Compile Include="Core\Magnet.cs" />
+    <Compile Include="UI\Magnetable.cs" />
     <Compile Include="UI\ItemSpots.cs" />
     <Compile Include="Core\GamePack.cs" />
     <Compile Include="Core\WorldFile.cs" />

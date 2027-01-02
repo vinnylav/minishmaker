@@ -326,6 +326,7 @@ namespace MinishMaker.UI
                 return;
             }
             from.Pop();
+            StepMagnet(stroke, redo);
             (redo ? h.Undo : h.Redo).Push(stroke);
             int count = Change(stroke.Cells.Select(c => new Stroke.Cell { Layer = c.Layer, At = c.At, New = redo ? c.New : c.Old }).ToList());
             statusText.Text = (redo ? "Redid " : "Undid ") + count + (count == 1 ? " tile." : " tiles.");

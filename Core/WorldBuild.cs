@@ -121,6 +121,7 @@ namespace MinishMaker.Core
             Story.FinishChests();
             PlaceThings();
             Story.FinishTaken(Opened());
+            Story.FinishTags();
             Groups.Finish(Story.Rooms);
             if (counting) return;
             ClimbWalls();

@@ -93,6 +93,7 @@ namespace MinishMaker.UI
             int[][] tiles = { new int[0], new int[0] };
             string savedName; // in Stamps.txt, or null for a new one
             string folder;    // of the project that it belongs to
+            string magnet = ""; // see Stamp.Magnet
             bool dirty, pasting, selecting, stroke;
             Tool tool = Tool.Brush;
             int layer = 2, brush = 1;
@@ -326,6 +327,7 @@ namespace MinishMaker.UI
                 room = null; // while the fields are filled in
                 Forget();
                 area = stamp.Area;
+                magnet = stamp.Magnet;
                 w = stamp.W;
                 h = stamp.H;
                 var has = new[] { from.Bg1Exists && !from.TopIsPicture, from.Bg2Exists };
@@ -722,7 +724,7 @@ namespace MinishMaker.UI
                 if (stroke) Release();
                 var name = nameBox.Text.Trim();
                 if (name == "") { words.Text = "Give the stamp a name first."; nameBox.Focus(); return false; }
-                var stamp = new Stamp { Area = area, RoomIndex = room.Index, W = w, H = h, Tiles = tiles.Select(t => t == null || t.All(i => i == Nothing) ? null : (int[])t.Clone()).ToArray() };
+                var stamp = new Stamp { Area = area, RoomIndex = room.Index, W = w, H = h, Magnet = Core.Magnet.TooLarge(w, h) == null ? magnet : "", Tiles = tiles.Select(t => t == null || t.All(i => i == Nothing) ? null : (int[])t.Clone()).ToArray() };
                 if (stamp.Tiles.All(t => t == null)) { words.Text = "This stamp is empty, so there is nothing to save yet."; return false; }
                 try
                 {
