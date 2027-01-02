@@ -16,7 +16,7 @@ namespace MinishMaker.Core
         public static readonly Dictionary<string, int> Kinds = new Dictionary<string, int>
         {
             { "person", 1 }, { "sign", 2 }, { "switch", 3 }, { "button", 4 }, { "door", 5 }, { "key-door", 5 }, { "boss-door", 5 }, { "big-chest", 6 }, { "spot", 7 },
-            { "fairy", 8 }, { "fairy-fountain", 8 }, { "great-fairy", 9 }, { "shrink", 10 }, { "for-sale", 40 }, { "cook-pot", 42 },
+            { "fairy", 8 }, { "fairy-fountain", 8 }, { "great-fairy", 9 }, { "shrink", 10 }, { "for-sale", 40 }, { "cook-pot", 42 }, { "wardrobe", 43 },
             { "kinstone", 50 }, { "crest", 53 }, { "light", 70 }, { "warmth", 71 }, // and 51 and 52, which people bring along
             { "teacher", 60 }, { "figurine", 61 }, { "gallery", 62 }, { "figurine-machine", 63 }, { "game", 64 }, { "game-piece", 65 },
             { "block", 11 }, { "lever", 12 }, { "pull-lever", 13 }, { "torch", 14 }, { "eye", 15 }, { "clone", 16 }, { "minecart", 17 }, { "platform", 18 }, { "rule", 19 }, { "boss", 20 }, { "drift-stone", 21 }, { "metal", 22 }, { Magnet.Tiles, 23 },

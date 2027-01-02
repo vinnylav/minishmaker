@@ -89,6 +89,7 @@ namespace MinishMaker.UI
             .Concat(Make(false, "a warm or cold spot", "warmth", "Warm or cold spot"))
             .Concat(Make(false, "something for sale", "for-sale", "Something for sale"))
             .Concat(Make(false, "a cooking pot", "cook-pot", "Cooking pot"))
+            .Concat(Make(false, "a wardrobe", "wardrobe", "Wardrobe with Link's outfits"))
             .Concat(Make(false, "", "person", "Character", "game-piece", "Minigame piece"))
             .ToList();
 
@@ -96,7 +97,7 @@ namespace MinishMaker.UI
         public static readonly Dictionary<string, string> StoryGroups = new Dictionary<string, string>
         {
             { "a sign, switch or gate", "Signs, switches and gates" }, { "a puzzle piece", "Puzzle pieces" }, { "a boss or boss door", "Bosses and boss doors" }, { "a fairy or shrink spot", "Fairies and shrink spots" },
-            { "a sword teacher, figurine or minigame", "Sword teachers, figurines and minigames" }, { "something for sale", "Shops" }, { "a cooking pot", "Cooking" },
+            { "a sword teacher, figurine or minigame", "Sword teachers, figurines and minigames" }, { "something for sale", "Shops" }, { "a cooking pot", "Cooking" }, { "a wardrobe", "Outfits" },
             { "a light", "Lights" }, { "a warm or cold spot", "Hot and cold" },
             { "a kinstone or wind crest", "Kinstones and wind crests" },
         };
@@ -107,7 +108,7 @@ namespace MinishMaker.UI
         static readonly Dictionary<string, string> Marks = new Dictionary<string, string>
         {
             { "sign", "Si" }, { "switch", "Sw" }, { "button", "Bt" }, { "door", "Ga" }, { "key-door", "Ke" }, { "big-chest", "BC" }, { "spot", "..." },
-            { "fairy", "Fa" }, { "fairy-fountain", "FF" }, { "great-fairy", "GF" }, { "shrink", "Sh" }, { "kinstone", "Ki" }, { "crest", "WC" }, { "for-sale", "$" }, { "cook-pot", "Po" },
+            { "fairy", "Fa" }, { "fairy-fountain", "FF" }, { "great-fairy", "GF" }, { "shrink", "Sh" }, { "kinstone", "Ki" }, { "crest", "WC" }, { "for-sale", "$" }, { "cook-pot", "Po" }, { "wardrobe", "Wa" },
             { "teacher", "Te" }, { "figurine", "Fi" }, { "figurine-machine", "FM" }, { "gallery", "Fs" }, { "game", "Mg" }, { "game-piece", "Mp" },
             { "target", "Ta" }, { "flag", "Fl" }, { "puffling", "Pu" }, { "enemy", "En" },
             { "block", "Bl" }, { "lever", "Le" }, { "pull-lever", "Pl" }, { "torch", "To" }, { "eye", "Ey" }, { "clone", "Cl" }, { "minecart", "Mc" }, { "platform", "Pf" }, { "rule", "Ru" }, { "drift-stone", "Ds" }, { "metal", "Me" }, { Core.Magnet.Tiles, "Ma" }, { "boss", "Bo" }, { "boss-door", "BD" }, { "light", "Li" }, { "warmth", "HC" },

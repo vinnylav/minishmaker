@@ -295,7 +295,7 @@ namespace MinishMaker.Core
         /// <summary>The pictures of the game that were drawn over, by key: a digit for each pixel. See Sprites.cs.</summary>
         public SortedDictionary<string, string> Sprites = new SortedDictionary<string, string>(StringComparer.Ordinal);
         /// <summary>Link's outfits. See Outfits.cs.</summary>
-        public List<Outfit> Outfits = new List<Outfit>();
+        public List<Outfit> Outfits = Core.Outfits.Ready();
         public string StartOutfit = ""; // the number of the one that he has on in a new game, or "" for his own
         public string CapOutfit = "";   // the same once he finds his hat, or "keep" for what he has on then
         /// <summary>What was drawn on Link, enemies and characters, by block and tile. See Figures.cs.</summary>

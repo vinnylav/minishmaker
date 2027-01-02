@@ -284,7 +284,7 @@ namespace MinishMaker.Core
         internal static Color[] Row(Figure f, int row, WorldLayout world, byte[] game)
         {
             var worn = row == 0 ? Worn(f.Block, world) : null;
-            if (worn != null && worn.Colors != null) return Outfits.Shades(worn.Colors);
+            if (worn != null && worn.Colors != null) return Outfits.ColorsOf(worn, game);
             var set = f.Sets[Math.Min(f.Picked, f.Sets.Count - 1)];
             return Sprites.ColorsAt(row >= 16 ? always + Math.Min(5, row - 16) * 32 : set.At + (row < set.Rows ? row : 0) * 32, game);
         }
