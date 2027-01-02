@@ -35,9 +35,10 @@ namespace MinishMaker.UI
         /// <summary>"PieceOfHeart" becomes "Piece of heart".</summary>
         internal static string Words(ItemType item)
         {
-            if (item == ItemType.FireRod) return "Hush Bell"; // what our game makes of it
-            if (item == ItemType.RimeLily) return "Rime Lily"; // and of this
-            if (item == ItemType.OrbBlue) return "Lodestone";
+            if (item == ItemType.FireRod) return "Stop"; // what our game makes of it
+            if (item == ItemType.RimeLily) return "Chill"; // and of this
+            if (item == ItemType.OrbBlue) return "Magnet";
+            if (item == ItemType.RocsCape) return "Windcap";
             if (item == ItemType.OrbRed) return "Breath Seed (stamina)";
             string name = item.ToString(), text = "";
             for (int i = 0; i < name.Length; i++)

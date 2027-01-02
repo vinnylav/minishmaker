@@ -49,8 +49,8 @@ namespace MinishMaker.UI
             .Concat(Make(false, "Keys, maps and compasses (once)",
                 "small-key", "Small key", "big-key", "Big key", "dungeon-map", "Dungeon map", "compass", "Compass"))
             .Concat(Make(false, "Gear on the ground (once)",
-                "sword", "Sword", "white-sword-1", "White Sword (1 copy of Link)", "white-sword-2", "White Sword (2 copies)", "four-sword", "Four Sword (3 copies)", "shield", "Shield", "bombs", "Bombs", "bow", "Bow", "boomerang", "Boomerang", "gust-jar", "Gust jar", "glider", "Glider",
-                "lantern", "Lantern", "cane", "Cane of Pacci", "hush-bell", "Hush Bell", "rime-lily", "Rime Lily (freezes water)", "lodestone", "Lodestone", "mole-mitts", "Mole mitts", "boots", "Pegasus boots", "flippers", "Flippers",
+                "sword", "Sword", "white-sword-1", "White Sword (1 copy of Link)", "white-sword-2", "White Sword (2 copies)", "four-sword", "Four Sword (3 copies)", "shield", "Shield", "bombs", "Bombs", "bow", "Bow", "boomerang", "Boomerang", "gust-jar", "Gust jar", "glider", "Windcap",
+                "lantern", "Lantern", "cane", "Cane of Pacci", "hush-bell", "Stop (holds a drift stone)", "rime-lily", "Chill (freezes water)", "lodestone", "Magnet", "mole-mitts", "Mole mitts", "boots", "Pegasus boots", "flippers", "Flippers",
                 "bracelets", "Power bracelets", "bottle", "Empty bottle", "bomb-bag", "Bigger bomb bag", "quiver", "Bigger quiver", "wallet", "Bigger wallet", "ocarina", "Ocarina of Wind"))
             .Concat(Core.GamePack.Bag.Keys.Select(k => new Thing { Id = k, Name = Core.GamePack.Ready[k][0].Substring(0, 1) + Core.GamePack.Ready[k][0].Substring(1).ToLowerInvariant(), Group = "Weapons, food and materials" }))
             .Concat(Core.GamePack.Objects.Select(o => new Thing { Id = o.Key, Name = o.Value, Group = "People and quests" }))
@@ -79,7 +79,7 @@ namespace MinishMaker.UI
                 "big-chest", "Big chest", "spot", "Hidden spot that starts something")
             .Concat(Make(false, "a puzzle piece",
                 "block", "Block to push", "lever", "Lever to hit", "pull-lever", "Lever to pull", "torch", "Torch", "eye", "Eye switch", "clone", "Clone tile",
-                "drift-stone", "Drift stone (for the Hush Bell)", "metal", "Metal thing (for the Lodestone)", "minecart", "Minecart with rails", "platform", "Moving platform", "rule", "Rule that joins signals"))
+                "drift-stone", "Drift stone (for Stop)", "metal", "Metal thing (for the Magnet)", "minecart", "Minecart with rails", "platform", "Moving platform", "rule", "Rule that joins signals"))
             .Concat(Make(false, "a boss or boss door", "boss", "Boss", "boss-door", "Boss door (needs the big key)"))
             .Concat(Make(false, "a fairy or shrink spot", "fairy", "Fairy", "fairy-fountain", "Fairy fountain (four fairies)", "great-fairy", "Great Fairy", "shrink", "Stump that shrinks Link"))
             .Concat(Make(false, "a kinstone or wind crest", "kinstone", "Kinstone", "crest", "Wind crest"))
@@ -124,7 +124,7 @@ namespace MinishMaker.UI
         /// <summary>What the lists and menus offer of these: a kinstone comes in three ways. The last part is what it is hidden by.</summary>
         public static IEnumerable<KeyValuePair<string, Action<Core.WorldLayout.Settings>>> Ways(Thing t)
         {
-            if (t.Id == "metal") return StoryFields.Metals.Select(m => new KeyValuePair<string, Action<Core.WorldLayout.Settings>>(m.Value + " (for the Lodestone)", s => s["shape"] = m.Key));
+            if (t.Id == "metal") return StoryFields.Metals.Select(m => new KeyValuePair<string, Action<Core.WorldLayout.Settings>>(m.Value + " (for the Magnet)", s => s["shape"] = m.Key));
             if (t.Id != "kinstone") return new[] { new KeyValuePair<string, Action<Core.WorldLayout.Settings>>(t.Name, null) };
             return StoryFields.Hiding.Select(h => new KeyValuePair<string, Action<Core.WorldLayout.Settings>>("Kinstone: " + char.ToLower(h.Value[0]) + h.Value.Substring(1), s => s["hide"] = h.Key));
         }

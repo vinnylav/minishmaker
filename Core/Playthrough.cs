@@ -198,7 +198,7 @@ namespace MinishMaker.Core
             public bool Kinstone;    // it is one of those
             public Point? Crest;     // where Link lands once he has woken this wind crest
             public Can NeedsToo;  // and this
-            public Can FromAfar;  // with these he also gets it from as far as the Lodestone reaches
+            public Can FromAfar;  // with these he also gets it from as far as the Magnet reaches
             public string[] Needs = new string[0]; // more signals
             public string Want = "", Once;         // what he hands over from the Bag, and a signal of our own that shuts the shop
             public int Price;
@@ -746,8 +746,10 @@ namespace MinishMaker.Core
                 case Can.MoleMitts: return "the mole mitts";
                 case Can.RockBreaker: return "the Rock Breaker skill";
                 case Can.Cane: return "the Cane of Pacci";
-                case Can.HushBell: return "the Hush Bell";
-                case Can.RimeLily: return "the Rime Lily";
+                case Can.HushBell: return "Stop";
+                case Can.RimeLily: return "Chill";
+                case Can.Lodestone: return "the Magnet";
+                case Can.Glider: return "the Windcap";
                 case Can.Boots: return "the Pegasus boots";
                 case Can.Bracelets: return "the power bracelets";
                 default: return "the " + c.ToString().ToLowerInvariant();
@@ -1276,9 +1278,9 @@ namespace MinishMaker.Core
             var crest = targets.FirstOrDefault(t => t.Crest != null);
             if (crest != null && (s.Can & Can.Ocarina) == 0) Tell(crest.Room, crest.X, crest.Y, "There is a wind crest in " + Name(crest.R) + ", but Link never gets the ocarina to fly with.");
             var stone = world.Things.FirstOrDefault(t => t.Name == "drift-stone" && number.ContainsKey(t.Room));
-            if (stone != null && (s.Can & Can.HushBell) == 0) Tell(stone.Room, stone.X, stone.Y, "There is a drift stone in " + Name(number[stone.Room]) + ", but Link never gets the Hush Bell to move it with.");
+            if (stone != null && (s.Can & Can.HushBell) == 0) Tell(stone.Room, stone.X, stone.Y, "There is a drift stone in " + Name(number[stone.Room]) + ", but Link never gets Stop to move it with.");
             var iron = world.Things.FirstOrDefault(t => t.Name == "metal" && number.ContainsKey(t.Room));
-            if (iron != null && (s.Can & Can.Lodestone) == 0) Tell(iron.Room, iron.X, iron.Y, "There is something metal in " + Name(number[iron.Room]) + ", but Link never gets the Lodestone to lift it with.");
+            if (iron != null && (s.Can & Can.Lodestone) == 0) Tell(iron.Room, iron.X, iron.Y, "There is something metal in " + Name(number[iron.Room]) + ", but Link never gets the Magnet to lift it with.");
             foreach (var t in gear) Notes.Add(new Note { Room = t.Room, X = t.X, Y = t.Y, Text = "Found " + (++n) + ": " + What(t) + ", in " + Name(t.R) });
         }
 

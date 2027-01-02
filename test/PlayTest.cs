@@ -198,7 +198,7 @@ static class PlayTest
         Walk("the same lake, with flippers");
         string wall = new string('#', 76), left = "#" + new string('#', 72) + "~~#";
         New(); Room("01-00", 0, 0, wall + "/#S." + lake + "~~#/" + left + "/#.a" + lake + "~~#/" + wall, "a=bow");
-        Walk("a lake too wide even with flippers", "the bow*the Rime Lily*isn't anywhere");
+        Walk("a lake too wide even with flippers", "the bow*Chill*isn't anywhere");
         string sea = new string('~', 50);
         New(); Room("01-00", 0, 0, new string('#', 57) + "/#S.." + sea + "a.#/" + new string('#', 57), "a=bow");
         Walk("a lake a little too wide", "the bow*he needs the flippers");
@@ -232,17 +232,17 @@ static class PlayTest
         p = Walk("rooms that were not touched are one note, and no problem");
         Say("and that note is there", p.Notes.Any(n => n.Text.Contains("3 rooms you haven't changed")));
 
-        // the Rime Lily
+        // Chill
         string shore = new string('#', 56), river = shore + "/#Sa" + new string('~', 50) + ".b#/" + shore;
         New(); Room("01-00", 0, 0, river, "a=rime-lily", "b=heart-piece");
-        Walk("water too wide to swim, with the Rime Lily");
+        Walk("water too wide to swim, with Chill");
         New(); Room("01-00", 0, 0, river, "a=bow", "b=heart-piece");
         Walk("the same without it", "heart-piece");
         // drift stones
         New(); Room("01-00", 0, 0, "#######/#Sab..s/#######", "a=sword", "b=hush-bell", "s=drift-stone"); Room("02-00", 7, 0, "###/..#/###");
-        Walk("a drift stone in the way, with the bell and a sword");
+        Walk("a drift stone in the way, with Stop and a sword");
         New(); Room("01-00", 0, 0, "#######/#Sa...s/#######", "a=sword", "s=drift-stone"); Room("02-00", 7, 0, "###/..#/###");
-        Walk("the same without the bell", "can't get into room 02-00*the Hush Bell*isn't anywhere", "drift stone*never gets the Hush Bell");
+        Walk("the same without Stop", "can't get into room 02-00*Stop*isn't anywhere", "drift stone*never gets Stop");
         New(); Room("01-00", 0, 0, "#########/#Sabc.d.#/#..s....#/#########", "a=sword", "b=hush-bell", "c=button|heavy=1|sets=x", "d=door|when=x", "s=drift-stone");
         facts["01-00"].Ground.Tiles[2 * 9 + 6].Solid = PlayGround.Wall;
         Walk("a heavy button that a drift stone holds down");
@@ -251,7 +251,7 @@ static class PlayTest
         New(); Room("01-00", 0, 0, "#########/#Sab.oo../#########", "a=lodestone", "b=metal|w=2"); Room("02-00", 9, 0, "###/..#/###");
         Walk("a slab as a bridge");
         New(); Room("01-00", 0, 0, "#########/#S.b.oo../#########", "b=metal|w=2"); Room("02-00", 9, 0, "###/..#/###");
-        Walk("the same without the Lodestone", "can't get into room 02-00*the glider or the lodestone", "something metal*never gets the Lodestone");
+        Walk("the same without the Magnet", "can't get into room 02-00*the Windcap or the Magnet", "something metal*never gets the Magnet");
         // Chests, items and walls that turn on a signal
         New(); Room("01-00", 0, 0, "#####/#.b.#/#...#/#.S.#/#####", "b=chest:rupee-5|sets=open"); Room("02-00", 50, 0, "######/#S.dc#/######", "d=door|when=open", "c=heart-piece"); Door("01-00", 1, 3, "02-00", 1, 1);
         Walk("a chest that opens a gate in another room");
@@ -274,7 +274,7 @@ static class PlayTest
         New(); Room("01-00", 0, 0, "#########/#Sa.ooc.#/#...ooo.#/#########", "a=lodestone", "c=metal|shape=chest|item=boomerang");
         Walk("a metal chest across a gap");
         New(); Room("01-00", 0, 0, "#########/#S..~~~~#/#...~~c~#/#########", "c=metal|shape=chest|item=boomerang");
-        Walk("one in a lake without the Lodestone", "the boomerang*the lodestone", "something metal*never gets the Lodestone");
+        Walk("one in a lake without the Magnet", "the boomerang*the Magnet", "something metal*never gets the Magnet");
 
         // puzzle pieces
         New(); Room("01-00", 0, 0, "########/#S.l.da#/#...r..#/########", "a=bow", "l=lever|sets=x", "r=rule|in1=x|sets=y", "d=door|when=y");
@@ -283,11 +283,11 @@ static class PlayTest
         world.Things.First(t => t.Name == "rule").Set["in2"] = "z";
         Walk("a rule that waits for something else too", "the bow*signal");
         New(); Room("01-00", 0, 0, "#########/#Soooooa#/#########", "a=bow");
-        Walk("holes in the way", "the bow*he needs the glider");
+        Walk("holes in the way", "the bow*he needs the Windcap");
         world.Things.Add(new WorldLayout.PlacedThing { Room = "01-00", X = 2, Y = 1, Name = "platform", Set = WorldLayout.Settings.Read(new[] { "path=6,1", "w=1", "h=1" }) });
         Walk("a platform over the holes");
         world.Things.Last().Set["when"] = "never";
-        Walk("a platform that never moves", "the bow*he needs the glider");
+        Walk("a platform that never moves", "the bow*he needs the Windcap");
         New(); Room("01-00", 0, 0, "#########/#S.ooo.a#/#########", "a=bow");
         world.Things.Add(new WorldLayout.PlacedThing { Room = "01-00", X = 2, Y = 1, Name = "minecart", Set = WorldLayout.Settings.Read(new[] { "path=5,1" }) });
         Walk("a minecart over the holes");
@@ -298,7 +298,7 @@ static class PlayTest
         New(); Room("01-00", 0, 0, "#####/#S..#/#CCC#/#CCC#/#.a.#/#####", "a=heart-piece");
         Walk("off a climbable wall without the hat");
         New(); Room("01-00", 0, 0, "#####/#.a.#/#vvv#/#vvv#/#S..#/#...#/#####", "a=bow");
-        Walk("up 2 tiles without the glider", "the bow*he needs the glider");
+        Walk("up 2 tiles without the glider", "the bow*he needs the Windcap");
         world.Things.Add(new WorldLayout.PlacedThing { Room = "01-00", X = 2, Y = 4, Name = "glider", Set = WorldLayout.Settings.Read(new string[0]) });
         Walk("up 2 tiles with the glider");
         New(); Room("01-00", 0, 0, "#####/#.a.#/#vvv#/#vvv#/#vvv#/#Sg.#/#...#/#####", "a=bow", "g=glider");
@@ -311,7 +311,7 @@ static class PlayTest
         Walk("down where there is no way back up", "can get stuck*the bow");
         New(); Room("01-00", 0, 0, "#####/#S..#/#vvv#/#vvv#/#vvv#/#vvv#/#vvv#/#vvv#/#vvv#/#vvv#/#vvv#/#.a.#/#####", "a=heart-piece");
         foreach (var y in Enumerable.Range(2, 9)) for (int x = 1; x < 4; x++) facts["01-00"].Ground.Tiles[y * 5 + x].Does = PlayGround.Does.Nothing;
-        Walk("a fall that kills him", "heart-piece*he needs the glider");
+        Walk("a fall that kills him", "heart-piece*he needs the Windcap");
 
         // gliding against a wall that he climbs
         string gap = "/#ooo#/#ooo#/#ooo#/#ooo#", cliff = "/#CCC#/#CCC#/#CCC#";
