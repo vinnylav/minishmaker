@@ -95,7 +95,7 @@ namespace MinishMaker.Core
         {
             { "sword", new[] { "Sword", "" } }, { "shield", new[] { "Shield", "" } }, { "bombs", new[] { "Bombs", "" } },
             { "bow", new[] { "Bow", "" } }, { "boomerang", new[] { "Boomerang", "" } }, { "gust-jar", new[] { "Gust Jar", "" } },
-            { "glider", new[] { "Windcap", "" } }, { "lantern", new[] { "Lantern", "" } }, { "cane", new[] { "Cane of Pacci", "" } },
+            { "glider", new[] { "Windcap", "" } }, { "lantern", new[] { "Lantern", "" } }, { "cane", new[] { "Wand", "" } },
             { "hush-bell", new[] { "Stop", "" } }, { "rime-lily", new[] { "Chill", "" } }, { "lodestone", new[] { "Magnet", "" } },
             { "breath-seed", new[] { "Breath Seed", "Breath Seeds" } }, { "mole-mitts", new[] { "Mole Mitts", "" } },
             { "boots", new[] { "Pegasus Boots", "" } }, { "flippers", new[] { "Flippers", "" } }, { "bracelets", new[] { "Power Bracelets", "" } },
