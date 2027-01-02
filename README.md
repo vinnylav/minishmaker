@@ -47,7 +47,7 @@ This is a custom fork of [Minish Maker 0.6.1a](https://github.com/minishmaker/mi
 - Shops with prices, and characters who sell or trade
 - Your own quests, on the Quests page of the game's menu
 - Items of your own: draw them, say what they do, and put them on the ground, in chests, shops, quests or with enemies
-- Sprites: draw over the buttons, menu icons and other pictures of the game in its own colors, or save a sheet as a PNG, change it in another program and open it again. Link, the enemies and the characters are there frame by frame, with their movements playing as you draw. The title screen can be redrawn whole, with colors of your own. "Aseprite" opens a sheet there, and takes the drawing back each time you save
+- Sprites: draw over the buttons, menu icons and other pictures of the game in its own colors, or save a sheet as a PNG, change it in another program and open it again. Link, the enemies and the characters are there frame by frame, with their movements playing as you draw. The title screen can be redrawn whole, with colors of your own. "Aseprite" opens a sheet there, and takes the drawing back each time you save. "Original" puts a picture or a whole sheet back to how the original game has it
 - Outfits for Link: clothes, hat and parachute in one, with their own colors and drawings. A cutscene, the start of the game or finding the hat puts them on
 - Permanent numbers for every item spot and a "Never shuffle" tick, as groundwork for a later Randomize mode
 - Cooking pots, with recipes that you make

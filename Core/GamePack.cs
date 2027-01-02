@@ -51,12 +51,15 @@ namespace MinishMaker.Core
                         break;
                     case "sheet":
                     case "sprite":
+                    case "original":
+                    case "added":
                         Sprites.Read(p);
                         break;
                     case "block":
                     case "lists":
                     case "figure":
                     case "move":
+                    case "originaltiles":
                         Figures.Read(p);
                         break;
                     case "dish":
