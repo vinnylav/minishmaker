@@ -12,30 +12,34 @@ using MinishMaker.Core;
 namespace MinishMaker.UI
 {
     /// <summary>
-    /// "Aseprite" on the Sprites tab: puts a sheet or one picture into the project's Aseprite folder, opens it there, and takes the drawing back each time
-    /// it is saved. A layered file with the same name next to the PNG works too; Aseprite itself makes a PNG of it.
+    /// "Aseprite" on the Sprites tab: puts a sheet or one picture into the project's Aseprite folder as an .aseprite file, opens it there, and takes the
+    /// drawing back each time it is saved. Layers stay in that file, and it is opened again the next time. files.txt in the folder keeps
+    /// NAME|what was taken last|a file somewhere else that is used for it.
     /// </summary>
     partial class MainWindow
     {
         /// <summary>A picture that was opened in Aseprite, with what has to be as it was then to read it right.</summary>
         class AsepriteFile
         {
-            public string Png;
+            public string Name, Path;
             public SpriteSheet Sheet;
             public Sprite Picked;
             public byte[] Game;
             public int Outfit, Colors;       // the outfit, and which colors of the figure it was saved in
             public Color[,] Last;            // the picture that the world has taken already
-            public readonly Dictionary<string, string> Known = new Dictionary<string, string>(), Seen = new Dictionary<string, string>(); // stamps of its files
-            public Process Flatten;          // Aseprite making a PNG of the layered file
-            public string Flat;
+            public DateTime Since;
+            public readonly Dictionary<string, string> Known = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase), Seen = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase); // stamps of its files
+            public Process Flatten;          // Aseprite putting the layers together
+            public string Flat, From;
             public int Tries;
-            public IEnumerable<string> Layered { get { return new[] { ".aseprite", ".ase" }.Select(e => Path.ChangeExtension(Png, e)); } }
+            public int W { get { return Picked == null ? Sheet.W : Picked.W; } }
+            public int H { get { return Picked == null ? Sheet.H : Picked.H; } }
         }
 
-        readonly List<AsepriteFile> asepriteFiles = new List<AsepriteFile>();
+        readonly List<AsepriteFile> asepriteFiles = new List<AsepriteFile>(); // the one opened last is the last
         readonly Timer asepriteTimer = new Timer { Interval = 600 };
         bool asepriteSetUp;
+        Func<string, DialogResult> askLayers; // for tests
 
         /// <summary>Another project has other pictures.</summary>
         void ForgetAseprite()
@@ -46,57 +50,102 @@ namespace MinishMaker.UI
 
         internal string AsepriteFolder { get { return Path.Combine(Project.Instance.projectPath, "Aseprite"); } }
 
+        AsepriteFile NewAsepriteFile(SpriteSheet sheet, Sprite picked, bool one, byte[] game)
+        {
+            var figure = sheet.Figure;
+            int colors = figure == null ? 0 : figure.Picked;
+            var name = (one ? picked.Key : sheet.Key + (figure != null && sheet.Key != figure.Key ? "-move" : "")) + (Outfits.Shown == 0 ? "" : "-outfit-" + Outfits.Shown) + (colors == 0 ? "" : "-colors-" + (colors + 1));
+            foreach (var c in Path.GetInvalidFileNameChars().Concat("|")) name = name.Replace(c, '-');
+            var f = new AsepriteFile { Name = name, Sheet = sheet, Picked = one ? picked : null, Game = game, Outfit = Outfits.Shown, Colors = colors };
+            var own = Note(name)[1];
+            f.Path = own != "" && File.Exists(own) ? own : new[] { ".aseprite", ".ase" }.Select(e => Path.Combine(AsepriteFolder, name + e)).FirstOrDefault(File.Exists) ?? Path.Combine(AsepriteFolder, name + ".aseprite");
+            return f;
+        }
+
         internal void OpenInAseprite(SpriteSheet sheet, Sprite picked, bool one, byte[] game)
         {
             var program = Aseprite.Find() ?? AskAseprite();
             if (program == null) { Tell("Not opened, because Aseprite was not picked."); return; }
             TakeFromAseprite(); // what was saved a moment ago is not in the world yet
-
-            var figure = sheet.Figure;
-            int colors = figure == null ? 0 : figure.Picked;
-            var name = (one ? picked.Key : sheet.Key + (figure != null && sheet.Key != figure.Key ? "-move" : "")) + (Outfits.Shown == 0 ? "" : "-outfit-" + Outfits.Shown) + (colors == 0 ? "" : "-colors-" + (colors + 1));
-            foreach (var c in Path.GetInvalidFileNameChars()) name = name.Replace(c, '-');
-            var file = new AsepriteFile { Png = Path.Combine(AsepriteFolder, name + ".png"), Sheet = sheet, Picked = one ? picked : null, Game = game, Outfit = Outfits.Shown, Colors = colors };
             Directory.CreateDirectory(AsepriteFolder);
-
+            var f = NewAsepriteFile(sheet, picked, one, game);
+            var title = one ? picked.Name : sheet.Name;
             var words = "";
-            var open = file.Png;
-            using (var now = one ? Sprites.Picture(picked, Sprites.Pixels(picked, World, game), World, game) : Sprites.Picture(sheet, World, game))
+            bool take = false;
+            Bitmap seen = null;
+            try
             {
-                file.Last = Dots(now);
-                bool followed = asepriteFiles.Any(f => f.Png == file.Png);
-                if (File.Exists(file.Png) && !followed && !Same(ReadDots(file.Png), file.Last))
+                if (File.Exists(f.Path))
                 {
-                    // It may have been saved while MinishMaker was closed, so it is kept.
-                    var old = Path.Combine(AsepriteFolder, name + " before " + DateTime.Now.ToString("yyyy-MM-dd HH-mm-ss") + ".png");
-                    File.Move(file.Png, old);
-                    words = " The file from last time looked different and is now \"" + Path.GetFileName(old) + "\".";
-                }
-                now.Save(file.Png, System.Drawing.Imaging.ImageFormat.Png);
-                var layered = file.Layered.Where(File.Exists).OrderByDescending(File.GetLastWriteTimeUtc).FirstOrDefault();
-                if (layered != null)
-                {
-                    bool same = false;
-                    var flat = FlatName();
-                    try
+                    int layers;
+                    seen = ReadLayers(program, f.Path, out layers);
+                    if (seen == null || !Fits(f, seen) || spritePanel.Changes(seen, sheet, f.Picked, game) > 0)
                     {
-                        Cursor = Cursors.WaitCursor;
-                        using (var p = Aseprite.Flatten(program, layered, flat))
-                            if (p.WaitForExit(15000)) same = File.Exists(flat) && Same(ReadDots(flat), file.Last);
-                            else p.Kill();
+                        // The two are different. In a file made here, without layers and with nothing new in it, there is nothing to lose.
+                        var usual = Path.Combine(AsepriteFolder, f.Name + ".aseprite");
+                        bool ours = string.Equals(f.Path, usual, StringComparison.OrdinalIgnoreCase) && Note(f.Name)[0] == HashOf(f.Path);
+                        if (seen == null || !Fits(f, seen) || layers > 1 || !ours)
+                        {
+                            var answer = seen == null || !Fits(f, seen) ? DialogResult.No : AskLayers(title, Path.GetFileName(f.Path), layers);
+                            if (answer == DialogResult.Cancel) { Tell("Not opened."); return; }
+                            take = answer == DialogResult.Yes;
+                            if (!take)
+                            {
+                                f.Path = usual; // a file under another name stays as it is
+                                if (File.Exists(usual))
+                                {
+                                    var old = Path.Combine(AsepriteFolder, f.Name + " before " + DateTime.Now.ToString("yyyy-MM-dd HH-mm-ss") + ".aseprite");
+                                    File.Move(usual, old);
+                                    words = " The file from before is \"" + Path.GetFileName(old) + "\" now.";
+                                }
+                            }
+                        }
+                        if (!take) { if (seen != null) seen.Dispose(); seen = null; }
                     }
-                    finally { Cursor = Cursors.Default; Delete(flat); }
-                    if (same) open = layered;
-                    else words += " Your file with layers, \"" + Path.GetFileName(layered) + "\", looks different from what MinishMaker has, so the PNG was opened.";
                 }
+                if (seen == null)
+                {
+                    using (var now = one ? Sprites.Picture(picked, Sprites.Pixels(picked, World, game), World, game) : Sprites.Picture(sheet, World, game))
+                    {
+                        File.WriteAllBytes(f.Path, AseFile.Write(now, PaletteOf(f), title));
+                        f.Last = Dots(now);
+                    }
+                }
+                else if (take) { f.Last = new Color[0, 0]; TakeAseprite(f, seen, f.Path); }
+                else f.Last = Dots(seen);
             }
-            foreach (var path in new[] { file.Png }.Concat(file.Layered)) file.Known[path] = StampOfFile(path);
-            asepriteFiles.RemoveAll(f => f.Png == file.Png);
-            asepriteFiles.Add(file);
-            if (!asepriteSetUp) { asepriteSetUp = true; asepriteTimer.Tick += (s, e) => TakeFromAseprite(); }
-            asepriteTimer.Start();
-            using (Process.Start(new ProcessStartInfo(program, "\"" + open + "\"") { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(program) })) { }
-            Tell("Opened \"" + (one ? picked.Name : sheet.Name) + "\" in Aseprite. Each time you save it there, it changes here too." + words);
+            finally { if (seen != null) seen.Dispose(); }
+            Follow(f);
+            using (Process.Start(new ProcessStartInfo(program, "\"" + f.Path + "\"") { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(program) })) { }
+            Tell("Opened \"" + title + "\" in Aseprite. Each time you save it there, it changes here too, and your layers stay in \"" + Path.GetFileName(f.Path) + "\"." + words);
+        }
+
+        /// <summary>Uses a file of the user's own for this sheet or picture, from any folder: takes it now, and again each time it is saved.</summary>
+        internal void UseForAseprite(string path, SpriteSheet sheet, Sprite picked, byte[] game)
+        {
+            TakeFromAseprite();
+            int layers;
+            using (var seen = ReadLayers(Aseprite.Find(), path, out layers))
+            {
+                bool one = seen != null && !(seen.Width == sheet.W && seen.Height == sheet.H) && seen.Width == picked.W && seen.Height == picked.H;
+                var f = NewAsepriteFile(sheet, picked, one, game);
+                if (seen == null || !Fits(f, seen))
+                    throw new InvalidOperationException("The sheet \"" + sheet.Name + "\" is " + sheet.W + " x " + sheet.H + " pixels, and \"" + picked.Name + "\" is " + picked.W + " x " + picked.H + ". The file must have one of these sizes" + (seen == null ? "." : ", but it is " + seen.Width + " x " + seen.Height + "."));
+                f.Path = Path.GetFullPath(path);
+                f.Last = new Color[0, 0];
+                TakeAseprite(f, seen, f.Path);
+                Directory.CreateDirectory(AsepriteFolder);
+                Follow(f);
+                Tell("\"" + Path.GetFileName(path) + "\" belongs to \"" + (one ? picked.Name : sheet.Name) + "\" now. Each time you save it, it changes here too. Undo takes the drawing back.");
+            }
+        }
+
+        DialogResult AskLayers(string title, string file, int layers)
+        {
+            var words = "\"" + file + "\"" + (layers > 1 ? ", with its " + layers + " layers," : "") + " looks different from \"" + title + "\" here in MinishMaker.\n\n"
+                + "Yes: use the Aseprite file. It opens, and its drawing comes here. Undo takes that back.\n"
+                + "No: use what MinishMaker has. A new file without layers opens, and the old one is kept.";
+            return askLayers != null ? askLayers(words) : MessageBox.Show(this, words, "Open in Aseprite", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
         }
 
         internal string AskAseprite()
@@ -110,6 +159,56 @@ namespace MinishMaker.UI
                 Tell("Sprites open in " + Path.GetFileNameWithoutExtension(pick.FileName) + " now.");
                 return pick.FileName;
             }
+        }
+
+        /// <summary>All colors that the pictures have in the game, for Aseprite's palette.</summary>
+        IEnumerable<Color> PaletteOf(AsepriteFile f)
+        {
+            foreach (var s in f.Picked == null ? f.Sheet.Sprites : new List<Sprite> { f.Picked })
+            {
+                byte[] rows;
+                Sprites.Pixels(s, World, f.Game, out rows);
+                foreach (int row in rows == null ? new[] { 0 } : rows.Where(r => r != 255).Distinct().Select(r => (int)r).OrderBy(r => r).ToArray())
+                    foreach (var c in Sprites.ColorsOf(s, row, World, f.Game).Skip(1)) yield return c;
+            }
+        }
+
+        static bool Fits(AsepriteFile f, Bitmap b) { return b.Width == f.W && b.Height == f.H; }
+
+        void Follow(AsepriteFile f)
+        {
+            // A PNG or a file with layers beside it was how this began, so those work too.
+            foreach (var path in new[] { f.Path }.Concat(new[] { ".aseprite", ".ase", ".png" }.Select(e => Path.Combine(AsepriteFolder, f.Name + e)))) f.Known[path] = StampOfFile(path);
+            f.Since = DateTime.UtcNow;
+            asepriteFiles.RemoveAll(q => q.Name == f.Name);
+            asepriteFiles.Add(f);
+            Remember(f);
+            if (!asepriteSetUp) { asepriteSetUp = true; asepriteTimer.Tick += (s, e) => TakeFromAseprite(); }
+            asepriteTimer.Start();
+        }
+
+        // ---- files.txt
+
+        string NotesFile { get { return Path.Combine(AsepriteFolder, "files.txt"); } }
+
+        /// <summary>What was taken last, and a file somewhere else or "".</summary>
+        string[] Note(string name)
+        {
+            var line = File.Exists(NotesFile) ? File.ReadAllLines(NotesFile).Select(l => l.Split('|')).FirstOrDefault(p => p.Length == 3 && p[0] == name) : null;
+            return line == null ? new[] { "", "" } : new[] { line[1], line[2] };
+        }
+
+        void Remember(AsepriteFile f)
+        {
+            var lines = File.Exists(NotesFile) ? File.ReadAllLines(NotesFile).Where(l => !l.StartsWith(f.Name + "|", StringComparison.Ordinal)).ToList() : new List<string>();
+            var usual = Path.Combine(AsepriteFolder, f.Name + ".aseprite");
+            lines.Add(f.Name + "|" + HashOf(f.Path) + "|" + (string.Equals(f.Path, usual, StringComparison.OrdinalIgnoreCase) ? "" : f.Path));
+            File.WriteAllLines(NotesFile, lines);
+        }
+
+        static string HashOf(string path)
+        {
+            using (var sha = System.Security.Cryptography.SHA256.Create()) return BitConverter.ToString(sha.ComputeHash(File.ReadAllBytes(path))).Replace("-", "");
         }
 
         // ---- taking the drawing back
@@ -137,20 +236,54 @@ namespace MinishMaker.UI
             return dots;
         }
 
-        /// <summary>Reads it at once, so that the file isn't kept from Aseprite.</summary>
-        static Bitmap ReadPicture(string path)
+        /// <summary>A PNG or an Aseprite file, read at once, so that the file isn't kept from Aseprite.</summary>
+        internal static Bitmap ReadPicture(string path, out bool special, out int layers)
         {
-            using (var s = new MemoryStream(File.ReadAllBytes(path)))
+            special = false;
+            layers = 1;
+            var bytes = File.ReadAllBytes(path);
+            if (AseFile.Is(bytes))
+            {
+                var ase = AseFile.Read(bytes);
+                special = ase.Special;
+                layers = ase.Layers;
+                return ase.Picture;
+            }
+            using (var s = new MemoryStream(bytes))
             using (var b = new Bitmap(s)) return new Bitmap(b);
         }
 
-        static Color[,] ReadDots(string path)
+        /// <summary>As Aseprite shows it, and null if it can't be read. Waits for Aseprite where its help is needed.</summary>
+        Bitmap ReadLayers(string program, string path, out int layers)
         {
-            try { using (var b = ReadPicture(path)) return Dots(b); }
-            catch (ArgumentException) { return null; } // not a picture
+            bool special;
+            layers = 1;
+            Bitmap b;
+            try { b = ReadPicture(path, out special, out layers); }
+            catch (InvalidDataException) { return null; }
+            catch (ArgumentException) { return null; }
+            if (!special || program == null) return b;
+            var flat = FlatName();
+            try
+            {
+                Cursor = Cursors.WaitCursor;
+                using (var p = Aseprite.Flatten(program, path, flat))
+                    if (!p.WaitForExit(15000)) p.Kill();
+                    else if (File.Exists(flat))
+                    {
+                        int one;
+                        var exact = ReadPicture(flat, out special, out one);
+                        b.Dispose();
+                        return exact;
+                    }
+            }
+            catch (System.ComponentModel.Win32Exception) { }
+            catch (ArgumentException) { }
+            catch (IOException) { }
+            finally { Cursor = Cursors.Default; Delete(flat); }
+            return b;
         }
 
-        static bool Same(Color[,] a, Color[,] b) { return a != null && SameSize(a, b) && Same(a, b, 0, 0, a.GetLength(0), a.GetLength(1)); }
         static bool SameSize(Color[,] a, Color[,] b) { return a.GetLength(0) == b.GetLength(0) && a.GetLength(1) == b.GetLength(1); }
 
         static bool Same(Color[,] a, Color[,] b, int left, int top, int w, int h)
@@ -170,22 +303,44 @@ namespace MinishMaker.UI
         void TakeFromAseprite()
         {
             if (asepriteFiles.Count == 0 || AsepriteWaits) return;
+            try { AdoptNewFiles(); }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
             foreach (var f in asepriteFiles.ToList())
             {
                 try { CheckAseprite(f); }
                 catch (Exception e)
                 {
                     // It is still being written, or an antivirus program reads it.
-                    if ((e is IOException || e is UnauthorizedAccessException || e is ArgumentException) && f.Tries++ < 10) continue;
+                    if ((e is IOException || e is UnauthorizedAccessException || e is ArgumentException || e is InvalidDataException) && f.Tries++ < 10) continue;
                     CrashReport.Write(e);
                     f.Tries = 0;
                     Settle(f);
-                    Tell("\"" + Path.GetFileName(f.Png) + "\" from Aseprite was not taken. " + e.Message);
+                    Tell("\"" + Path.GetFileName(f.From ?? f.Path) + "\" from Aseprite was not taken. " + e.Message);
                 }
             }
         }
 
         static void Settle(AsepriteFile f) { foreach (var path in f.Known.Keys.ToList()) f.Known[path] = StampOfFile(path); }
+
+        /// <summary>"Save as" with another name in the Aseprite folder: a new file of the same size belongs to what was opened last.</summary>
+        void AdoptNewFiles()
+        {
+            if (!Directory.Exists(AsepriteFolder)) return;
+            foreach (var path in Directory.GetFiles(AsepriteFolder))
+            {
+                var end = Path.GetExtension(path).ToLowerInvariant();
+                if (end != ".aseprite" && end != ".ase" || path.Contains(" before ") || asepriteFiles.Any(f => f.Known.ContainsKey(path))) continue;
+                var written = File.GetLastWriteTimeUtc(path);
+                var start = new byte[12];
+                using (var s = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete)) if (s.Read(start, 0, 12) < 12) continue;
+                int w = start[8] | start[9] << 8, h = start[10] | start[11] << 8;
+                var fits = asepriteFiles.Where(f => f.W == w && f.H == h && written > f.Since).ToList();
+                var name = Path.GetFileNameWithoutExtension(path);
+                var to = fits.LastOrDefault(f => name.StartsWith(f.Name, StringComparison.OrdinalIgnoreCase)) ?? fits.LastOrDefault();
+                if (to != null) to.Known[path] = "new";
+            }
+        }
 
         void CheckAseprite(AsepriteFile f)
         {
@@ -194,11 +349,7 @@ namespace MinishMaker.UI
                 if (!f.Flatten.HasExited) return;
                 f.Flatten.Dispose();
                 f.Flatten = null;
-                try
-                {
-                    if (File.Exists(f.Flat)) using (var b = ReadPicture(f.Flat)) TakeAseprite(f, b);
-                    else Tell("Aseprite made no PNG of the file with layers. Save it as \"" + Path.GetFileName(f.Png) + "\" and it is taken.");
-                }
+                try { TakeFile(f, File.Exists(f.Flat) ? f.Flat : f.From); } // without Aseprite's help, nearly right is better than nothing
                 finally { Delete(f.Flat); }
                 return;
             }
@@ -208,20 +359,34 @@ namespace MinishMaker.UI
                 string seen;
                 if (stamp == "" || stamp == f.Known[path]) continue;
                 if (!f.Seen.TryGetValue(path, out seen) || seen != stamp) { f.Seen[path] = stamp; continue; } // wait until it stays the same
-                if (path == f.Png) { using (var b = ReadPicture(path)) { f.Known[path] = stamp; f.Tries = 0; TakeAseprite(f, b); } }
-                else
+                f.From = path;
+                bool special;
+                int layers;
+                using (var b = ReadPicture(path, out special, out layers))
                 {
                     f.Known[path] = stamp;
-                    var program = Aseprite.Find();
-                    if (program == null) continue;
-                    f.Flat = FlatName();
-                    f.Flatten = Aseprite.Flatten(program, path, f.Flat);
+                    f.Tries = 0;
+                    var program = special ? Aseprite.Find() : null;
+                    if (program != null)
+                    {
+                        f.Flat = FlatName();
+                        try { f.Flatten = Aseprite.Flatten(program, path, f.Flat); return; }
+                        catch (System.ComponentModel.Win32Exception) { }
+                    }
+                    TakeAseprite(f, b, path);
                 }
                 return;
             }
         }
 
-        void TakeAseprite(AsepriteFile f, Bitmap b)
+        void TakeFile(AsepriteFile f, string path)
+        {
+            bool special;
+            int layers;
+            using (var b = ReadPicture(path, out special, out layers)) TakeAseprite(f, b, f.From);
+        }
+
+        void TakeAseprite(AsepriteFile f, Bitmap b, string path)
         {
             var dots = Dots(b);
             var last = f.Last;
@@ -242,8 +407,9 @@ namespace MinishMaker.UI
                 Outfits.Shown = outfit;
                 if (f.Sheet.Figure != null) f.Sheet.Figure.Picked = colors;
             }
+            if (!path.EndsWith(".png", StringComparison.OrdinalIgnoreCase) && asepriteFiles.Contains(f)) { f.Path = path; Remember(f); } // the next time it opens with its layers
             ShowSprites();
-            Tell("From Aseprite: " + said);
+            Tell("From \"" + Path.GetFileName(path) + "\": " + said);
         }
     }
 

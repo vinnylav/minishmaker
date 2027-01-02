@@ -123,6 +123,7 @@
     <Compile Include="Core\Sprites.cs" />
     <Compile Include="Core\WholePictures.cs" />
     <Compile Include="Core\Figures.cs" />
+    <Compile Include="Core\AseFile.cs" />
     <Compile Include="UI\SpritePanel.cs" />
     <Compile Include="UI\Aseprite.cs" />
     <Compile Include="Core\ItemSpots.cs" />
