@@ -12,8 +12,8 @@ namespace MinishMaker.UI
             "", "Nothing", "rupee-1", "Green rupee (1)", "rupee-5", "Blue rupee (5)", "rupee-20", "Red rupee (20)", "rupee-50", "Big rupee (50)",
             "rupee-100", "Big blue rupee (100)", "rupee-200", "Big red rupee (200)", "small-key", "Small key", "big-key", "Big key", "dungeon-map", "Dungeon map", "compass", "Compass", "heart-piece", "Piece of heart",
             "heart-container", "Heart container", "breath-seed", "Breath Seed (one more section of stamina)", "sword", "Sword", "white-sword-1", "White Sword (1 copy of Link)", "white-sword-2", "White Sword (2 copies)", "four-sword", "Four Sword (3 copies)", "shield", "Shield", "bombs", "Bombs", "bomb-bag", "Bigger bomb bag",
-            "bow", "Bow", "quiver", "Bigger quiver", "boomerang", "Boomerang", "gust-jar", "Gust jar", "glider", "Glider", "lantern", "Lantern",
-            "cane", "Cane of Pacci", "hush-bell", "Hush Bell", "rime-lily", "Rime Lily", "lodestone", "Lodestone", "mole-mitts", "Mole mitts", "boots", "Pegasus boots", "flippers", "Flippers", "bracelets", "Power bracelets",
+            "bow", "Bow", "quiver", "Bigger quiver", "boomerang", "Boomerang", "gust-jar", "Gust jar", "glider", "Windcap", "lantern", "Lantern",
+            "cane", "Cane of Pacci", "hush-bell", "Stop (holds a drift stone)", "rime-lily", "Chill (freezes water)", "lodestone", "Magnet", "mole-mitts", "Mole mitts", "boots", "Pegasus boots", "flippers", "Flippers", "bracelets", "Power bracelets",
             "bottle", "Empty bottle", "wallet", "Bigger wallet", "ocarina", "Ocarina of Wind", "shells-30", "Mysterious shells (30)").Concat(Pieces("kinstone-", "Kinstone: ")).Concat(Skills("Sword skill: ")).ToArray();
 
         /// <summary>The kinstone pieces. Two pieces fit only if they have the same name.</summary>
@@ -114,7 +114,7 @@ namespace MinishMaker.UI
                         Field.Pick("face", "Facing", Faces, "down"),
                         Field.Pick("skill", "Teaches", Skills(""), "spin-attack"),
                         Field.Pick("need", "Link must have first, besides a sword", Field.Pairs("", "What the skill usually needs", "none", "Nothing").Concat(Items.Where(i => i.Key != "" && !i.Key.StartsWith("rupee"))).ToArray(), "",
-                            "The dash attack usually needs the boots, the down thrust the glider, the great spin and the faster spin the spin attack, and the longer spin the great spin."),
+                            "The dash attack usually needs the boots, the down thrust the Windcap, the great spin and the faster spin the spin attack, and the longer spin the great spin."),
                         Field.Number("show", "Times Link must show the skill (0: none)", 0, 9, "1"),
                         Field.Text("text", "Says before teaching", AboutWords + Usual),
                         Field.Text("practice", "Asks Link to show it", "Explain how to do the skill. Without your own words they do that by themselves."),
@@ -279,7 +279,7 @@ namespace MinishMaker.UI
                 case "drift-stone":
                     return new List<Field>
                     {
-                        Field.Note("Link can't push it. He rings the Hush Bell at it from up to 6 tiles away, and it goes still. Every hit then gathers in it, 5 at most, and when it wakes it flies off the way of the last hit. Ringing again wakes it early."),
+                        Field.Note("Link can't push it. He uses Stop on it from up to 6 tiles away, and it goes still. Every hit then gathers in it, 5 at most, and when it wakes it flies off the way of the last hit. Using Stop again wakes it early."),
                         Field.Pick("seconds", "Stays still for", Field.Pairs("3", "3 seconds", "5", "5 seconds", "8", "8 seconds", "12", "12 seconds"), "5"),
                         Field.Pick("far", "Each hit sends it", Field.Pairs("1", "1 tile", "2", "2 tiles", "3", "3 tiles", "4", "4 tiles"), "2"),
                         Field.Note("It flies over holes, water and lava, and stops at walls. It hurts enemies, throws levers and switches, breaks pots, and holds floor buttons down. If it falls in, or Link comes back to the room, it is where you put it again."), There, When, Unless
@@ -288,7 +288,7 @@ namespace MinishMaker.UI
                     var metal = MetalOf(set).Key;
                     return new[]
                     {
-                        Field.Note("Link can't push it. He holds the Lodestone's button to lift it from up to 5 tiles away, and moves it with the D-pad while he stands still. It floats over water, holes and lava, and stops at walls. Dropped on an enemy, it hurts."),
+                        Field.Note("Link can't push it. He holds the Magnet's button to lift it from up to 5 tiles away, and moves it with the D-pad while he stands still. It floats over water, holes and lava, and stops at walls. Dropped on an enemy, it hurts."),
                         Field.Note(metal == "slab" ? "Link walks on it. Over water or a hole it is a bridge, if it touches ground or another slab. Away from both it falls in."
                             : metal == "block" ? "It is in the way, and holds floor buttons down. It sinks in water, and he can lift it out again."
                             : "It opens once it stands on dry ground. Put it in a lake and Link has to drag it out first. It stays empty once he has opened it. It holds floor buttons down too."),

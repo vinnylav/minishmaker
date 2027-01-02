@@ -56,9 +56,9 @@ This is a custom fork of [Minish Maker 0.6.1a](https://github.com/minishmaker/mi
 - Kinstones to hide, count and fuse, and fusions that open something anywhere in the world
 - Wind crests and the ocarina, to fly around your own world map
 - Day and night, with an ocarina that sets the time, lights that shine after dark, and a preview of any hour
-- Drift stones, which Link stills with the Hush Bell, hits, and sends flying
-- The Rime Lily, which freezes deep water into blocks of ice for Link to walk on
-- Metal slabs, blocks and chests, which Link lifts and carries from afar with the Lodestone
+- Drift stones, which Link stills with Stop, hits, and sends flying
+- Chill, which freezes deep water into blocks of ice for Link to walk on
+- Metal slabs, blocks and chests, which Link lifts and carries from afar with the Magnet
 - Hot and cold rooms, where water, ice, lava and fire change how warm Link is, and food or clothes protect him
 - Breath Seeds, which give Link more stamina
 - Rain that makes walls slippery and puts out fires, snow, and heat waves
