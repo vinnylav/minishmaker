@@ -46,6 +46,9 @@ namespace MinishMaker.Core
         static int Hex(string s) { return int.Parse(s, NumberStyles.HexNumber, CultureInfo.InvariantCulture) - Rom; }
         static int Number(string s) { return int.Parse(s, CultureInfo.InvariantCulture); }
 
+        /// <summary>Where the first tile of a block is.</summary>
+        internal static int Start(string block) { return blocks[block][0]; }
+
         /// <summary>A line of play-base.txt that begins with "block", "lists", "figure" or "move".</summary>
         internal static void Read(string[] p)
         {

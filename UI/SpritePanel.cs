@@ -348,6 +348,8 @@ namespace MinishMaker.UI
             if (s != null) ShowSheet(s, null);
         }
 
+        static SpriteSheet Chute { get { return Sprites.Sheets.FirstOrDefault(q => q.Sprites.Count > 0 && Outfits.IsHat(q.Sprites[0])); } }
+
         void FillOutfitMenu()
         {
             var items = outfitButton.DropDownItems;
@@ -370,7 +372,7 @@ namespace MinishMaker.UI
             add("Show swimming", "Every frame of Link in the water, on one sheet", true, () => ShowPart("link-2", "Swimming"));
             add("Show walking", "", true, () => ShowPart("link-1", ""));
             add("Show walking without the hat", "", true, () => ShowPart("link-4", ""));
-            add("Show the parachute", "The hat that Link glides under", Sprites.Sheets.Any(q => q.Key == "hat-glider"), () => ShowPart("hat-glider", ""));
+            add("Show the parachute", "The hat that Link glides under", Chute != null, () => ShowSheet(Chute, null));
         }
 
         void NewOutfit(Outfit like)
