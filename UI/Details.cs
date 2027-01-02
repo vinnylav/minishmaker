@@ -49,7 +49,7 @@ namespace MinishMaker.UI
             detailPanel.Controls.Add(back);
 
             var room = new TabPage("This room") { UseVisualStyleBackColor = true };
-            roomFields = NewFields((key, value) => { if (!ChangePhase(key, value) && !ChangeEvent(key, value)) EditDetails("room " + detailRoom + key, w => w.SetupOf(detailRoom)[key] = value); });
+            roomFields = NewFields((key, value) => { if (key == "keep") value = WorldDungeons.Setting(World, detailRoom, value == "1"); if (!ChangePhase(key, value) && !ChangeEvent(key, value)) EditDetails("room " + detailRoom + key, w => w.SetupOf(detailRoom)[key] = value); });
             room.Controls.Add(roomFields);
 
             var scenes = new TabPage("Cutscenes") { UseVisualStyleBackColor = true };

@@ -114,6 +114,7 @@
     <Compile Include="Core\WorldLayout.cs" />
     <Compile Include="Core\WorldBuild.cs" />
     <Compile Include="Core\WorldStory.cs" />
+    <Compile Include="Core\WorldDungeons.cs" />
     <Compile Include="Core\WorldPicture.cs" />
     <Compile Include="Core\WorldTables.cs" />
     <Compile Include="Core\WorldTrade.cs" />

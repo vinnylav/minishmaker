@@ -123,8 +123,7 @@ namespace MinishMaker.UI
         {
             var room = Loaded(r.Area, r.Room);
             if (room == null) return null;
-            WorldLayout.Settings setup;
-            bool keep = world.Setups.TryGetValue(r.Id, out setup) && setup["keep"] == "1";
+            bool keep = WorldDungeons.Keeps(world, r.Id);
             Func<DataType, bool> changed = t => Project.Instance.IsChanged(r.Area, r.Room, t);
             var facts = new Playthrough.RoomFacts
             {
@@ -156,7 +155,7 @@ namespace MinishMaker.UI
                     Sets = own == null ? "" : own["sets"], Needs = o.Data.d3 == 7 ? Can.MoleMitts : 0 // what lies under water only takes a dive, which Link can always do
                 });
             }
-            if (changed(DataType.warpData)) foreach (var w in room.GetWarpData().TakeWhile(w => w.warpType != 0xFFFF)) AddWays(facts.Ways, w);
+            if (changed(DataType.warpData) || keep && WorldDungeons.ByItself(world, r.Id)) foreach (var w in room.GetWarpData().TakeWhile(w => w.warpType != 0xFFFF)) AddWays(facts.Ways, w);
             if (keep) facts.Stumps.AddRange(ShrinkSpots(r).Select(s => new Point(s.X >> 4, s.Y >> 4)));
             return facts;
         }

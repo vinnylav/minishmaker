@@ -197,6 +197,10 @@ namespace MinishMaker.Core
         public List<Marker> Markers = new List<Marker>();
         public List<Door> Doors = new List<Door>();
         public List<PlacedThing> Things = new List<PlacedThing>();
+        /// <summary>Whether someone drew in a room, by its id. It is not saved here: it looks at the project that is open, unless told otherwise.</summary>
+        public Func<string, bool> IsDrawn = room => Project.Instance != null && new[] { DataType.bg1Data, DataType.bg2Data, DataType.roomMetaData }
+            .Any(t => Project.Instance.IsChanged(Convert.ToInt32(room.Substring(0, 2), 16), Convert.ToInt32(room.Substring(3), 16), t));
+
         /// <summary>Music, light and so on, by room.</summary>
         public SortedDictionary<string, Settings> Setups = new SortedDictionary<string, Settings>(StringComparer.Ordinal);
         public List<Scene> Scenes = new List<Scene>();

@@ -380,7 +380,7 @@ namespace MinishMaker.UI
             Field.Tick("weathercomes", "It comes and goes", "A minute or two of it, then a few minutes without. Rooms with this tick share their weather, so it goes on when Link walks from one to the next."),
             Field.Signal("weatherwhen", "Only while this signal is on", AboutSignals),
             Field.Signal("beaten", "Beating every enemy turns on this signal", AboutSignals),
-            Field.Tick("keep", "Keep the original room's own characters, enemies and events"),
+            Field.Tick("keep", "Keep the original room's own characters, enemies and events", "The rooms of the original dungeons do this by themselves until you draw in them: they also keep their own doors, stairs, puzzles and bosses. Untick it to empty one."),
         };
 
         /// <summary>Day and night, for the whole world.</summary>

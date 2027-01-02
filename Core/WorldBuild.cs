@@ -13,6 +13,9 @@ namespace MinishMaker.Core
         public int[] Bg1, Bg2;
         public byte[] Picture; // for the tiny Minish houses, which are not made of tiles: what blocks Link
         public bool OwnChests;
+        public bool Keep;   // its original characters, enemies and events are there
+        public bool Whole;  // a room of an original dungeon that is as it was, with its own exits, see WorldDungeons
+        public Point Place; // where the original lies among the others of its area, in pixels
         public List<int[]> Chests = new List<int[]>(); // kind, flag, item, amount, place, more
         public List<int[]> Exits = new List<int[]>();  // the rows of the game's Transition
         public List<int[]> Walls = new List<int[]>();  // x, y, layer, flag, the way to the front (dx, dy), whether the front is open
@@ -39,7 +42,7 @@ namespace MinishMaker.Core
     class WorldBuild
     {
         const int None = int.MinValue; // a place on the board can be below 0
-        const int EntityTable = 0xD50FC, TileCollision = 0xB3E80, TileActs = 0xB37A0;
+        const int EntityTable = 0xD50FC, ExitLists = 0x13A7F0, TileCollision = 0xB3E80, TileActs = 0xB37A0;
         internal const int RoomHeaders = 0x11E214, RoomMaps = 0x107988, MapData = 0x324AE4, AreaTiles = 0x10309C;
         const int Water = 0x30, MostEnemies = 12, MostObjects = 30, Roam = 5;
 
@@ -72,6 +75,8 @@ namespace MinishMaker.Core
         readonly Dictionary<int, MixedTiles> mixes = new Dictionary<int, MixedTiles>();
         readonly string folder;
 
+        static readonly string[] Drawing = { "bg1Data", "bg2Data", "roomMetaData" }; // a room with one of these was drawn
+
         public static int KeyOf(string id)
         {
             var p = id.Split('-');
@@ -90,6 +95,7 @@ namespace MinishMaker.Core
             this.folder = folder;
             this.counting = counting;
             var areas = Path.Combine(folder, "Areas");
+            layout.IsDrawn = id => Drawing.Any(n => File.Exists(Path.Combine(areas, "Area " + id.Substring(0, 2), "Room " + id.Substring(3), n + "Dat.bin")));
             if (Directory.Exists(areas))
                 foreach (var a in Directory.GetDirectories(areas, "Area *").OrderBy(p => p, StringComparer.Ordinal))
                     foreach (var r in Directory.GetDirectories(a, "Room *").OrderBy(p => p, StringComparer.Ordinal))
@@ -97,7 +103,7 @@ namespace MinishMaker.Core
                         int key;
                         try { key = KeyOf(a.Substring(a.Length - 2) + "-" + r.Substring(r.Length - 2)); }
                         catch (FormatException) { continue; }
-                        if (new[] { "bg1Data", "bg2Data", "roomMetaData" }.Any(n => File.Exists(Path.Combine(r, n + "Dat.bin")))) Add(key, r);
+                        if (Drawing.Any(n => File.Exists(Path.Combine(r, n + "Dat.bin")))) Add(key, r);
                     }
             foreach (var r in layout.Rooms)
             {
@@ -287,6 +293,22 @@ namespace MinishMaker.Core
             return g;
         }
 
+        static int[] Exit(byte[] d, int at)
+        {
+            return new[] { U16(d, at), U16(d, at + 2), U16(d, at + 4), U16(d, at + 6), U16(d, at + 8), d[at + 10], d[at + 11], d[at + 12], d[at + 13], d[at + 14], d[at + 15], U16(d, at + 16), d[at + 18], d[at + 19] };
+        }
+
+        /// <summary>The exits of the original room.</summary>
+        List<int[]> ExitsInRom(int key)
+        {
+            var found = new List<int[]>();
+            uint list = U32(rom, Address(ExitLists + (key >> 8) * 4) + (key & 0xFF) * 4);
+            if (list == 0) return found;
+            for (int at = (int)(list - 0x8000000); U16(rom, at) != 0xFFFF; at += 20)
+                if (U16(rom, at) < 4) found.Add(Exit(rom, at));
+            return found;
+        }
+
         BuiltRoom ReadRoom(int key, string folder)
         {
             Func<string, byte[]> saved = n =>
@@ -336,8 +358,15 @@ namespace MinishMaker.Core
                     m.Chests.Add(new[] { chests[i], chests[i + 1], chests[i + 2], chests[i + 3], U16(chests, i + 4), U16(chests, i + 6) });
             var warps = saved("warpData") ?? new byte[0];
             for (int i = 0; i + 20 <= warps.Length && U16(warps, i) != 0xFFFF; i += 20)
-                m.Exits.Add(new[] { U16(warps, i), U16(warps, i + 2), U16(warps, i + 4), U16(warps, i + 6), U16(warps, i + 8) }
-                    .Concat(warps.Skip(i + 10).Take(6).Select(b => (int)b)).Concat(new[] { U16(warps, i + 16), warps[i + 18], warps[i + 19] }).ToArray());
+                m.Exits.Add(Exit(warps, i));
+            m.Keep = WorldDungeons.Keeps(Layout, IdOf(key));
+            if (m.Keep && WorldDungeons.ByItself(Layout, IdOf(key)))
+            {
+                m.Whole = true;
+                int header = Address(RoomHeaders + (key >> 8) * 4) + (key & 0xFF) * 10;
+                m.Place = new Point(U16(rom, header), U16(rom, header + 2));
+                m.Exits = ExitsInRom(key);
+            }
             SortedDictionary<int, WorldLayout.Settings> phases;
             if (Layout.Phases.TryGetValue(IdOf(key), out phases))
                 foreach (var o in phases)
@@ -437,9 +466,8 @@ namespace MinishMaker.Core
             var sorted = Rooms.Values.OrderBy(m => m.Key).ToList();
             foreach (var m in sorted)
             {
-                WorldLayout.Settings setup;
                 if (Groups.Of(m.Key).Own) foreach (var c in m.Chests) c[1] = 0;
-                else if (!m.OwnChests && Layout.Setups.TryGetValue(IdOf(m.Key), out setup) && setup["keep"] == "1") // those of the original room are still there
+                else if (!m.OwnChests && m.Keep) // those of the original room are still there
                     foreach (var c in OriginalChests(m.Key)) Groups.Take(m.Key, c[1], c[2] & 63, c[2] >> 6, ChestGroups.Original);
             }
             // A number of its own stays, if no chest before it has the same. Number 0 means "pick one".
@@ -488,11 +516,10 @@ namespace MinishMaker.Core
                 .Select(o => new { Key = KeyOf(o.At[0]), X = int.Parse(o.At[1]), Y = int.Parse(o.At[2]), o.Signal }).OrderBy(o => o.Key).ThenBy(o => o.X).ThenBy(o => o.Y))
             {
                 BuiltRoom m;
-                WorldLayout.Settings setup;
                 if (!Rooms.TryGetValue(o.Key, out m)) continue;
                 int place = o.X | o.Y << 6;
                 var chests = m.Chests.Where(c => c[4] == place).Select(c => c[1]);
-                if (!m.OwnChests && Layout.Setups.TryGetValue(IdOf(o.Key), out setup) && setup["keep"] == "1")
+                if (!m.OwnChests && m.Keep)
                     chests = chests.Concat(OriginalChests(o.Key).Where(c => c[0] != 4 && c[2] == place).Select(c => c[1]));
                 var flags = chests.Take(1).ToList();
                 if (flags.Count == 0) flags = m.Views.SelectMany(v => v.Walls).Where(w => w[0] == o.X && w[1] == o.Y).Select(w => w[3]).Distinct().ToList();
@@ -602,6 +629,7 @@ namespace MinishMaker.Core
                 r.W = m.W;
                 r.H = m.H;
             }
+            WorldDungeons.FinishExits(this, (k, x, y) => Open(k, x, y));
             FindJoins();
             FindDoors();
             if (Layout.CapRoom == null) return;
@@ -668,8 +696,9 @@ namespace MinishMaker.Core
                 if (!Rooms.ContainsKey(a) || !Rooms.ContainsKey(b)) { Notes.Add("Entrance " + (i + 1) + " is left out, because one of its rooms is not in the game."); continue; }
                 End from = EndOf(i + 1, a, d.FromX, d.FromY, d.Ring, d.Phase), to = EndOf(i + 1, b, d.ToX, d.ToY, d.Ring, d.ToPhase);
                 if (from == null || to == null) continue;
-                Way(taken, d, i + 1, a, from, b, to);
-                if (d.TwoWay) Way(taken, d, i + 1, b, to, a, from);
+                // Between two rooms that stayed as they were, the original exit does it.
+                if (d.Ring || !WorldDungeons.Covers(Rooms, a, d.FromX, d.FromY, b)) Way(taken, d, i + 1, a, from, b, to);
+                if (d.TwoWay && (d.Ring || !WorldDungeons.Covers(Rooms, b, d.ToX, d.ToY, a))) Way(taken, d, i + 1, b, to, a, from);
             }
         }
 
@@ -725,7 +754,7 @@ namespace MinishMaker.Core
                     if (!east && !south || Layout.Closed.Contains(WorldLayout.PairKey(a, b))) continue;
                     int lo = east ? Math.Max(a.Y, b.Y) : Math.Max(a.X, b.X), hi = east ? Math.Min(a.Y + a.H, b.Y + b.H) : Math.Min(a.X + a.W, b.X + b.W);
                     int a0 = east ? a.Y : a.X, b0 = east ? b.Y : b.X, back = (east ? a.W : a.H) * 16 - 8, ka = KeyOf(a.Id), kb = KeyOf(b.Id);
-                    if (hi <= lo) continue;
+                    if (hi <= lo || WorldDungeons.SideBySide(Rooms[ka], Rooms[kb], b.X - a.X, b.Y - a.Y)) continue;
                     // For each phase of the one with each of the other.
                     BuiltRoom ma = Rooms[ka], mb = Rooms[kb];
                     var pairs = (from p in Enumerable.Range(0, ma.Phases.Count + 1) from q in Enumerable.Range(0, mb.Phases.Count + 1) select new
