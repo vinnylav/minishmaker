@@ -1,0 +1,197 @@
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Globalization;
+using System.Linq;
+
+namespace MinishMaker.Core
+{
+    /// <summary>One of Link's outfits: his clothes, his hat and the parachute that it becomes. It has colors, drawings, or both.</summary>
+    public class Outfit
+    {
+        public int Number;       // 1 to 255. The save remembers it, so it never changes
+        public string Name = "";
+        public int[] Colors;     // 16 as the game keeps them, or null for those of his own outfit
+        /// <summary>What is drawn anew, by tile: 64 digits each. From Outfits.Hat on they are those of the parachute.</summary>
+        public SortedDictionary<int, string> Tiles = new SortedDictionary<int, string>();
+    }
+
+    /// <summary>
+    /// Link's outfits. A cutscene, the start and the hat put them on. Lines of World.txt: outfit|NUMBER|NAME|colors=64 digits, and
+    /// wear|NUMBER|FIRST|PIXELS, like the lines tiles|link|... (see Figures.cs). tools/hack/outfits.py in the game's source reads them for a normal build and
+    /// src/hackOutfits.c there shows them, so change all three.
+    /// </summary>
+    public static class Outfits
+    {
+        public const int Hat = 0x8000, Keep = 0xFFFF;
+        const string HatKey = "hat-glider-";
+
+        /// <summary>The number of the outfit that the Sprites tab shows and draws on, or 0 for his own.</summary>
+        public static int Shown;
+
+        internal static Outfit On(WorldLayout world) { return Shown == 0 || world == null ? null : Find(world, Shown); }
+        public static Outfit Find(WorldLayout world, int number) { return world.Outfits.FirstOrDefault(o => o.Number == number); }
+
+        /// <summary>The number that a setting names, or 0 for his own outfit.</summary>
+        public static int Number(WorldLayout world, string setting)
+        {
+            int n;
+            return int.TryParse(setting, NumberStyles.None, CultureInfo.InvariantCulture, out n) && Find(world, n) != null ? n : 0;
+        }
+
+        public static Outfit Add(WorldLayout world, string name, Outfit like)
+        {
+            int n = world.Outfits.Count == 0 ? 1 : world.Outfits.Max(o => o.Number) + 1;
+            if (n > 255) n = Enumerable.Range(1, 255).First(i => Find(world, i) == null);
+            var made = new Outfit { Number = n, Name = name };
+            if (like != null)
+            {
+                made.Colors = like.Colors == null ? null : (int[])like.Colors.Clone();
+                foreach (var t in like.Tiles) made.Tiles[t.Key] = t.Value;
+            }
+            world.Outfits.Add(made);
+            return made;
+        }
+
+        /// <summary>Takes an outfit away. Whoever put it on gives Link his own instead.</summary>
+        public static void Remove(WorldLayout world, int number)
+        {
+            var n = number.ToString(CultureInfo.InvariantCulture);
+            world.Outfits.RemoveAll(o => o.Number == number);
+            foreach (var s in world.Scenes.SelectMany(s => s.Steps).Where(s => s.What == "clothes" && s.Set["outfit"] == n)) s.Set["outfit"] = "";
+            if (world.StartOutfit == n) world.StartOutfit = "";
+            if (world.CapOutfit == n) world.CapOutfit = "";
+        }
+
+        // ---- colors
+
+        /// <summary>The darkest green of the parachute isn't one of Link's colors, so it comes from the darkest of the clothes. As in hackOutfits.c.</summary>
+        static int[] HatColors(Outfit o, int[] hat)
+        {
+            var c = (int[])o.Colors.Clone();
+            int dark = o.Colors[3];
+            c[2] = dark == hat[3] ? hat[2] : (dark & 31) * 5 >> 3 | ((dark >> 5 & 31) * 5 >> 3) << 5 | ((dark >> 10 & 31) * 5 >> 3) << 10;
+            return c;
+        }
+
+        static int[] Read(int at, byte[] game) { return Enumerable.Range(0, 16).Select(i => game[at + i * 2] | game[at + i * 2 + 1] << 8).ToArray(); }
+
+        internal static Color[] Shades(int[] colors) { return colors.Select(c => Color.FromArgb(Eight(c), Eight(c >> 5), Eight(c >> 10))).ToArray(); }
+        static int Eight(int c) { return (c & 31) << 3 | (c & 31) >> 2; }
+        static int Fifteen(Color c) { return c.R >> 3 | c.G >> 3 << 5 | c.B >> 3 << 10; }
+
+        internal static Color[] HatColors(Sprite s, WorldLayout world, byte[] game)
+        {
+            var o = On(world);
+            return o == null || o.Colors == null ? null : Shades(HatColors(o, Read(s.Colors, game)));
+        }
+
+        /// <summary>Gives one color of an outfit, or several. Link's own are where the game keeps them.</summary>
+        public static void Dye(Outfit o, int own, byte[] game, params KeyValuePair<int, Color>[] colors)
+        {
+            if (o.Colors == null) o.Colors = Read(own, game);
+            foreach (var c in colors) o.Colors[c.Key] = Fifteen(c.Value);
+            if (o.Colors.SequenceEqual(Read(own, game))) o.Colors = null;
+        }
+
+        /// <summary>The four greens of Link's clothes and hat in another color: dark, middle, the color itself, and pale.</summary>
+        public static KeyValuePair<int, Color>[] Cloth(Color c)
+        {
+            Func<double, Color> dark = f => Color.FromArgb((int)(c.R * f), (int)(c.G * f), (int)(c.B * f));
+            Func<int, int> pale = v => v + (255 - v) * 6 / 10;
+            return new[] { new KeyValuePair<int, Color>(3, dark(.48)), new KeyValuePair<int, Color>(4, dark(.72)), new KeyValuePair<int, Color>(5, c), new KeyValuePair<int, Color>(7, Color.FromArgb(pale(c.R), pale(c.G), pale(c.B))) };
+        }
+
+        // ---- the parachute, a sheet of its own
+
+        public static bool IsHat(Sprite s) { return s.Figure == null && s.Key.StartsWith(HatKey, StringComparison.Ordinal) && s.W == 64 && s.H == 32; }
+        static int FirstOf(Sprite s) { return Hat + int.Parse(s.Key.Substring(HatKey.Length), CultureInfo.InvariantCulture) * 32; }
+
+        static string Tile(string pixels, int tile) { return string.Concat(Enumerable.Range(0, 8).Select(y => pixels.Substring((tile / 8 * 8 + y) * 64 + tile % 8 * 8, 8))); }
+
+        internal static bool HatChanged(Sprite s, Outfit o) { return Enumerable.Range(FirstOf(s), 32).Any(o.Tiles.ContainsKey); }
+
+        /// <summary>The picture in an outfit, over what it is without one.</summary>
+        internal static string HatPixels(Sprite s, Outfit o, string plain)
+        {
+            if (!HatChanged(s, o)) return plain;
+            var px = plain.ToCharArray();
+            for (int t = 0; t < 32; t++)
+            {
+                string own;
+                if (o.Tiles.TryGetValue(FirstOf(s) + t, out own))
+                    for (int i = 0; i < 64; i++) px[(t / 8 * 8 + i / 8) * 64 + t % 8 * 8 + i % 8] = own[i];
+            }
+            return new string(px);
+        }
+
+        internal static void SetHat(Sprite s, Outfit o, string pixels, string plain)
+        {
+            for (int t = 0; t < 32; t++)
+                if (pixels == null || Tile(pixels, t) == Tile(plain, t)) o.Tiles.Remove(FirstOf(s) + t);
+                else o.Tiles[FirstOf(s) + t] = Tile(pixels, t).ToUpperInvariant();
+        }
+
+        // ---- the world and the game
+
+        /// <summary>Tiles that follow each other: the first one, and their pixels.</summary>
+        static IEnumerable<KeyValuePair<int, List<string>>> Runs(Outfit o)
+        {
+            var run = new KeyValuePair<int, List<string>>(-1, null);
+            foreach (var t in o.Tiles)
+            {
+                if (run.Value != null && t.Key != run.Key + run.Value.Count) { yield return run; run = new KeyValuePair<int, List<string>>(-1, null); }
+                if (run.Value == null) run = new KeyValuePair<int, List<string>>(t.Key, new List<string>());
+                run.Value.Add(t.Value);
+            }
+            if (run.Value != null) yield return run;
+        }
+
+        internal static IEnumerable<string> Lines(WorldLayout world, Func<string, string> clean)
+        {
+            foreach (var o in world.Outfits)
+            {
+                yield return "outfit|" + o.Number + "|" + clean(o.Name) + (o.Colors == null ? "" : "|colors=" + string.Concat(o.Colors.Select(c => c.ToString("X4"))));
+                foreach (var r in Runs(o)) yield return "wear|" + o.Number + "|" + r.Key + "|" + string.Concat(r.Value);
+            }
+        }
+
+        internal static void Parse(string[] p, WorldLayout world)
+        {
+            int n = int.Parse(p[1], CultureInfo.InvariantCulture);
+            if (p[0] == "outfit")
+            {
+                var colors = WorldLayout.Settings.Read(p.Skip(3))["colors"];
+                world.Outfits.Add(new Outfit { Number = n, Name = p[2], Colors = colors.Length == 64 && colors.All(Uri.IsHexDigit) ? Enumerable.Range(0, 16).Select(i => Convert.ToInt32(colors.Substring(i * 4, 4), 16) & 0x7FFF).ToArray() : null });
+                return;
+            }
+            var o = Find(world, n);
+            if (o == null || !p[3].All(Uri.IsHexDigit)) return;
+            int first = int.Parse(p[2], CultureInfo.InvariantCulture);
+            for (int i = 0; i + 64 <= p[3].Length; i += 64) o.Tiles[first + i / 64] = p[3].Substring(i, 64).ToUpperInvariant();
+        }
+
+        /// <summary>The outfits for the game, see hackOutfits.h. Gives where their list is.</summary>
+        internal static uint Write(WorldLayout world, Bytes o, Func<uint> at)
+        {
+            var rows = new List<uint[]>();
+            foreach (var fit in world.Outfits.Where(f => f.Number > 0 && f.Number < 256).OrderBy(f => f.Number))
+            {
+                uint colors = 0, tiles = 0;
+                if (fit.Colors != null) { colors = at(); o.U16(fit.Colors); }
+                var runs = Runs(fit).Select(r =>
+                {
+                    uint from = at();
+                    o.Raw(r.Value.SelectMany(t => Enumerable.Range(0, 32).Select(i => Convert.ToByte(t.Substring(i * 2 + 1, 1) + t.Substring(i * 2, 1), 16))).ToArray());
+                    return new[] { (uint)(r.Key | r.Value.Count << 16), from };
+                }).ToList();
+                if (runs.Count > 0) { tiles = at(); foreach (var r in runs) o.U32(r); }
+                rows.Add(new[] { (uint)(fit.Number | runs.Count << 16), colors, tiles });
+            }
+            uint list = at();
+            foreach (var r in rows) o.U32(r);
+            o.U32(0, 0, 0);
+            return list;
+        }
+    }
+}

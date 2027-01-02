@@ -16,7 +16,7 @@ namespace MinishMaker.Core
     static class WorldFile
     {
         public const int MaxThings = 2048;
-        const int Place = 0xE80000, Version = 14, MostRom = 0x2000000;
+        const int Place = 0xE80000, Version = 15, MostRom = 0x2000000;
         const uint Rom = 0x8000000;
 
         [Flags]
@@ -182,6 +182,7 @@ namespace MinishMaker.Core
                 o.U32(names[i]);
             }
             o.Align();
+            uint outfits = Outfits.Write(world.Layout, o, at);
 
             var h = new Bytes();
             var cap = world.Cap ?? new int[4];
@@ -195,9 +196,9 @@ namespace MinishMaker.Core
             h.U32(rooms, climb, joins, doors, rings, things, scenes, steps, setups, originals, textList, pictureList, mapList, trades, quests, mixList);
             h.U16(story.Quests.Count, world.Layout.DayStart);
             h.U32(items, recipes);
-            h.U16(story.Items.Count, story.Recipes.Count, startSignal);
-            h.Align();
-            h.U32(ownTiles, ownPieces);
+            h.U16(story.Items.Count, story.Recipes.Count, startSignal, world.StartOutfit);
+            h.U32(ownTiles, ownPieces, outfits);
+            h.U16(world.Layout.Outfits.Count(f => f.Number > 0 && f.Number < 256), world.Layout.CapOutfit == "keep" ? Outfits.Keep : Outfits.Number(world.Layout, world.Layout.CapOutfit));
             var block = o.ToArray();
             var head = h.ToArray();
             if (head.Length > header) throw new InvalidOperationException("The head of the world is too long.");

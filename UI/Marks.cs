@@ -41,22 +41,28 @@ namespace MinishMaker.UI
             if (board != null)
             {
                 if (board.HasCap(area, room, t))
-                    found.Add(new MapMark
+                {
+                    var hat = new MapMark
                     {
                         Key = "cap", Name = "The hat", Text = "H", Color = Color.LimeGreen, Move = to => board.CapAt(area, room, to),
                         Remove = board.TakeCap, RemoveText = "Take it away (Link starts with it)",
-                        Fields = { Field.Note("Link finds his hat here, and can climb from then on.") }
-                    });
+                        Fields = { Field.Note("Link finds his hat here, and can climb from then on."), StoryFields.Outfit("Link's outfit from then on", "", true), OutfitButton() },
+                        Change = (key, value) => EditDetails("outfit with the hat", w => w.CapOutfit = value)
+                    };
+                    hat.Values["outfit"] = World.CapOutfit;
+                    found.Add(hat);
+                }
                 if (board.HasStart(area, room, t))
                 {
                     var start = new MapMark
                     {
                         Key = "start", Name = "The start", Text = "S", Color = Color.DeepSkyBlue, Move = to => board.StartAt(area, room, to),
-                        Fields = { Field.Note("A new game starts here."), StoryFields.StartFace },
-                        Change = (key, value) => EditDetails("start face", w => w.StartFace = value),
+                        Fields = { Field.Note("A new game starts here."), StoryFields.StartFace, StoryFields.Outfit("Link's outfit", "He has it on from the very first moment."), OutfitButton() },
+                        Change = (key, value) => EditDetails("start " + key, w => { if (key == "outfit") w.StartOutfit = value; else w.StartFace = value; }),
                         More = { new KeyValuePair<string, Action>("Cutscene that opens the game", OpeningScene) }
                     };
                     start.Values["face"] = World.StartFace;
+                    start.Values["outfit"] = World.StartOutfit;
                     found.Add(start);
                 }
                 foreach (var l in Enumerable.Reverse(board.LinksAt(area, room, t))) found.Add(LinkMark(l));

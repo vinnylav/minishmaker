@@ -142,7 +142,18 @@ namespace MinishMaker.Core
             return new string(c);
         }
 
+        /// <summary>The outfit of Link that is shown and drawn on, or null.</summary>
+        static Outfit Worn(string block, WorldLayout world) { return block == "link" ? Outfits.On(world) : null; }
+
         static string Tile(string block, int tile, WorldLayout world, byte[] game)
+        {
+            string t;
+            var worn = Worn(block, world);
+            return worn != null && worn.Tiles.TryGetValue(tile, out t) ? t : Plain(block, tile, world, game);
+        }
+
+        /// <summary>A tile without an outfit.</summary>
+        static string Plain(string block, int tile, WorldLayout world, byte[] game)
         {
             SortedDictionary<int, string> own;
             string t;
@@ -171,6 +182,8 @@ namespace MinishMaker.Core
         internal static bool Changed(Sprite s, WorldLayout world)
         {
             SortedDictionary<int, string> own;
+            var worn = Worn(s.Figure.Block, world);
+            if (worn != null) return TilesOf(s).Any(worn.Tiles.ContainsKey);
             return world.Tiles.TryGetValue(s.Figure.Block, out own) && own.Count > 0 && TilesOf(s).Any(own.ContainsKey);
         }
 
@@ -197,7 +210,9 @@ namespace MinishMaker.Core
                 SortedDictionary<int, string> own;
                 if (f.Now == null)
                 {
-                    if (world.Tiles.TryGetValue(block, out own)) foreach (int t in TilesOf(f.Frame)) own.Remove(t);
+                    var off = Worn(block, world);
+                    if (off != null) foreach (int t in TilesOf(f.Frame)) off.Tiles.Remove(t);
+                    else if (world.Tiles.TryGetValue(block, out own)) foreach (int t in TilesOf(f.Frame)) own.Remove(t);
                     continue;
                 }
                 var done = new bool[f.Now.Length];
@@ -228,6 +243,12 @@ namespace MinishMaker.Core
                 var at = d.Key.Split('|');
                 int tile = Number(at[1]);
                 var t = new string(d.Value);
+                var worn = Worn(at[0], world);
+                if (worn != null)
+                {
+                    if (t == Plain(at[0], tile, world, game)) worn.Tiles.Remove(tile); else worn.Tiles[tile] = t;
+                    continue;
+                }
                 SortedDictionary<int, string> own;
                 if (!world.Tiles.TryGetValue(at[0], out own)) world.Tiles[at[0]] = own = new SortedDictionary<int, string>();
                 if (t == Original(at[0], tile, game)) own.Remove(tile); else own[tile] = t;
@@ -236,8 +257,10 @@ namespace MinishMaker.Core
         }
 
         /// <summary>The colors of each row that the frames of a figure use.</summary>
-        internal static Color[] Row(Figure f, int row, byte[] game)
+        internal static Color[] Row(Figure f, int row, WorldLayout world, byte[] game)
         {
+            var worn = row == 0 ? Worn(f.Block, world) : null;
+            if (worn != null && worn.Colors != null) return Outfits.Shades(worn.Colors);
             var set = f.Sets[Math.Min(f.Picked, f.Sets.Count - 1)];
             return Sprites.ColorsAt(row >= 16 ? always + Math.Min(5, row - 16) * 32 : set.At + (row < set.Rows ? row : 0) * 32, game);
         }
@@ -267,7 +290,7 @@ namespace MinishMaker.Core
                     if (s.FlipY) y = -1 - y;
                     if (!area.Contains(x, y)) continue;
                     Color[] c;
-                    if (!colors.TryGetValue(rows[i], out c)) colors[rows[i]] = c = Row(f, rows[i], game);
+                    if (!colors.TryGetValue(rows[i], out c)) colors[rows[i]] = c = Row(f, rows[i], world, game);
                     to[(y - area.Y) * area.Width + x - area.X] = c[Convert.ToInt32(px[i].ToString(), 16)].ToArgb();
                 }
             }

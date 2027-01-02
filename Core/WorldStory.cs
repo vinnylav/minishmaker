@@ -28,7 +28,7 @@ namespace MinishMaker.Core
         public static bool CanNarrate(string step) { return step == "say" || step == "ask"; }
         public const int LastFigurine = 130, MaxPieces = 16; // in one room
         static readonly string[] StepNames = { "end", "wait", "say", "ask", "camera", "walk", "face", "show", "hide", "emote", "jump", "sound", "music", "fade", "shake",
-            "item", "signal", "warp", "heal", "put", "fairy-rise", "fairy-gone" };
+            "item", "signal", "warp", "heal", "put", "fairy-rise", "fairy-gone", "clothes" };
         static readonly string[] Speaks = { "say", "ask", "camera", "walk", "face", "show", "hide", "emote", "jump", "put" };
         static readonly Dictionary<string, int>
             Directions = new Dictionary<string, int> { { "up", 0 }, { "right", 1 }, { "down", 2 }, { "left", 3 } },
@@ -742,6 +742,7 @@ namespace MinishMaker.Core
                     if (a == 0) return null;
                     b = given[1];
                     break;
+                case "clothes": a = Outfits.Number(world.Layout, p["outfit"]); break;
                 case "signal":
                     a = Signal(p["signal"]);
                     d = p["off"] == "1" ? 1 : 0;
