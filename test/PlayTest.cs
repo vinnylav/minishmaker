@@ -271,6 +271,12 @@ static class PlayTest
         Walk("a heavy button, with the block in another room", "heart-piece*a White Sword", "the button*a White Sword", "room 02-00*nothing leads there");
         New(); Room("01-00", 0, 0, "########/#Smab.d#/#....#c#/########", "a=lodestone", "m=metal|shape=block", "b=button|heavy=1|sets=x", "d=door|when=x", "c=heart-piece");
         Walk("a heavy button that a metal block holds down");
+        New(); Room("01-00", 0, 0, "########/#Sab.dc#/########", "a=mirror", "b=button|heavy=1|sets=x", "d=door|when=x", "c=heart-piece");
+        Walk("a heavy button that the copy of the Mirror stands on");
+        New(); Room("01-00", 0, 0, "########/#Sab...#/#.....c#/########", "a=mirror", "b=block|links=2|sets=x", "c=heart-piece|when=x");
+        Walk("a block for two Links, with the Mirror");
+        New(); Room("01-00", 0, 0, "########/#Sab...#/#.....c#/########", "a=mirror", "b=block|links=3|sets=x", "c=heart-piece|when=x");
+        Walk("and a block for three", "heart-piece*a White Sword", "the block*a White Sword");
         New(); Room("01-00", 0, 0, "#########/#Sa.ooc.#/#...ooo.#/#########", "a=lodestone", "c=metal|shape=chest|item=boomerang");
         Walk("a metal chest across a gap");
         New(); Room("01-00", 0, 0, "#########/#S..~~~~#/#...~~c~#/#########", "c=metal|shape=chest|item=boomerang");

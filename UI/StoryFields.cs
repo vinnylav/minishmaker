@@ -13,7 +13,7 @@ namespace MinishMaker.UI
             "rupee-100", "Big blue rupee (100)", "rupee-200", "Big red rupee (200)", "small-key", "Small key", "big-key", "Big key", "dungeon-map", "Dungeon map", "compass", "Compass", "heart-piece", "Piece of heart",
             "heart-container", "Heart container", "breath-seed", "Breath Seed (one more section of stamina)", "sword", "Sword", "white-sword-1", "White Sword (1 copy of Link)", "white-sword-2", "White Sword (2 copies)", "four-sword", "Four Sword (3 copies)", "shield", "Shield", "bombs", "Bombs", "bomb-bag", "Bigger bomb bag",
             "bow", "Bow", "quiver", "Bigger quiver", "boomerang", "Boomerang", "gust-jar", "Gust jar", "glider", "Windcap", "lantern", "Lantern",
-            "cane", "Wand", "hush-bell", "Stop (holds a drift stone)", "rime-lily", "Chill (freezes water)", "lodestone", "Magnet", "mole-mitts", "Mole mitts", "boots", "Pegasus boots", "flippers", "Flippers", "bracelets", "Power bracelets",
+            "cane", "Wand", "hush-bell", "Stop (holds a drift stone)", "rime-lily", "Chill (freezes water)", "lodestone", "Magnet", "mirror", "Mirror (makes a copy of Link)", "mole-mitts", "Mole mitts", "boots", "Pegasus boots", "flippers", "Flippers", "bracelets", "Power bracelets",
             "bottle", "Empty bottle", "wallet", "Bigger wallet", "ocarina", "Ocarina of Wind", "shells-30", "Mysterious shells (30)").Concat(Pieces("kinstone-", "Kinstone: ")).Concat(Skills("Sword skill: ")).ToArray();
 
         /// <summary>The kinstone pieces. Two pieces fit only if they have the same name.</summary>
@@ -276,7 +276,7 @@ namespace MinishMaker.UI
                         Field.Pick("face", "Goes", Field.Pairs("", "Any way", "down", "Only down", "up", "Only up", "left", "Only left", "right", "Only right")),
                         Field.Tick("once", "Only moves once", "With one way to go and a signal, it also stays where it was pushed."), Turns("Pushing it turns on this signal"),
                         Field.Number("w", "Tiles wide", 1, 4), Field.Number("h", "Tiles high", 1, 4),
-                        Field.Number("links", "How many Links it takes", 1, 4), Field.Note("For more than one, Link needs clone tiles and a White Sword or the Four Sword."), There, When, Unless
+                        Field.Number("links", "How many Links it takes", 1, 4), Field.Note("For two, Link needs the Mirror, or clone tiles and a White Sword. For more, clone tiles and a better sword."), There, When, Unless
                     };
                 case "drift-stone":
                     return new List<Field>

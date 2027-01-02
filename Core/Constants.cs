@@ -218,6 +218,7 @@
         BottleCharmNayru = 0x2F,
         BottleCharmFarore = 0x30,
         BottleCharmDin = 0x31,
+        Mirror = 0x32, // only in our game
 
 
         SmithSwordQuest = 0x34,
