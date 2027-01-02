@@ -182,10 +182,15 @@ namespace MinishMaker.UI
             AutoThings.Thing thing;
             AutoTiles auto;
             AutoTiles.Family family;
+            // Picked from the list, it keeps the name that the list gave it.
+            if (listedName != null && listedLayer == selectedLayer && listedTile == selectedTileData && listedRoom == AutoTiles.Key(currentArea, currentRoom) && !LandShapes) return listedName;
             if (PickedLand(out l, out kind)) return kind.Name;
             if (PickedPiece(out pieces, out piece, out away)) return piece.Frame ? (away ? "Walls" : "Floor") : piece.Name;
             if (PickedTrees(out trees)) return NameOf(trees);
             if (!bucketButton.Checked && PickedThing(out things, out thing)) return "Whole thing";
+            AutoGuess guess;
+            AutoGuess.Thing guessed;
+            if (PickedGuess(out guess, out guessed)) return guessed.Name;
             if (!PickedFamily(out auto, out family)) return null;
             return family == null || pickedSky ? (pickedSky ? "Open sky" : "Plain ground") : NameOf(auto, family);
         }
@@ -307,11 +312,14 @@ namespace MinishMaker.UI
                         // Many tiles draw the same, or so nearly that no one could tell them apart in a list, and one of those is enough to pick from.
                         if (!listed.Add(v.Value)) continue;
                         string name = NameOf(auto, v.Key);
+                        // One area can have many paths. Their colors tell them apart in words, as the pictures do.
+                        if (name == "Path" || name == "Floor") name += ", " + AutoGuess.For(currentArea, currentRoom).ColorName(v.Value).ToLower();
                         var sample = Sample(auto, auto.Of(v.Value) ?? v.Key, pictures[1]);
                         if (looks.Any(o => o.Key == name && Alike(o.Value, sample))) { sample.Dispose(); continue; }
                         looks.Add(new KeyValuePair<string, Bitmap>(name, sample));
                         int tile = v.Value;
-                        landKinds.DropDownItems.Add(new ToolStripMenuItem(name, sample, (s, e) => { if (shapes) SetLand(false); PickGround(tile); }) { ImageScaling = ToolStripItemImageScaling.None });
+                        string entry = Numbered(name);
+                        landKinds.DropDownItems.Add(new ToolStripMenuItem(entry, sample, (s, e) => { if (shapes) SetLand(false); Listed(entry, 2, tile); PickGround(tile); }) { ImageScaling = ToolStripItemImageScaling.None });
                     }
                     if (HasLayer(1) && !currentRoom.TopIsPicture)
                     {
@@ -323,11 +331,94 @@ namespace MinishMaker.UI
                             landKinds.DropDownItems.Add(new ToolStripMenuItem(name, look(1, tile), (s, e) => { if (shapes) SetLand(false); PickTop(tile); }) { ImageScaling = ToolStripItemImageScaling.None });
                         }
                     }
+                    ListGuesses(heading, pictures, here, shapes);
                 }
                 finally { Cursor = was; }
             }
             if (shapes && landKinds.DropDownItems.Count == first) landKinds.DropDownItems.RemoveAt(first - 1); // nothing under the second heading
             foreach (var p in pictures) p.Dispose();
+        }
+
+        const int MostGuesses = 14;
+        string listedName; // the name under which the picked tile stands in the Draw list, if it was picked there
+        int listedLayer, listedTile;
+        long listedRoom;
+
+        void Listed(string name, int layer, int tile)
+        {
+            listedName = name;
+            listedLayer = layer;
+            listedTile = tile;
+            listedRoom = AutoTiles.Key(currentArea, currentRoom);
+        }
+
+        /// <summary>A name for the Draw list that no other entry has: the second "Path, tan" is "Path, tan 2".</summary>
+        string Numbered(string name)
+        {
+            int n = 1;
+            string free = name;
+            while (landKinds.DropDownItems.Cast<ToolStripItem>().Any(i => i.Text == free)) free = name + " " + ++n;
+            return free;
+        }
+
+        /// <summary>
+        /// The rest of what the Auto brush can draw here: every other thing that the rooms of the game show often enough to draw shapes of it,
+        /// by best guess. What this room uses comes first.
+        /// </summary>
+        void ListGuesses(Action<string> heading, Bitmap[] pictures, HashSet<int> here, bool shapes)
+        {
+            var guess = AutoGuess.For(currentArea, currentRoom);
+            var auto = AutoTiles.For(currentArea, currentRoom);
+            bool top = HasLayer(1) && !currentRoom.TopIsPicture;
+            var above = new HashSet<int>();
+            if (top) for (int i = 0; i < currentRoom.roomSize.X * currentRoom.roomSize.Y; i++) above.Add(currentRoom.GetTileData(1, i * 2));
+            var things = top ? AutoThings.For(currentArea, currentRoom) : null;
+            var pieces = currentRoom.GroundIsPicture ? null : AutoPieces.For(currentArea, currentRoom);
+            int count = 0;
+            foreach (var t in guess.All().OrderBy(t => (t.Layer == 1 ? above : here).Contains(t.Tile) ? 0 : 1).ThenByDescending(t => t.Uses))
+            {
+                // A tile that another way of drawing takes first would not draw this.
+                bool away;
+                if (t.Layer == 1 && !top || t.Layer == 2 && (t.Tile == auto.Plain || auto.Of(t.Tile) != null)) continue;
+                if (top && AutoTrees.Picked(currentArea, currentRoom, t.Layer, t.Tile) != null || things != null && things.Of(t.Layer, t.Tile) != null || pieces != null && pieces.Of(t.Layer, t.Tile, out away) != null) continue;
+                if (count++ == 0) heading("Best guess: more of what the game's rooms show");
+                if (count > MostGuesses) break;
+                var thing = t;
+                string listed = Numbered(thing.Name);
+                landKinds.DropDownItems.Add(new ToolStripMenuItem(listed, Sample(guess, thing, pictures), (s, e) =>
+                {
+                    if (shapes) SetLand(false);
+                    Listed(listed, thing.Layer, thing.Tile);
+                    if (thing.Layer == 1) PickTop(thing.Tile); else PickGround(thing.Tile);
+                }) { ImageScaling = ToolStripItemImageScaling.None });
+            }
+        }
+
+        /// <summary>A small patch of what a best guess draws, on plain ground.</summary>
+        Bitmap Sample(AutoGuess guess, AutoGuess.Thing thing, Bitmap[] pictures)
+        {
+            int inside = Math.Max(4, Math.Max(thing.LeastW, thing.LeastH)), w = inside + 2;
+            int[] up = new int[w * w], down = Enumerable.Repeat(AutoTiles.For(currentArea, currentRoom).Plain, w * w).ToArray();
+            var places = new HashSet<int>(Enumerable.Range(0, w * w).Where(i => i % w >= 1 && i % w <= inside && i / w >= 1 && i / w <= inside));
+            guess.Draw(thing, up, down, w, places, false, out up, out down);
+            var image = new Bitmap(SampleSize, SampleSize);
+            using (var patch = new Bitmap(w * 16, w * 16))
+            {
+                using (var g = Graphics.FromImage(patch))
+                    for (int i = 0; i < w * w; i++)
+                    {
+                        var at = new Rectangle(i % w * 16, i / w * 16, 16, 16);
+                        if (down[i] >= 0) g.DrawImage(pictures[1], at, new Rectangle(down[i] % 16 * 16, down[i] / 16 * 16, 16, 16), GraphicsUnit.Pixel);
+                        if (up[i] > 0) g.DrawImage(pictures[0], at, new Rectangle(up[i] % 16 * 16, up[i] / 16 * 16, 16, 16), GraphicsUnit.Pixel);
+                    }
+                using (var g = Graphics.FromImage(image))
+                {
+                    g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                    g.PixelOffsetMode = PixelOffsetMode.Half;
+                    g.DrawImage(patch, new Rectangle(0, 0, SampleSize, SampleSize), new Rectangle(0, 0, patch.Width, patch.Height), GraphicsUnit.Pixel);
+                }
+            }
+            return image;
         }
 
         /// <summary>Picks the tile that shows a kind of land, as a click in the tile list would.</summary>

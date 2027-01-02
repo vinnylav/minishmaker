@@ -20,6 +20,8 @@ namespace MinishMaker.UI
         AutoThings.Thing autoThing;
         AutoPieces autoPieces; // set while a stroke draws with a big piece of a room: a pool of lava, or the floor between its walls
         AutoPieces.Piece autoPiece;
+        AutoGuess autoGuess; // set while a stroke draws the best guess for a tile that nothing else knows
+        AutoGuess.Thing autoGuessThing;
         int[] autoFromTop;   // the top layer when the stroke began
         int autoStart;
         bool autoRemove;
@@ -143,6 +145,38 @@ namespace MinishMaker.UI
             return thing != null;
         }
 
+        /// <summary>
+        /// True if the picked tile is drawn by best guess: nothing else knows it, and the rooms of the game show enough of the thing
+        /// that it belongs to (a hedge, a wall, a flower bed) to draw shapes of it, on both layers.
+        /// </summary>
+        bool PickedGuess(out AutoGuess guess, out AutoGuess.Thing thing)
+        {
+            guess = null;
+            thing = null;
+            if (!AutoOn || currentRoom == null || selectedTileData < 0 || selectedLayer != 1 && selectedLayer != 2 || !HasLayer(2)) return false;
+            if (selectedLayer == 1 && (selectedTileData == 0 || !HasLayer(1) || currentRoom.TopIsPicture)) return false;
+            AutoLand l;
+            AutoLand.Kind landIs;
+            AutoPieces pieces;
+            AutoPieces.Piece piece;
+            bool away;
+            AutoTrees trees;
+            AutoThings things;
+            AutoThings.Thing whole;
+            AutoTiles auto;
+            AutoTiles.Family family;
+            if (PickedLand(out l, out landIs) || PickedPiece(out pieces, out piece, out away) || PickedTrees(out trees) || !bucketButton.Checked && PickedThing(out things, out whole) || PickedFamily(out auto, out family)) return false;
+            var was = Cursor;
+            Cursor = Cursors.WaitCursor; // the first time in an area, it reads all of its rooms
+            try
+            {
+                guess = AutoGuess.For(currentArea, currentRoom);
+                thing = guess.Of(selectedLayer, selectedTileData);
+            }
+            finally { Cursor = was; }
+            return thing != null;
+        }
+
         /// <summary>High ground needs room for its rim and its wall.</summary>
         int SmallestAutoBrush
         {
@@ -217,11 +251,19 @@ namespace MinishMaker.UI
                 keys("takes it away", true);
                 return "Whole thing, " + thing.W + " by " + thing.H + " tiles: click to set it down, or drag for a row of them. It only goes where the ground is free.";
             }
+            AutoGuess guess;
+            AutoGuess.Thing guessed;
+            if (PickedGuess(out guess, out guessed))
+            {
+                keys("erases", true);
+                return "Best guess, " + guessed.Name.ToLower() + ": " + (bucket ? "click to fill" : "drag to draw") + " more of what this tile is a part of. Its rims, corners and faces follow, as the game's rooms show them"
+                    + (guessed.LeastW > 1 || guessed.LeastH > 1 ? ", and it is never thinner than " + guessed.LeastW + " by " + guessed.LeastH + "." : ".") + " For the tile alone, use the Brush.";
+            }
             if (!PickedFamily(out auto, out family))
             {
                 keys(null, true);
                 bool floor = LandFits && !land && AutoLand.For(currentArea, currentRoom).KindOf(selectedLayer, selectedTileData) != null;
-                return "No edges are known for this tile, so it is drawn as it is. " + (floor ? "To shape the cave with it, pick \"Floors and walls\" above." : "Choose something else under \"Draw\" above.");
+                return "The game's rooms show too little of this tile to guess what goes around it, so it is drawn as it is. " + (floor ? "To shape the cave with it, pick \"Floors and walls\" above." : "Choose something else under \"Draw\" above.");
             }
             if (family == null || pickedSky)
             {
@@ -245,6 +287,7 @@ namespace MinishMaker.UI
             autoThings = null;
             autoPieces = null;
             autoLand = null;
+            autoGuess = null;
             if (!climbButton.Checked && StartLand(tile)) return true;
             AutoTiles auto;
             AutoTrees trees;
@@ -294,6 +337,22 @@ namespace MinishMaker.UI
                 AutoLine(tile, tile);
                 return true;
             }
+            AutoGuess guess;
+            if (!climbButton.Checked && PickedGuess(out guess, out autoGuessThing))
+            {
+                autoGuess = guess;
+                autoTiles = AutoTiles.For(currentArea, currentRoom);
+                autoRemove = (ModifierKeys & Keys.Shift) != 0 && !bucketButton.Checked;
+                autoFromTop = HasLayer(1) && !currentRoom.TopIsPicture ? before[0] : null;
+                autoFrom = before[1];
+                autoStart = tile.Y * currentRoom.roomSize.X + tile.X;
+                autoPlaces.Clear();
+                if (!bucketButton.Checked) { AutoLine(tile, tile); return true; }
+                int guessed = AutoDraw(Matching(tile, FillsEverywhere, 2)); // the ground under the click says where
+                EndStroke();
+                statusText.Text = guessed == 0 ? "Nothing to change there." : "Filled by best guess. " + guessed + (guessed == 1 ? " tile" : " tiles") + " changed. Ctrl + Z takes it back.";
+                return true;
+            }
             if (climbButton.Checked || !PickedFamily(out auto, out autoFamily)) return false;
             autoTiles = auto;
             autoRemove = ((ModifierKeys & Keys.Shift) != 0 || pickedSky) && !bucketButton.Checked;
@@ -316,7 +375,7 @@ namespace MinishMaker.UI
 
         void AutoLine(Point from, Point to)
         {
-            if (ThinNow && autoTrees == null && autoThings == null && autoPieces == null && autoLand == null) { var c = CornerNear(to); AutoThin(lastCorner, c); lastCorner = c; }
+            if (ThinNow && autoTrees == null && autoThings == null && autoPieces == null && autoLand == null && autoGuess == null) { var c = CornerNear(to); AutoThin(lastCorner, c); lastCorner = c; }
             else if (InsideNow)
             {
                 // The edge stays under the brush: only what lies inside the stroke is filled.
@@ -331,7 +390,7 @@ namespace MinishMaker.UI
         }
 
         /// <summary>True while a stroke keeps its edge under the brush: "Inside brush" is picked for a path, water or other ground with edges.</summary>
-        bool InsideNow { get { return edgeAround == 0 && autoButton.Checked && !bucketButton.Checked && autoTrees == null && autoThings == null && autoPieces == null && autoLand == null && autoFamily != null && !autoFamily.Raised && !AutoTiles.IsMass(autoFamily) && !autoRemove && !ThinNow; } }
+        bool InsideNow { get { return edgeAround == 0 && autoButton.Checked && !bucketButton.Checked && autoTrees == null && autoThings == null && autoPieces == null && autoLand == null && autoGuess == null && autoFamily != null && !autoFamily.Raised && !AutoTiles.IsMass(autoFamily) && !autoRemove && !ThinNow; } }
 
         /// <summary>True if Trail is picked for a tile that it works with.</summary>
         bool ThinPicked { get { AutoTiles auto; AutoTiles.Family family; return thin && PickedFamily(out auto, out family) && AutoTiles.ByCorners(family); } }
@@ -360,6 +419,7 @@ namespace MinishMaker.UI
             autoThings = null;
             autoPieces = null;
             autoLand = null;
+            autoGuess = null;
             autoRemove = false;
             autoFrom = before[1];
             autoPlaces.Clear();
@@ -395,6 +455,18 @@ namespace MinishMaker.UI
             {
                 int[] up, down;
                 autoPieces.Draw(autoPiece, HasLayer(1) && !currentRoom.TopIsPicture ? autoFromTop : null, autoFrom, w, autoPlaces, autoRemove, out up, out down);
+                var cells = new List<Stroke.Cell>();
+                for (int i = 0; i < down.Length; i++)
+                {
+                    if (up != null && up[i] != currentRoom.GetTileData(1, i * 2)) cells.Add(new Stroke.Cell { Layer = 1, At = i, New = up[i] });
+                    if (down[i] != currentRoom.GetTileData(2, i * 2)) cells.Add(new Stroke.Cell { Layer = 2, At = i, New = down[i] });
+                }
+                return Change(cells);
+            }
+            if (autoGuess != null)
+            {
+                int[] up, down;
+                autoGuess.Draw(autoGuessThing, autoFromTop, autoFrom, w, autoPlaces, autoRemove, out up, out down);
                 var cells = new List<Stroke.Cell>();
                 for (int i = 0; i < down.Length; i++)
                 {
