@@ -24,6 +24,7 @@ This is a custom fork of [Minish Maker 0.6.1a](https://github.com/minishmaker/mi
 - Stamps: save a piece of a room under a name and place it in any room that has the same tiles. 90 ready-made ones come from your own ROM. A stamp editor changes them or starts new ones on a small map
 - One line under the tool options says what the picked tool does now, and which keys go with it
 - Auto brush: draw a path, water or cliffs, and the edges and corners follow. "Draw" lists what a room's tiles can draw, each with a small finished patch
+- Auto brush, best guess: a tile that is no path, water or cliff (a hedge, a garden wall, a flower bed) draws more of the thing it is a part of, on both layers, with rims, corners and faces as the game's own rooms show them. "Draw" lists these too
 - Teach the Auto brush your own edges from a patch that you drew by hand, hills included
 - Floors and walls, in caves and rooms: draw floor and walls as kinds of land, and the tiles follow, with a ring around the brush that says how far tiles may change
 - Out of doors, "Draw" lists all the ground, paths, water, high ground and trees that an area has, also in an empty room
