@@ -479,7 +479,7 @@ namespace MinishMaker.UI
         }
 
         /// <summary>Asks for a name. Null if it was cancelled.</summary>
-        string AskName(string title, string name)
+        internal string AskName(string title, string name)
         {
             using (var ask = new Form { Text = title, FormBorderStyle = FormBorderStyle.FixedDialog, StartPosition = FormStartPosition.CenterParent, ClientSize = new Size(320, 104), MinimizeBox = false, MaximizeBox = false, ShowInTaskbar = false, Font = Theme.Plain })
             {

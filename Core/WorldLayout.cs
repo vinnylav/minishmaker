@@ -294,6 +294,10 @@ namespace MinishMaker.Core
         public List<Settings> Recipes = new List<Settings>();
         /// <summary>The pictures of the game that were drawn over, by key: a digit for each pixel. See Sprites.cs.</summary>
         public SortedDictionary<string, string> Sprites = new SortedDictionary<string, string>(StringComparer.Ordinal);
+        /// <summary>Link's outfits. See Outfits.cs.</summary>
+        public List<Outfit> Outfits = new List<Outfit>();
+        public string StartOutfit = ""; // the number of the one that he has on in a new game, or "" for his own
+        public string CapOutfit = "";   // the same once he finds his hat, or "keep" for what he has on then
         /// <summary>What was drawn on Link, enemies and characters, by block and tile. See Figures.cs.</summary>
         public SortedDictionary<string, SortedDictionary<int, string>> Tiles = new SortedDictionary<string, SortedDictionary<int, string>>(StringComparer.Ordinal);
 
@@ -718,9 +722,9 @@ namespace MinishMaker.Core
             foreach (var m in Markers)
                 sb.Append(string.Format(c, "marker|{0}|{1}|{2}\n", m.X, m.Y, Clean(m.Text)));
             if (StartRoom != null)
-                sb.Append(string.Format(c, "start|{0}|{1}|{2}{3}\n", StartId, StartX, StartY, StartFace == "" ? "" : "|face=" + StartFace));
+                sb.Append(string.Format(c, "start|{0}|{1}|{2}{3}\n", StartId, StartX, StartY, (StartFace == "" ? "" : "|face=" + StartFace) + (StartOutfit == "" ? "" : "|outfit=" + StartOutfit)));
             if (CapRoom != null)
-                sb.Append(string.Format(c, "cap|{0}|{1}|{2}\n", CapId, CapX, CapY));
+                sb.Append(string.Format(c, "cap|{0}|{1}|{2}{3}\n", CapId, CapX, CapY, CapOutfit == "" ? "" : "|outfit=" + CapOutfit));
             foreach (var t in Things)
                 sb.Append(string.Format(c, "thing|{0}|{1}|{2}|{3}{4}\n", t.Room, t.Name, t.X, t.Y, t.Set));
             if (Time.Any) sb.Append("time" + Time + "\n");
@@ -741,6 +745,7 @@ namespace MinishMaker.Core
             foreach (var r in Recipes) sb.Append("recipe" + r + "\n");
             foreach (var s in Sprites) sb.Append("sprite|" + s.Key + "|" + s.Value + "\n");
             foreach (var line in Figures.Lines(this)) sb.Append(line + "\n");
+            foreach (var line in Core.Outfits.Lines(this, Clean)) sb.Append(line + "\n");
             foreach (var room in Climb.OrderBy(r => r.Key, StringComparer.Ordinal))
                 foreach (var t in room.Value.OrderBy(t => t.Y).ThenBy(t => t.X))
                 {
@@ -803,6 +808,7 @@ namespace MinishMaker.Core
                     case "start":
                         w.StartId = p[1]; w.StartX = int.Parse(p[2], c); w.StartY = int.Parse(p[3], c);
                         w.StartFace = Settings.Read(p.Skip(4))["face"];
+                        w.StartOutfit = Settings.Read(p.Skip(4))["outfit"];
                         break;
                     case "thing":
                         w.Things.Add(new PlacedThing { Room = p[1], Name = p[2], X = int.Parse(p[3], c), Y = int.Parse(p[4], c), Set = Settings.Read(p.Skip(5)) });
@@ -845,6 +851,10 @@ namespace MinishMaker.Core
                     case "sprite":
                         w.Sprites[p[1]] = p[2].ToUpperInvariant();
                         break;
+                    case "outfit":
+                    case "wear":
+                        Core.Outfits.Parse(p, w);
+                        break;
                     case "tiles":
                         Figures.Parse(p, w);
                         break;
@@ -867,6 +877,7 @@ namespace MinishMaker.Core
                         break;
                     case "cap":
                         w.CapId = p[1]; w.CapX = int.Parse(p[2], c); w.CapY = int.Parse(p[3], c);
+                        w.CapOutfit = Settings.Read(p.Skip(4))["outfit"];
                         break;
                     case "sketchmap":
                         w.MapSketchOpacity = int.Parse(p[1], c); w.MapSketchPlace = Math.Max(0, Math.Min(2, int.Parse(p[2], c)));

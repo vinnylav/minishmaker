@@ -254,9 +254,11 @@ namespace MinishMaker.UI
             foreach (var b in needStep) b.Enabled = step != null;
             if (scene == null) stepFields.Fill(new[] { Field.Note("A cutscene is a list of steps that play one after the other. Press \"New\" to make one in this room.") }, new WorldLayout.Settings());
             else if (step == null) stepFields.Fill(scene.Set["start"] == "game" ? StoryFields.Opening().Concat(StartHere()) : StoryFields.Start, scene.Set);
-            else stepFields.Fill(StoryFields.OfStep(step.What, WhoIsHere(), ScenesHere()).Concat(step.What == "item" ? SpotFields(step.Set) : new Field[0]), step.Set);
+            else stepFields.Fill(StoryFields.OfStep(step.What, WhoIsHere(), ScenesHere()).Concat(step.What == "item" ? SpotFields(step.Set) : step.What == "clothes" ? new[] { OutfitButton() } : new Field[0]), step.Set);
             mapGridBox.Invalidate();
         }
+
+        Field OutfitButton() { return Field.Button("Make or draw outfits...", () => { PickSide(SpritePage); spritePanel.ShowOutfits(); }); }
 
         // ---- changes
 

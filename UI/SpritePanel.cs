@@ -32,7 +32,8 @@ namespace MinishMaker.UI
         readonly ComboBox kindBox = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Top }, moveBox = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Top, MaxDropDownItems = 30 };
         readonly Screen stage = new Screen { Dock = DockStyle.Right }; // where a movement plays
         readonly ToolStripButton play;
-        readonly ToolStripDropDownButton colorsButton;
+        readonly ToolStripDropDownButton colorsButton, outfitButton;
+        readonly ComboBox outfitBox = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Top, MaxDropDownItems = 20 };
         readonly Timer timer = new Timer { Interval = 15 };
         readonly System.Diagnostics.Stopwatch clock = System.Diagnostics.Stopwatch.StartNew();
         const string Others = "Buttons, menus and items", AllFrames = "All frames";
@@ -78,6 +79,10 @@ namespace MinishMaker.UI
             play.Checked = true;
             colorsButton = new ToolStripDropDownButton("Colors") { DisplayStyle = ToolStripItemDisplayStyle.Text, ToolTipText = "The game shows some of them in several colors. This only changes what you see here." };
             top.Items.Add(colorsButton);
+            outfitButton = new ToolStripDropDownButton("Outfit") { DisplayStyle = ToolStripItemDisplayStyle.Text, ToolTipText = "Link's outfits: clothes, hat and parachute" };
+            outfitButton.DropDownOpening += (s, e) => FillOutfitMenu();
+            outfitButton.DropDownItems.Add("-"); // or it would not open the first time
+            top.Items.Add(outfitButton);
 
             var bar = new ToolStrip { GripStyle = ToolStripGripStyle.Hidden, Dock = DockStyle.Top };
             tools[Tool.Draw] = Button(bar, "Draw", "Draws with the picked color. Right-click picks up the color under the mouse.", () => Pick(Tool.Draw));
@@ -108,6 +113,7 @@ namespace MinishMaker.UI
             upper.Controls.Add(stage);
             Controls.Add(upper);
             Controls.Add(moveBox);
+            Controls.Add(outfitBox);
             Controls.Add(sheetBox);
             Controls.Add(kindBox);
             Controls.Add(top);
@@ -122,6 +128,12 @@ namespace MinishMaker.UI
                 if (of == null) ShowSheet(Sprites.Sheets[sheetBox.SelectedIndex], null); else ShowFigure(of[sheetBox.SelectedIndex], null);
             };
             moveBox.SelectedIndexChanged += (s, e) => { if (!filling && moveBox.SelectedIndex >= 0 && sheet != null && sheet.Figure != null) ShowFigure(sheet.Figure, moveBox.SelectedIndex == 0 ? null : sheet.Figure.Moves[moveBox.SelectedIndex - 1]); };
+            outfitBox.SelectedIndexChanged += (s, e) =>
+            {
+                if (filling || outfitBox.SelectedIndex < 0) return;
+                if (outfitBox.SelectedIndex == outfitBox.Items.Count - 1) BeginInvoke((Action)(() => NewOutfit(null))); // later, because it asks for a name
+                else ShowOutfit(outfitBox.SelectedIndex == 0 ? 0 : main.SpriteWorld.Outfits[outfitBox.SelectedIndex - 1].Number);
+            };
             stage.Paint += (s, e) => Safe(() => PaintStage(e.Graphics));
             timer.Tick += (s, e) => Safe(Tick);
             VisibleChanged += (s, e) => Roll();
@@ -136,6 +148,7 @@ namespace MinishMaker.UI
             canvas.Resize += (s, e) => FitCanvas();
             swatches.Paint += (s, e) => Safe(() => PaintSwatches(e.Graphics));
             swatches.MouseDown += (s, e) => PickColor(e.Location);
+            swatches.MouseDoubleClick += (s, e) => { int c = SwatchAt(e.Location); if (c > 0 && Outfits.Shown != 0) AskColor(c); };
             swatches.Resize += (s, e) => FitSwatches();
             Pick(Tool.Draw);
         }
@@ -191,6 +204,7 @@ namespace MinishMaker.UI
                     catch (Exception e) { problem = e.Message; }
             }
             if (game == null || main.SpriteWorld == null) { note.Text = problem; foreach (var c in Controls.OfType<Control>()) c.Enabled = !(c is ComboBox); return; }
+            if (Outfits.Shown != 0 && Worn == null) Outfits.Shown = 0; // such as after undo
             if (sheet != null && sheet.Figure != null && sheet.Figure.MadeFrom != game) { ShowFigure(sheet.Figure, move); return; }
             ShowSheet(sheet ?? Sprites.Sheets[0], sprite);
         }
@@ -224,7 +238,7 @@ namespace MinishMaker.UI
         }
 
         /// <summary>Another project can have another game.</summary>
-        public void Forget() { game = null; stroke = false; timer.Stop(); }
+        public void Forget() { game = null; Outfits.Shown = 0; stroke = false; timer.Stop(); }
 
         public void ShowSheet(SpriteSheet s, Sprite pick)
         {
@@ -272,7 +286,14 @@ namespace MinishMaker.UI
             moveBox.Visible = moves;
             stage.Visible = move != null;
             play.Visible = move != null;
-            colorsButton.Visible = f0 != null && f0.Sets.Count > 1;
+            colorsButton.Visible = f0 != null && f0.Sets.Count > 1 && Outfits.Shown == 0;
+            outfitBox.Visible = outfitButton.Visible = HasOutfits;
+            if (HasOutfits)
+            {
+                var fits = new[] { "Outfit: his own" }.Concat(main.SpriteWorld.Outfits.Select(o => "Outfit: " + o.Name)).Concat(new[] { "New outfit..." }).ToList();
+                if (!outfitBox.Items.Cast<string>().SequenceEqual(fits)) { outfitBox.Items.Clear(); outfitBox.Items.AddRange(fits.ToArray<object>()); }
+                outfitBox.SelectedIndex = main.SpriteWorld.Outfits.FindIndex(o => o.Number == Outfits.Shown) + 1;
+            }
             if (moves)
             {
                 names = new[] { AllFrames }.Concat(f0.Moves.Select(m => m.Name)).ToList();
@@ -286,6 +307,98 @@ namespace MinishMaker.UI
                 int n = i;
                 colorsButton.DropDownItems.Add(new ToolStripMenuItem(f0.Sets[i].Name, null, (s, e) => { f0.Picked = n; ShowSheet(sheet, sprite); }) { Checked = f0.Picked == n });
             }
+        }
+
+        // ---- Link's outfits, see Core/Outfits.cs
+
+        /// <summary>An outfit is his clothes, his hat and the parachute that it becomes.</summary>
+        bool HasOutfits { get { return sheet != null && (sheet.Figure != null ? sheet.Figure.Block == "link" : sheet.Sprites.Count > 0 && Outfits.IsHat(sheet.Sprites[0])); } }
+
+        Outfit Worn { get { return main.SpriteWorld == null ? null : Outfits.Find(main.SpriteWorld, Outfits.Shown); } }
+
+        public void ShowOutfit(int number)
+        {
+            Outfits.Shown = number;
+            main.ShowSprites();
+            ShowSheet(sheet, sprite);
+        }
+
+        /// <summary>Opens a picture of Link, to make outfits.</summary>
+        public void ShowOutfits()
+        {
+            ShowNow();
+            if (!HasOutfits) ShowPart("link-2", "Swimming");
+        }
+
+        /// <summary>A figure of Link, and the movement whose name begins with this, or his parachute.</summary>
+        void ShowPart(string key, string move)
+        {
+            var f = Figures.All.FirstOrDefault(q => q.Key == key);
+            if (f != null) { ShowFigure(f, f.Moves.FirstOrDefault(m => move != "" && m.Name.StartsWith(move))); return; }
+            var s = Sprites.Sheets.FirstOrDefault(q => q.Key == key);
+            if (s != null) ShowSheet(s, null);
+        }
+
+        void FillOutfitMenu()
+        {
+            var items = outfitButton.DropDownItems;
+            items.Clear();
+            var o = Worn;
+            Action<string, string, bool, Action> add = (text, tip, on, act) => items.Add(new ToolStripMenuItem(text, null, (s, e) => Try(act)) { ToolTipText = tip, Enabled = on });
+            add("New outfit...", "It begins as a copy of what Link has on in the game", true, () => NewOutfit(null));
+            add("Copy this outfit...", "", o != null, () => NewOutfit(Worn));
+            add("Rename...", "", o != null, () =>
+            {
+                var name = main.AskName("Rename outfit", o.Name);
+                if (!string.IsNullOrWhiteSpace(name)) main.EditSprites("outfit name", w => Outfits.Find(w, o.Number).Name = name.Trim());
+            });
+            add("Delete", "Cutscenes that put it on give Link his own outfit instead", o != null, () => { main.EditSprites("outfit gone", w => Outfits.Remove(w, o.Number)); main.Tell("\"" + o.Name + "\" is gone. Undo brings it back."); });
+            items.Add(new ToolStripSeparator());
+            add("Color of the cloth...", "One color for the clothes, the hat and the parachute, with its darker and paler shades", o != null, AskCloth);
+            add("Change the picked color...", "You can also double-click a color below", o != null && color > 0, () => AskColor(color));
+            add("Link's own colors", "Takes back all colors of this outfit. What is drawn stays.", o != null && o.Colors != null, () => main.EditSprites("outfit colors", w => Outfits.Find(w, o.Number).Colors = null));
+            items.Add(new ToolStripSeparator());
+            add("Show swimming", "Every frame of Link in the water, on one sheet", true, () => ShowPart("link-2", "Swimming"));
+            add("Show walking", "", true, () => ShowPart("link-1", ""));
+            add("Show walking without the hat", "", true, () => ShowPart("link-4", ""));
+            add("Show the parachute", "The hat that Link glides under", Sprites.Sheets.Any(q => q.Key == "hat-glider"), () => ShowPart("hat-glider", ""));
+        }
+
+        void NewOutfit(Outfit like)
+        {
+            var world = main.SpriteWorld;
+            var name = main.AskName("New outfit", like == null ? "Outfit " + (world.Outfits.Count + 1) : like.Name + " 2");
+            if (string.IsNullOrWhiteSpace(name)) { ShowSheet(sheet, sprite); return; } // the list goes back to what is shown
+            if (world.Outfits.Count >= 255) { main.Tell("There is no room for more outfits."); ShowSheet(sheet, sprite); return; }
+            MakeOutfit(name.Trim(), like);
+        }
+
+        public void MakeOutfit(string name, Outfit like)
+        {
+            main.EditSprites("new outfit", w => Outfits.Shown = Outfits.Add(w, name, like).Number);
+            main.Tell("You now draw \"" + name + "\". A cutscene, the start or the hat can put it on.");
+        }
+
+        static readonly ColorDialog picker = new ColorDialog { FullOpen = true };
+
+        void AskColor(int c)
+        {
+            picker.Color = colors[c];
+            if (picker.ShowDialog(FindForm()) == DialogResult.OK) Dye(new KeyValuePair<int, Color>(c, picker.Color));
+        }
+
+        void AskCloth()
+        {
+            picker.Color = colors[5];
+            if (picker.ShowDialog(FindForm()) == DialogResult.OK) Dye(Outfits.Cloth(picker.Color));
+        }
+
+        /// <summary>Changes colors of the outfit that is shown.</summary>
+        public void Dye(params KeyValuePair<int, Color>[] to)
+        {
+            int number = Outfits.Shown, own = Figures.All.First(f => f.Group == "Link").Sets[0].At;
+            if (number == 0) return;
+            main.EditSprites("outfit colors", w => Outfits.Dye(Outfits.Find(w, number), own, game, to));
         }
 
         // ---- playing a movement
@@ -588,11 +701,13 @@ namespace MinishMaker.UI
 
         void PickColor(Point p)
         {
-            int c = Enumerable.Range(0, colors.Length).Where(i => Place(i).Contains(p)).DefaultIfEmpty(-1).First();
+            int c = SwatchAt(p);
             if (c < 0) return;
             if (c > 0) color = c;
             Pick(c == 0 ? Tool.Erase : tool == Tool.Erase ? Tool.Draw : tool);
         }
+
+        int SwatchAt(Point p) { return Enumerable.Range(0, colors.Length).Where(i => Place(i).Contains(p)).DefaultIfEmpty(-1).First(); }
 
         protected override void Dispose(bool all)
         {
@@ -644,6 +759,7 @@ namespace MinishMaker.UI
         TabPage SetUpSprites()
         {
             var page = new TabPage("Sprites") { UseVisualStyleBackColor = true };
+            StoryFields.World = () => World;
             spritePanel = new SpritePanel(this, false) { Dock = DockStyle.Fill };
             page.Controls.Add(spritePanel);
             return page;

@@ -396,7 +396,8 @@ namespace MinishMaker.UI
         public static readonly KeyValuePair<string, string>[] Steps = Field.Pairs(
             "say", "Say something", "ask", "Ask yes or no", "walk", "Walk somewhere", "face", "Turn", "emote", "Show ! or ?", "jump", "Hop", "show", "Appear", "hide", "Disappear",
             "put", "Move there at once", "camera", "Move the camera", "wait", "Wait", "fade", "Fade the screen", "shake", "Shake the screen", "sound", "Play a sound",
-            "music", "Change the music", "item", "Give Link an item", "heal", "Heal Link", "signal", "Turn a signal on or off", "warp", "Send Link to another room");
+            "music", "Change the music", "item", "Give Link an item", "heal", "Heal Link", "signal", "Turn a signal on or off", "warp", "Send Link to another room",
+            "clothes", "Change Link's outfit");
 
         static readonly KeyValuePair<string, string>[] Fades = Field.Pairs("black", "To black", "from-black", "Back from black", "white", "To white", "from-white", "Back from white");
         static readonly KeyValuePair<string, string>[] Times = Field.Pairs("0.25", "A quarter second", "0.5", "Half a second", "1", "1 second", "2", "2 seconds", "3", "3 seconds", "5", "5 seconds", "8", "8 seconds");
@@ -428,12 +429,30 @@ namespace MinishMaker.UI
                 case "music": fields.Add(Field.Pick("music", "Music", Music)); break;
                 case "item": fields.Add(Field.Pick("item", "Item", QuestFields.Goods)); fields.Add(Field.Number("amount", "How many (food and materials)", 1, 99)); break;
                 case "signal": fields.Add(Field.Signal("signal", "Signal", AboutSignals)); fields.Add(Field.Tick("off", "Turn it off instead of on")); break;
+                case "clothes":
+                    fields.Add(Outfit("Outfit", "It changes at once, and he keeps it on until something else changes it. To hide the change, fade to black before and back after."));
+                    break;
                 case "warp": place.Label = "Where to (open any room and click a tile)"; fields.Add(place); fields.Add(Field.Pick("face", "Facing", Faces, "down")); break;
             }
             fields.Add(Field.Signal("when", "Only if this signal is on", AboutSignals));
             fields.Add(Field.Signal("unless", "Skip if this signal is on", AboutSignals));
             return fields;
         }
+
+        /// <summary>The world that is open, for the names of its outfits.</summary>
+        public static Func<WorldLayout> World = () => null;
+
+        static KeyValuePair<string, string>[] Outfits(bool keep)
+        {
+            var all = new List<KeyValuePair<string, string>> { new KeyValuePair<string, string>("", "His own") };
+            if (keep) all.Add(new KeyValuePair<string, string>("keep", "The one he has on then"));
+            var world = World();
+            if (world != null) all.AddRange(world.Outfits.Select(o => new KeyValuePair<string, string>(o.Number.ToString(), o.Name)));
+            return all.ToArray();
+        }
+
+        /// <summary>A list of Link's outfits.</summary>
+        public static Field Outfit(string label, string help, bool keep = false) { return Field.Pick("outfit", label, Outfits(keep), "", "Clothes, hat and parachute. Make them on the Sprites tab. " + help); }
 
         public static readonly Field StartFace = Field.Pick("face", "Facing", new[] { new KeyValuePair<string, string>("", "As the game does by itself") }.Concat(Faces).ToArray(), "", "Which way Link looks when a new game starts. On a tile of water he floats that way.");
 
@@ -489,6 +508,7 @@ namespace MinishMaker.UI
                 case "item": text = "Link gets: " + of("item"); break;
                 case "heal": text = "Link is healed"; break;
                 case "signal": text = (s["off"] == "1" ? "Turn off " : "Turn on ") + (s["signal"] == "" ? "(no signal yet)" : s["signal"]); break;
+                case "clothes": text = "Link's outfit: " + Outfits(false).Where(o => o.Key == s["outfit"]).Select(o => o.Value).DefaultIfEmpty("his own").First(); break;
                 case "warp": text = "Link goes to " + PlaceText(s); break;
                 default: text = q.What; break;
             }

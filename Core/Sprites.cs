@@ -155,14 +155,23 @@ namespace MinishMaker.Core
             if (s.Figure != null) return Figures.Pixels(s, world, game, out rows);
             rows = null;
             string p;
+            if (Outfits.IsHat(s) && Outfits.On(world) != null) return Outfits.HatPixels(s, Outfits.On(world), Plain(s, world, game));
             var item = s.Item == "" ? null : world.ItemOf(s.Item);
             if (item != null && WorldLayout.IsPicture(item.Set["pixels"])) return item.Set["pixels"].ToUpperInvariant();
+            return world.Sprites.TryGetValue(s.Key, out p) && Fits(s, p) ? p : Original(s, game);
+        }
+
+        /// <summary>The picture without an outfit.</summary>
+        static string Plain(Sprite s, WorldLayout world, byte[] game)
+        {
+            string p;
             return world.Sprites.TryGetValue(s.Key, out p) && Fits(s, p) ? p : Original(s, game);
         }
 
         public static bool Changed(Sprite s, WorldLayout world)
         {
             if (s.Figure != null) return Figures.Changed(s, world);
+            if (Outfits.IsHat(s) && Outfits.On(world) != null) return Outfits.HatChanged(s, Outfits.On(world));
             return s.Item == "" ? world.Sprites.ContainsKey(s.Key) : world.ItemOf(s.Item) != null && WorldLayout.IsPicture(world.ItemOf(s.Item).Set["pixels"]);
         }
 
@@ -170,6 +179,7 @@ namespace MinishMaker.Core
         public static void Set(Sprite s, WorldLayout world, string pixels, byte[] game)
         {
             if (s.Figure != null) { Figures.Set(new[] { new KeyValuePair<Sprite, string>(s, pixels) }, world, game); return; }
+            if (Outfits.IsHat(s) && Outfits.On(world) != null) { Outfits.SetHat(s, Outfits.On(world), pixels, Plain(s, world, game)); return; }
             bool back = pixels == null || pixels == Original(s, game);
             if (s.Item == "") { if (back) world.Sprites.Remove(s.Key); else world.Sprites[s.Key] = pixels; return; }
             var item = world.ItemOf(s.Item);
@@ -206,14 +216,16 @@ namespace MinishMaker.Core
         /// <summary>The colors of a picture. The first is see-through.</summary>
         public static Color[] ColorsOf(Sprite s, WorldLayout world, byte[] game)
         {
-            if (s.Figure != null) return Figures.Row(s.Figure, 0, game);
+            if (s.Figure != null) return Figures.Row(s.Figure, 0, world, game);
             if (s.Colors == 0) return Greys;
+            var worn = Outfits.IsHat(s) ? Outfits.HatColors(s, world, game) : null;
+            if (worn != null) return worn;
             int at = s.Colors + (s.Item == "" ? 0 : (ItemColors(s, world) - GamePack.Colors[s.Item]) * 32);
             return ColorsAt(at, game);
         }
 
         /// <summary>The colors of one row. Only a frame has more than row 0.</summary>
-        public static Color[] ColorsOf(Sprite s, int row, WorldLayout world, byte[] game) { return s.Figure != null ? Figures.Row(s.Figure, row == 255 ? 0 : row, game) : ColorsOf(s, world, game); }
+        public static Color[] ColorsOf(Sprite s, int row, WorldLayout world, byte[] game) { return s.Figure != null ? Figures.Row(s.Figure, row == 255 ? 0 : row, world, game) : ColorsOf(s, world, game); }
 
         internal static Color[] ColorsAt(int at, byte[] game)
         {
