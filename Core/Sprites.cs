@@ -66,12 +66,15 @@ namespace MinishMaker.Core
 
         public static Sprite Find(string key) { Sprite s; return byKey.TryGetValue(key, out s) ? s : null; }
 
-        static char Digit(int n) { return "0123456789ABCDEF"[n]; }
-        static int Value(char c) { return c <= '9' ? c - '0' : (c | 32) - 'a' + 10; }
+        /// <summary>The character of a pixel. Only pictures with many colors (WholePictures.cs) go beyond 15, with characters that no text has.</summary>
+        public static char Digit(int n) { return n < 16 ? "0123456789ABCDEF"[n] : (char)(Many + n); }
+        public static int Value(char c) { return c >= Many ? c - Many : c <= '9' ? c - '0' : (c | 32) - 'a' + 10; }
+        const int Many = 0xE000;
 
         /// <summary>Whether these are digits for every pixel of the picture.</summary>
         public static bool Fits(Sprite s, string pixels)
         {
+            if (WholePictures.Is(s)) return WholePictures.Fits(s, pixels);
             return pixels != null && pixels.Length == s.W * s.H && pixels.All(c => c >= '0' && c <= '9' || c >= 'a' && c <= 'f' || c >= 'A' && c <= 'F');
         }
 
@@ -80,6 +83,7 @@ namespace MinishMaker.Core
         /// <summary>The picture as the game has it from the start.</summary>
         public static string Original(Sprite s, byte[] game)
         {
+            if (WholePictures.Is(s)) return WholePictures.Original(s, game);
             var px = new int[s.W * s.H];
             if (s.Kind == "bytes")
                 for (int i = 0; i < px.Length; i++) px[i] = game[s.Pieces[0][0] + i / s.W * s.Pieces[0][1] + i % s.W];
@@ -109,6 +113,7 @@ namespace MinishMaker.Core
 
         static void Put(Sprite s, string pixels, byte[] game)
         {
+            if (WholePictures.Is(s)) { WholePictures.Put(s, pixels, game); return; }
             var px = pixels.Select(Value).ToArray();
             if (s.Kind == "bytes")
                 for (int i = 0; i < px.Length; i++) game[s.Pieces[0][0] + i / s.W * s.Pieces[0][1] + i % s.W] = (byte)px[i];
@@ -132,6 +137,8 @@ namespace MinishMaker.Core
         /// <summary>Puts the changed pictures of a world into a game made from the ready-made one.</summary>
         internal static void PutAll(WorldLayout world, byte[] game, List<string> notes)
         {
+            var crowded = WholePictures.Crowded(world, game);
+            if (crowded != "") notes.Add(crowded.Trim());
             foreach (var p in world.Sprites)
             {
                 var s = Find(p.Key);
@@ -155,6 +162,7 @@ namespace MinishMaker.Core
             if (s.Figure != null) return Figures.Pixels(s, world, game, out rows);
             rows = null;
             string p;
+            if (WholePictures.Is(s)) return WholePictures.PixelsOf(Plain(s, world, game));
             if (Outfits.IsHat(s) && Outfits.On(world) != null) return Outfits.HatPixels(s, Outfits.On(world), Plain(s, world, game));
             var item = s.Item == "" ? null : world.ItemOf(s.Item);
             if (item != null && WorldLayout.IsPicture(item.Set["pixels"])) return item.Set["pixels"].ToUpperInvariant();
@@ -168,6 +176,14 @@ namespace MinishMaker.Core
             return world.Sprites.TryGetValue(s.Key, out p) && Fits(s, p) ? p : Original(s, game);
         }
 
+        /// <summary>A picture that brings its own colors, with them.</summary>
+        internal static string Full(Sprite s, WorldLayout world, byte[] game) { return Plain(s, world, game); }
+
+        /// <summary>Whether the colors of this picture can be changed by themselves.</summary>
+        public static bool HasOwnColors(Sprite s) { return WholePictures.Is(s); }
+
+        public static void SetColor(Sprite s, int n, Color color, WorldLayout world, byte[] game) { Set(s, world, WholePictures.WithColor(Full(s, world, game), n, color), game); }
+
         public static bool Changed(Sprite s, WorldLayout world)
         {
             if (s.Figure != null) return Figures.Changed(s, world);
@@ -180,6 +196,7 @@ namespace MinishMaker.Core
         {
             if (s.Figure != null) { Figures.Set(new[] { new KeyValuePair<Sprite, string>(s, pixels) }, world, game); return; }
             if (Outfits.IsHat(s) && Outfits.On(world) != null) { Outfits.SetHat(s, Outfits.On(world), pixels, Plain(s, world, game)); return; }
+            if (WholePictures.Is(s) && pixels != null && !WholePictures.IsValue(pixels)) pixels = WholePictures.WithPixels(Full(s, world, game), pixels);
             bool back = pixels == null || pixels == Original(s, game);
             if (s.Item == "") { if (back) world.Sprites.Remove(s.Key); else world.Sprites[s.Key] = pixels; return; }
             var item = world.ItemOf(s.Item);
@@ -217,6 +234,7 @@ namespace MinishMaker.Core
         public static Color[] ColorsOf(Sprite s, WorldLayout world, byte[] game)
         {
             if (s.Figure != null) return Figures.Row(s.Figure, 0, world, game);
+            if (WholePictures.Is(s)) return WholePictures.ColorsOf(Full(s, world, game));
             if (s.Colors == 0) return Greys;
             var worn = Outfits.IsHat(s) ? Outfits.HatColors(s, world, game) : null;
             if (worn != null) return worn;
@@ -304,11 +322,12 @@ namespace MinishMaker.Core
 
         /// <summary>
         /// Reads a picture file: a whole sheet, or only the picked sprite. It can also be enlarged a whole number of times. Each pixel takes the nearest
-        /// color that its sprite has. Gives the sprites that look different now, with their new pixels, or null if the size doesn't fit.
+        /// color that its sprite has, or brings its own color if the sprite takes them: joined says which ones had too many. Gives the sprites that look different now, with their new pixels, or null if the size doesn't fit.
         /// </summary>
-        public static Dictionary<Sprite, string> FromFile(Bitmap file, SpriteSheet sheet, Sprite picked, WorldLayout world, byte[] game, out int outside)
+        public static Dictionary<Sprite, string> FromFile(Bitmap file, SpriteSheet sheet, Sprite picked, WorldLayout world, byte[] game, out int outside, out string joined)
         {
             outside = 0;
+            joined = "";
             bool all = Times(file, sheet.W, sheet.H), one = !all && picked != null && Times(file, picked.W, picked.H);
             int times = Math.Max(1, file.Width / (one ? picked.W : sheet.W));
             // A file can also stop earlier than the sheet, like the ones from before the sheet grew.
@@ -321,6 +340,15 @@ namespace MinishMaker.Core
                 byte[] rows;
                 var nearest = new Dictionary<long, int>();
                 int left = one ? 0 : s.X, top = one ? 0 : s.Y;
+                if (WholePictures.Is(s))
+                {
+                    int many;
+                    var value = WholePictures.FromDots(s, (x, y) => Color.FromArgb(dots[((top + y) * times + times / 2) * file.Width + (left + x) * times + times / 2]), out many);
+                    if (SameLook(value, Full(s, world, game))) continue;
+                    found[s] = value;
+                    if (many > 0) joined += " \"" + s.Name + "\" had " + many + " colors and the game has room for " + WholePictures.Most(s) + ", so near ones were joined.";
+                    continue;
+                }
                 var was = Pixels(s, world, game, out rows);
                 var sets = (rows ?? new byte[1]).Distinct().ToDictionary(r => (int)r, r => ColorsOf(s, r, world, game));
                 // A color that is there twice keeps the number that the pixel had.
@@ -338,6 +366,13 @@ namespace MinishMaker.Core
             }
             outside = lost;
             return found;
+        }
+
+        static bool SameLook(string a, string b)
+        {
+            Color[] x = WholePictures.ColorsOf(a), y = WholePictures.ColorsOf(b);
+            string p = WholePictures.PixelsOf(a), q = WholePictures.PixelsOf(b);
+            return Enumerable.Range(0, p.Length).All(i => (p[i] == '0') == (q[i] == '0') && (p[i] == '0' || x[Value(p[i])] == y[Value(q[i])]));
         }
 
         static int[] Read(Bitmap file)

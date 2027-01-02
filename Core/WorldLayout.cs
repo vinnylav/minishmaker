@@ -743,7 +743,7 @@ namespace MinishMaker.Core
             foreach (var q in Quests) sb.Append("quest|" + Clean(q.Name) + q.Set + "\n");
             foreach (var i in Items) sb.Append("item|" + i.Key + i.Set + "\n");
             foreach (var r in Recipes) sb.Append("recipe" + r + "\n");
-            foreach (var s in Sprites) sb.Append("sprite|" + s.Key + "|" + s.Value + "\n");
+            foreach (var s in Sprites) sb.Append(WholePictures.IsValue(s.Value) ? "title|" + s.Key + "|" + WholePictures.Pack(s.Value) + "\n" : "sprite|" + s.Key + "|" + s.Value + "\n");
             foreach (var line in Figures.Lines(this)) sb.Append(line + "\n");
             foreach (var line in Core.Outfits.Lines(this, Clean)) sb.Append(line + "\n");
             foreach (var room in Climb.OrderBy(r => r.Key, StringComparer.Ordinal))
@@ -850,6 +850,10 @@ namespace MinishMaker.Core
                         break;
                     case "sprite":
                         w.Sprites[p[1]] = p[2].ToUpperInvariant();
+                        break;
+                    case "title":
+                        var whole = WholePictures.Unpack(p[2]);
+                        if (whole != null) w.Sprites[p[1]] = whole;
                         break;
                     case "outfit":
                     case "wear":
