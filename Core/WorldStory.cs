@@ -100,8 +100,8 @@ namespace MinishMaker.Core
         public static readonly Dictionary<string, int>
             Climates = new Dictionary<string, int> { { "freezing", 1 }, { "cold", 2 }, { "cool", 3 }, { "mild", 4 }, { "warm", 5 }, { "hot", 6 }, { "scorching", 7 } },
             Warmths = new Dictionary<string, int> { { "much-colder", 4 }, { "colder", 6 }, { "warmer", 10 }, { "much-warmer", 12 } };
-        // Rain, snow and heat waves, see include/hackWeather.h in the game's source. 16 more is weather that comes and goes.
-        public static readonly Dictionary<string, int> Weathers = new Dictionary<string, int> { { "rain", 1 }, { "snow", 2 }, { "heat", 3 } };
+        // Rain, snow, heat waves and thunderstorms, see include/hackWeather.h in the game's source. 16 more is weather that comes and goes.
+        public static readonly Dictionary<string, int> Weathers = new Dictionary<string, int> { { "rain", 1 }, { "snow", 2 }, { "heat", 3 }, { "storm", 4 } };
         static int WeatherOf(WorldLayout.Settings o) { int kind = Look(Weathers, o["weather"], 0); return kind != 0 && o["weathercomes"] == "1" ? kind | 16 : kind; }
 
         /// <summary>How warm a room is at most, or at least, in the degrees of src/hackClimate.c, weather included.</summary>
