@@ -38,7 +38,7 @@ namespace MinishMaker.UI
         readonly System.Diagnostics.Stopwatch clock = System.Diagnostics.Stopwatch.StartNew();
         const string Others = "Buttons, menus and items", AllFrames = "All frames";
         readonly ToolStripButton back;
-        readonly ToolStripMenuItem savePicked;
+        readonly ToolStripMenuItem savePicked, openPicked;
         readonly ToolTip tips = new ToolTip();
 
         byte[] game;
@@ -73,6 +73,14 @@ namespace MinishMaker.UI
             file.DropDownItems.Add(new ToolStripSeparator());
             add("Open a PNG...", "A whole sheet, laid out as it is here, or one picture. Each pixel takes the nearest color that the game has for it, but the layers of the title screen take the colors of the file.", OpenFile);
             top.Items.Add(file);
+            var aseprite = new ToolStripDropDownButton("Aseprite") { DisplayStyle = ToolStripItemDisplayStyle.Text, ToolTipText = "Draws in Aseprite. Each time you save there, it changes here too." };
+            Action<string, string, Action> addTo = (text, tip, act) => aseprite.DropDownItems.Add(new ToolStripMenuItem(text, null, (s, e) => Try(act)) { ToolTipText = tip });
+            addTo("Open this sheet in Aseprite", "All pictures that you see above. Save it there with Ctrl + S and it changes here.", () => OpenAseprite(false));
+            addTo("Open the picked picture in Aseprite", "Only the one that you are drawing on", () => OpenAseprite(true));
+            openPicked = (ToolStripMenuItem)aseprite.DropDownItems[1];
+            aseprite.DropDownItems.Add(new ToolStripSeparator());
+            addTo("Where is Aseprite...", "Picks the program, if the wrong one opens or none was found", () => main.AskAseprite());
+            top.Items.Add(aseprite);
             if (!large) Button(top, "Larger", "Opens this in a window of its own, with more room to draw", main.OpenSpriteWindow).Alignment = ToolStripItemAlignment.Right;
 
             play = Button(top, "Play", "Plays the movement as the game does, with what you have drawn", () => { play.Checked = !play.Checked; Roll(); });
@@ -264,6 +272,7 @@ namespace MinishMaker.UI
             note.Text = (others == 0 ? "" : others == 1 ? "Part of this drawing is in 1 other frame too, and changes there. " : "Parts of this drawing are in " + others + " other frames too, and change there. ") + sheet.Note;
             tips.SetToolTip(note, note.Text);
             back.Enabled = own;
+            openPicked.Text = "Open \"" + sprite.Name + "\" in Aseprite";
             savePicked.Text = "Save \"" + sprite.Name + "\"...";
             FitSheet();
             FitCanvas();
@@ -631,17 +640,31 @@ namespace MinishMaker.UI
                 if (f.ShowDialog(FindForm()) == DialogResult.OK) Take(f.FileName);
         }
 
+        void OpenAseprite(bool one)
+        {
+            if (sprite != null && game != null) main.OpenInAseprite(sheet, sprite, one, game);
+        }
+
+        internal bool Drawing { get { return stroke; } }
+
         public void Take(string path)
+        {
+            using (var b = new Bitmap(path)) main.Tell(Take(b, sheet, sprite, game, s => true));
+        }
+
+        /// <summary>Takes pictures from a file with this sheet, or with the picked picture alone, and says what came of it. With "only", just some of them.</summary>
+        internal string Take(Bitmap b, SpriteSheet sheet, Sprite sprite, byte[] game, Func<Sprite, bool> only)
         {
             Dictionary<Sprite, string> found;
             int outside, clash = 0;
             string joined;
-            using (var b = new Bitmap(path)) found = Sprites.FromFile(b, sheet, sprite, main.SpriteWorld, game, out outside, out joined);
+            found = Sprites.FromFile(b, sheet, sprite, main.SpriteWorld, game, out outside, out joined);
             if (found == null)
-                throw new InvalidOperationException("The size of this picture doesn't fit. The sheet \"" + sheet.Name + "\" is " + sheet.W + " x " + sheet.H + " pixels, and \"" + sprite.Name + "\" is " + sprite.W + " x " + sprite.H + "." + (sheet.Figure == null || sheet.Figure.Moves.Count == 0 ? "" : " If you saved the frames of one movement, pick that movement first."));
+                throw new InvalidOperationException("The size of this picture doesn't fit. The sheet \"" + sheet.Name + "\" is " + sheet.W + " x " + sheet.H + " pixels" + (sprite == null ? "" : ", and \"" + sprite.Name + "\" is " + sprite.W + " x " + sprite.H) + "." + (sheet.Figure == null || sheet.Figure.Moves.Count == 0 ? "" : " If you saved the frames of one movement, pick that movement first."));
+            foreach (var s in found.Keys.Where(s => !only(s)).ToList()) found.Remove(s);
             if (found.Count > 0) main.EditSprites("sprites from a file", w => clash = Sprites.SetAll(found, w, game));
-            main.Tell(found.Count == 0 ? "Nothing looks different in this file." : (found.Count == 1 ? "\"" + found.Keys.First().Name + "\" was" : found.Count + " pictures were") + " taken from the file. Undo puts everything back." + (clash == 0 ? "" : " Frames that share a drawing had it different in " + clash + " pixels; the last frame won.")
-                + (outside == 0 ? "" : " " + outside + " pixels were left out, because the game has no room there (the darker parts of a frame).") + joined + (found.Keys.Any(WholePictures.Is) ? " " + WholePictures.Crowded(main.SpriteWorld, game) : ""));
+            return found.Count == 0 ? "Nothing looks different in this file." : (found.Count == 1 ? "\"" + found.Keys.First().Name + "\" was" : found.Count + " pictures were") + " taken from the file. Undo puts everything back." + (clash == 0 ? "" : " Frames that share a drawing had it different in " + clash + " pixels; the last frame won.")
+                + (outside == 0 ? "" : " " + outside + " pixels were left out, because the game has no room there (the darker parts of a frame).") + joined + (found.Keys.Any(WholePictures.Is) ? " " + WholePictures.Crowded(main.SpriteWorld, game) : "");
         }
 
         // ---- painting

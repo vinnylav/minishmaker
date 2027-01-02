@@ -375,7 +375,7 @@ namespace MinishMaker.Core
             return Enumerable.Range(0, p.Length).All(i => (p[i] == '0') == (q[i] == '0') && (p[i] == '0' || x[Value(p[i])] == y[Value(q[i])]));
         }
 
-        static int[] Read(Bitmap file)
+        internal static int[] Read(Bitmap file)
         {
             var px = new int[file.Width * file.Height];
             var d = file.LockBits(new Rectangle(0, 0, file.Width, file.Height), System.Drawing.Imaging.ImageLockMode.ReadOnly, System.Drawing.Imaging.PixelFormat.Format32bppArgb);

@@ -26,6 +26,28 @@ static class LookTest
 
     static IEnumerable<Control> All(Control c) { return new[] { c }.Concat(c.Controls.Cast<Control>().Where(k => k.Visible).SelectMany(All)); }
 
+    /// <summary>Aseprite from Steam, on another drive. The settings of Windows are only changed on GitHub.</summary>
+    static void FindsAseprite()
+    {
+        var aseprite = typeof(MainWindow).Assembly.GetType("MinishMaker.UI.Aseprite");
+        Func<string> find = () => (string)aseprite.GetMethod("Find", Any).Invoke(null, null);
+        Console.WriteLine("  Aseprite here: " + (find() ?? "none"));
+        var folder = Path.Combine(Path.GetTempPath(), "steam-" + Guid.NewGuid().ToString("N"));
+        var games = Path.Combine(folder, "other drive");
+        var exe = Path.Combine(games, "steamapps", "common", "Aseprite", "Aseprite.exe");
+        Directory.CreateDirectory(Path.Combine(folder, "steamapps"));
+        Directory.CreateDirectory(Path.GetDirectoryName(exe));
+        File.WriteAllText(exe, "");
+        File.WriteAllText(Path.Combine(folder, "steamapps", "libraryfolders.vdf"), "\"libraryfolders\"\n{\n\t\"1\"\n\t{\n\t\t\"path\"\t\t\"" + games.Replace(@"\", @"\\") + "\"\n\t\t\"label\"\t\t\"\"\n\t}\n}\n");
+        Say("Aseprite is found in another of Steam's folders", ((IEnumerable<string>)aseprite.GetMethod("InSteam", Any).Invoke(null, new object[] { folder })).Any(f => File.Exists(f)));
+        if (Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true")
+        {
+            Microsoft.Win32.Registry.SetValue(@"HKEY_CURRENT_USER\Software\Valve\Steam", "SteamPath", folder.Replace('\\', '/'));
+            Say("and through the settings of Windows: " + find(), find() != null);
+        }
+        Directory.Delete(folder, true);
+    }
+
     /// <summary>Everything that shows has room for its words.</summary>
     static void Fits(string name)
     {
@@ -234,6 +256,7 @@ static class LookTest
         var tabs = (List<ToolStrip>)Get(main, "sideTabs");
         Say("seven tabs on the right", tabs.All(t => t.Items.Count == 7 && t.Items.Cast<ToolStripItem>().All(i => !i.IsOnOverflow)));
         Say("and none is cut off", tabs.Where(t => t.Visible).All(t => t.Items.Cast<ToolStripItem>().All(i => i.Bounds.Right <= t.Width && i.Bounds.Bottom <= t.Height)));
+        FindsAseprite();
         ((Control)Get(main, "tilePanel")).Visible = false; // the Things tab, as when a room is open
         ((Control)Get(main, "detailPanel")).Visible = true;
         Call(main, "ShowThingList", true);

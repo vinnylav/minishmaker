@@ -191,7 +191,7 @@ namespace MinishMaker.UI
             if (File.Exists(picked)) return picked;
             var usual = new[] { Environment.GetEnvironmentVariable("ProgramW6432"), Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86) }
                 .Where(f => !string.IsNullOrEmpty(f)).Select(f => Path.Combine(f, "mGBA", "mGBA.exe"));
-            return new[] { OpensGames() }.Concat(usual).FirstOrDefault(File.Exists);
+            return new[] { OpensFiles(".gba") }.Concat(usual).FirstOrDefault(File.Exists);
         }
 
         string AskEmulator()
@@ -210,14 +210,14 @@ namespace MinishMaker.UI
         [DllImport("shlwapi.dll", CharSet = CharSet.Unicode)]
         static extern int AssocQueryString(int flags, int what, string of, string verb, StringBuilder answer, ref int size);
 
-        /// <summary>The program that Windows opens .gba files with, or null.</summary>
-        static string OpensGames()
+        /// <summary>The program that Windows opens such files with, or null.</summary>
+        internal static string OpensFiles(string ending)
         {
             if (Environment.OSVersion.Platform != PlatformID.Win32NT) return null;
             const int ignoreUnknown = 0x400, executable = 2;
             int size = 1024;
             var answer = new StringBuilder(size);
-            if (AssocQueryString(ignoreUnknown, executable, ".gba", null, answer, ref size) != 0) return null;
+            if (AssocQueryString(ignoreUnknown, executable, ending, null, answer, ref size) != 0) return null;
             var program = answer.ToString();
             // Without a program of its own, Windows names the window that asks for one. This editor can't play either.
             var not = new[] { "openwith", "rundll32", "explorer", "minishmaker" };
