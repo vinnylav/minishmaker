@@ -10,7 +10,7 @@ namespace MinishMaker.Core
     public enum Can
     {
         None = 0, Climb = 1, Sword = 2, Stick = 4, Bombs = 8, Bow = 16, Boomerang = 32, GustJar = 64, Glider = 128, Lantern = 256, Cane = 512,
-        MoleMitts = 1024, Boots = 2048, Flippers = 4096, Bracelets = 8192, RockBreaker = 16384, Shield = 32768, Copies = 65536, Ocarina = 131072, HushBell = 262144, RimeLily = 524288, Lodestone = 1048576, All = 2097151
+        MoleMitts = 1024, Boots = 2048, Flippers = 4096, Bracelets = 8192, RockBreaker = 16384, Shield = 32768, Copies = 65536, Ocarina = 131072, HushBell = 262144, RimeLily = 524288, Lodestone = 1048576, Mirror = 2097152, All = 4194303
     }
 
     /// <summary>The ground of one room, as far as walking goes.</summary>
@@ -477,7 +477,7 @@ namespace MinishMaker.Core
                             targets.Add(new Target { R = r, X = t.X, Y = t.Y, Near = 2, Name = q.Name, Sets = q.Sets, When = q.When, Scene = q.Scene, NeedsToo = Can.HushBell, NeedsOne = hits, Report = Yes(s["heavy"]) && !metal.Contains(t.Room) });
                             if (Yes(s["heavy"])) continue;
                         }
-                        else if (Yes(s["heavy"])) q.NeedsOne = Can.Copies;
+                        else if (Yes(s["heavy"])) q.NeedsOne = Can.Copies | Can.Mirror;
                         break;
                     case "lever":
                         q.Near = 2;
@@ -521,7 +521,7 @@ namespace MinishMaker.Core
                         q.W = Math.Min(4, Size(s["w"]));
                         q.H = Math.Min(4, Size(s["h"]));
                         q.Near = 2;
-                        if (Size(s["links"]) > 1) q.NeedsOne = Can.Copies;
+                        if (Size(s["links"]) > 1) q.NeedsOne = Size(s["links"]) == 2 ? Can.Copies | Can.Mirror : Can.Copies;
                         break;
                     case "minecart": Rails(rooms[r], t); continue;
                     case "platform": Bridge(rooms[r], t); continue;
@@ -742,10 +742,10 @@ namespace MinishMaker.Core
         {
             { "hat", Can.Climb }, { "sword", Can.Sword }, { "white-sword-1", Can.Sword | Can.Copies }, { "white-sword-2", Can.Sword | Can.Copies }, { "four-sword", Can.Sword | Can.Copies }, { "stick", Can.Stick }, { "bombs", Can.Bombs }, { "bow", Can.Bow }, { "boomerang", Can.Boomerang }, { "gust-jar", Can.GustJar },
             { "glider", Can.Glider }, { "lantern", Can.Lantern }, { "cane", Can.Cane }, { "mole-mitts", Can.MoleMitts }, { "boots", Can.Boots }, { "flippers", Can.Flippers },
-            { "bracelets", Can.Bracelets }, { "rock-breaker", Can.RockBreaker }, { "shield", Can.Shield }, { "ocarina", Can.Ocarina }, { "hush-bell", Can.HushBell }, { "rime-lily", Can.RimeLily }, { "lodestone", Can.Lodestone }
+            { "bracelets", Can.Bracelets }, { "rock-breaker", Can.RockBreaker }, { "shield", Can.Shield }, { "ocarina", Can.Ocarina }, { "hush-bell", Can.HushBell }, { "rime-lily", Can.RimeLily }, { "lodestone", Can.Lodestone }, { "mirror", Can.Mirror }
         };
 
-        static readonly Can[] Single = Enumerable.Range(0, 21).Select(n => (Can)(1 << n)).ToArray();
+        static readonly Can[] Single = Enumerable.Range(0, 22).Select(n => (Can)(1 << n)).ToArray();
 
         static readonly HashSet<string> Pickups = new HashSet<string> { "rupee-1", "rupee-5", "rupee-20", "rupee-50", "rupee-100", "rupee-200", "heart-piece", "heart-container", "breath-seed", "small-key", "big-key", "dungeon-map", "compass",
             "bottle", "bomb-bag", "quiver", "wallet", "fairy", "fairy-fountain" };
@@ -766,6 +766,7 @@ namespace MinishMaker.Core
                 case Can.HushBell: return "Stop";
                 case Can.RimeLily: return "Chill";
                 case Can.Lodestone: return "the Magnet";
+                case Can.Mirror: return "the Mirror";
                 case Can.Glider: return "the Windcap";
                 case Can.Boots: return "the Pegasus boots";
                 case Can.Bracelets: return "the power bracelets";

@@ -59,6 +59,7 @@ This is a custom fork of [Minish Maker 0.6.1a](https://github.com/minishmaker/mi
 - Drift stones, which Link stills with Stop, hits, and sends flying
 - Chill, which freezes deep water into blocks of ice for Link to walk on
 - The Magnet, which moves everything you tick as "Magnetable": metal slabs, blocks and chests, signs, torches, and whole pieces of your drawing such as a tree. It also pulls in enemies and pots, and shoots them out
+- The Mirror, which makes a copy of Link that walks the other way round, with its own walls and holes. It strikes, shoots, presses floor buttons and pushes blocks
 - Hot and cold rooms, where water, ice, lava and fire change how warm Link is, and food or clothes protect him
 - Breath Seeds, which give Link more stamina
 - Rain that makes walls slippery and puts out fires, snow, and heat waves
