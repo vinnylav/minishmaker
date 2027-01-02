@@ -94,6 +94,10 @@ namespace MinishMaker.UI
                 button(stepBar, "Copy", "Puts a second one after it", CopyStep), button(stepBar, "Remove", "", RemoveStep)
             };
             needScene = needScene.Concat(new ToolStripItem[] { add }).ToArray();
+            var clothes = new ToolStripDropDownButton("Link's clothes") { DisplayStyle = ToolStripItemDisplayStyle.Text, ToolTipText = "What Link wears in a cutscene, at the start and once he finds his hat" };
+            clothes.DropDownItems.Add("-"); // or it would not open the first time
+            clothes.DropDownOpening += (s, e) => FillClothes(clothes.DropDownItems);
+            sceneBar.Items.Add(clothes);
             scenes.Controls.Add(stepList);
             scenes.Controls.Add(new Splitter { Dock = DockStyle.Bottom, Height = 5, MinSize = 80, MinExtra = 60 });
             scenes.Controls.Add(stepFields);
@@ -256,6 +260,29 @@ namespace MinishMaker.UI
             else if (step == null) stepFields.Fill(scene.Set["start"] == "game" ? StoryFields.Opening().Concat(StartHere()) : StoryFields.Start, scene.Set);
             else stepFields.Fill(StoryFields.OfStep(step.What, WhoIsHere(), ScenesHere()).Concat(step.What == "item" ? SpotFields(step.Set) : step.What == "clothes" ? new[] { OutfitButton() } : new Field[0]), step.Set);
             mapGridBox.Invalidate();
+        }
+
+        /// <summary>All that puts an outfit on Link, in one menu.</summary>
+        void FillClothes(ToolStripItemCollection items)
+        {
+            items.Clear();
+            Action<string, string, bool, Action> add = (text, tip, on, act) => items.Add(new ToolStripMenuItem(text, null, (s, e) => TryPlace(act)) { ToolTipText = tip, Enabled = on });
+            Action<string, string, string, bool, Action<WorldLayout, string>> pick = (text, name, now, hat, set) =>
+            {
+                var menu = new ToolStripMenuItem(text);
+                foreach (var o in StoryFields.OutfitNames(hat))
+                {
+                    var key = o.Key;
+                    menu.DropDownItems.Add(new ToolStripMenuItem(o.Value, null, (s, e) => TryPlace(() => EditDetails(name, w => set(w, key)))) { Checked = key == now });
+                }
+                items.Add(menu);
+            };
+            add("Change them in this cutscene", "Adds the step \"Change Link's outfit\" after the one that is picked", DetailScene != null, () => AddStep("clothes"));
+            pick("At the start of the game", "start outfit", World.StartOutfit, false, (w, key) => w.StartOutfit = key);
+            pick("Once he finds his hat", "outfit with the hat", World.CapOutfit, true, (w, key) => w.CapOutfit = key);
+            items.Add(new ToolStripSeparator());
+            add("Make or draw outfits...", "", true, () => { PickSide(SpritePage); spritePanel.ShowOutfits(); });
+            items.Add(new ToolStripMenuItem("Link has no hat until he finds it on the map. That needs no outfit.") { Enabled = false });
         }
 
         Field OutfitButton() { return Field.Button("Make or draw outfits...", () => { PickSide(SpritePage); spritePanel.ShowOutfits(); }); }

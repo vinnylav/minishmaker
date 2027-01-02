@@ -24,7 +24,7 @@ namespace MinishMaker.Core
     public static class Outfits
     {
         public const int Hat = 0x8000, Keep = 0xFFFF;
-        const string HatKey = "hat-glider-";
+        const string HatKey = "hat-glider-", ChuteKey = "chute-";
 
         /// <summary>The number of the outfit that the Sprites tab shows and draws on, or 0 for his own.</summary>
         public static int Shown;
@@ -83,7 +83,7 @@ namespace MinishMaker.Core
         internal static Color[] HatColors(Sprite s, WorldLayout world, byte[] game)
         {
             var o = On(world);
-            return o == null || o.Colors == null ? null : Shades(HatColors(o, Read(s.Colors, game)));
+            return o == null || o.Colors == null ? null : Shades(s.Key.StartsWith(ChuteKey, StringComparison.Ordinal) ? o.Colors : HatColors(o, Read(s.Colors, game)));
         }
 
         /// <summary>Gives one color of an outfit, or several. Link's own are where the game keeps them.</summary>
@@ -104,32 +104,40 @@ namespace MinishMaker.Core
 
         // ---- the parachute, a sheet of its own
 
-        public static bool IsHat(Sprite s) { return s.Figure == null && s.Key.StartsWith(HatKey, StringComparison.Ordinal) && s.W == 64 && s.H == 32; }
-        static int FirstOf(Sprite s) { return Hat + int.Parse(s.Key.Substring(HatKey.Length), CultureInfo.InvariantCulture) * 32; }
+        /// <summary>The parachute: pictures of the original chute, which are among Link's own, or the drawn hat, which is apart.</summary>
+        public static bool IsHat(Sprite s) { return s.Figure == null && (s.Key.StartsWith(ChuteKey, StringComparison.Ordinal) || s.Key.StartsWith(HatKey, StringComparison.Ordinal) && s.W == 64 && s.H == 32); }
 
-        static string Tile(string pixels, int tile) { return string.Concat(Enumerable.Range(0, 8).Select(y => pixels.Substring((tile / 8 * 8 + y) * 64 + tile % 8 * 8, 8))); }
+        /// <summary>The 8x8 tiles of such a picture: the number that an outfit has them under, and where they are in the picture, in tiles.</summary>
+        static IEnumerable<int[]> Parts(Sprite s)
+        {
+            if (s.Key.StartsWith(ChuteKey, StringComparison.Ordinal))
+                return s.Pieces.SelectMany(p => Enumerable.Range(0, p[2] * p[3]).Select(t => new[] { (p[4] - Figures.Start("link")) / 32 + t, p[0] + t % p[2], p[1] + t / p[2] }));
+            int first = Hat + int.Parse(s.Key.Substring(HatKey.Length), CultureInfo.InvariantCulture) * 32;
+            return Enumerable.Range(0, 32).Select(t => new[] { first + t, t % 8, t / 8 });
+        }
 
-        internal static bool HatChanged(Sprite s, Outfit o) { return Enumerable.Range(FirstOf(s), 32).Any(o.Tiles.ContainsKey); }
+        static string Tile(Sprite s, string pixels, int[] part) { return string.Concat(Enumerable.Range(0, 8).Select(y => pixels.Substring((part[2] * 8 + y) * s.W + part[1] * 8, 8))); }
+
+        internal static bool HatChanged(Sprite s, Outfit o) { return Parts(s).Any(p => o.Tiles.ContainsKey(p[0])); }
 
         /// <summary>The picture in an outfit, over what it is without one.</summary>
         internal static string HatPixels(Sprite s, Outfit o, string plain)
         {
-            if (!HatChanged(s, o)) return plain;
             var px = plain.ToCharArray();
-            for (int t = 0; t < 32; t++)
+            foreach (var p in Parts(s))
             {
                 string own;
-                if (o.Tiles.TryGetValue(FirstOf(s) + t, out own))
-                    for (int i = 0; i < 64; i++) px[(t / 8 * 8 + i / 8) * 64 + t % 8 * 8 + i % 8] = own[i];
+                if (o.Tiles.TryGetValue(p[0], out own))
+                    for (int i = 0; i < 64; i++) px[(p[2] * 8 + i / 8) * s.W + p[1] * 8 + i % 8] = own[i];
             }
             return new string(px);
         }
 
         internal static void SetHat(Sprite s, Outfit o, string pixels, string plain)
         {
-            for (int t = 0; t < 32; t++)
-                if (pixels == null || Tile(pixels, t) == Tile(plain, t)) o.Tiles.Remove(FirstOf(s) + t);
-                else o.Tiles[FirstOf(s) + t] = Tile(pixels, t).ToUpperInvariant();
+            foreach (var p in Parts(s))
+                if (pixels == null || Tile(s, pixels, p) == Tile(s, plain, p)) o.Tiles.Remove(p[0]);
+                else o.Tiles[p[0]] = Tile(s, pixels, p).ToUpperInvariant();
         }
 
         // ---- the world and the game
