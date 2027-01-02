@@ -275,6 +275,22 @@ static class PlayTest
         Walk("a metal chest across a gap");
         New(); Room("01-00", 0, 0, "#########/#S..~~~~#/#...~~c~#/#########", "c=metal|shape=chest|item=boomerang");
         Walk("one in a lake without the Magnet", "the boomerang*the Magnet", "something metal*never gets the Magnet");
+        New(); Room("01-00", 0, 0, "#########/#Sa.p.h.#/#########", "a=lodestone", "p=magnet-tiles|shape=block", "h=heart-piece");
+        Walk("a drawn boulder that the Magnet lifts away");
+        New(); Room("01-00", 0, 0, "#########/#S..p.h.#/#########", "p=magnet-tiles|shape=block", "h=heart-piece");
+        Walk("the same without the Magnet", "heart-piece*the Magnet", "something for the Magnet*never gets the Magnet");
+        New(); Room("01-00", 0, 0, "#########/#Sab.oo../#########", "a=lodestone", "b=magnet-tiles|w=2"); Room("02-00", 9, 0, "###/..#/###");
+        Walk("a drawn bridge that is moved over a gap");
+        New(); Room("01-00", 0, 0, "#########/#Sa.p.h.#/#########", "a=lodestone", "p=sign|magnet=1", "h=heart-piece");
+        Walk("a magnetable sign in the way");
+        New(); Room("01-00", 0, 0, "#########/#Sa.p.h.#/#########", "a=lodestone", "p=sign", "h=heart-piece");
+        Walk("a plain sign in the way", "heart-piece*nothing leads there");
+        New(); Room("01-00", 0, 0, "########/#S.ab.d#/#..t.#c#/########", "a=lodestone", "t=torch|magnet=1", "b=button|heavy=1|sets=x", "d=door|when=x", "c=heart-piece");
+        Walk("a heavy button that a magnetable torch holds down");
+        New(); Room("01-00", 0, 0, "#########/#Sa.ooh.#/#...ooo.#/#########", "a=lodestone", "h=small-key");
+        Walk("a key that comes to the Magnet over a gap");
+        New(); Room("01-00", 0, 0, "#########/#Sa.ooh.#/#...ooo.#/#########", "a=lodestone", "h=small-key|magnet=0");
+        Walk("one that the Magnet leaves alone", "small key*the Windcap");
 
         // puzzle pieces
         New(); Room("01-00", 0, 0, "########/#S.l.da#/#...r..#/########", "a=bow", "l=lever|sets=x", "r=rule|in1=x|sets=y", "d=door|when=y");

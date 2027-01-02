@@ -133,7 +133,7 @@ namespace MinishMaker.UI
                 mark.Duplicate = to =>
                 {
                     if (board.ThingAt(area, room, to) != null) throw new InvalidOperationException("Something else is already on that tile.");
-                    if (!Thing.IsStory(thing.Name)) { board.PutThing(area, room, to, Thing.Find(thing.Name), thing.Set["there"], thing.Set["phase"]); return; }
+                    if (!Thing.IsStory(thing.Name)) { board.PutThing(area, room, to, Thing.Find(thing.Name), thing.Set["there"], thing.Set["phase"], thing.Set); return; }
                     // A character gets a new name, because cutscenes call them by it.
                     board.PutStory(area, room, to, thing.Name, s =>
                     {
@@ -163,7 +163,8 @@ namespace MinishMaker.UI
                 mark.Fields.AddRange(SpotFields(thing.Set));
                 mark.Values[ItemSpots.Never] = thing.Set[ItemSpots.Never];
             }
-            mark.Change = (key, value) => { if (key == ItemSpots.Never || key == "sets") EditDetails(key + " " + thing.X + "," + thing.Y, w => thing.Set[key] = value); else board.PutThing(area, room, new Point(thing.X, thing.Y), Thing.Find(key == "kind" ? value : thing.Name), key == "there" ? value : thing.Set["there"], key == "phase" ? value : thing.Set["phase"]); };
+            AddMagnet(mark, thing.Name, thing.Set);
+            mark.Change = (key, value) => { if (key == Magnet.Moved) EditDetails(key + " " + thing.X + "," + thing.Y, w => thing.Set[key] = Magnet.SettingFor(thing.Name, value == "1")); else if (key == ItemSpots.Never || key == "sets" || key == Magnet.Sparkle) EditDetails(key + " " + thing.X + "," + thing.Y, w => thing.Set[key] = value); else board.PutThing(area, room, new Point(thing.X, thing.Y), Thing.Find(key == "kind" ? value : thing.Name), key == "there" ? value : thing.Set["there"], key == "phase" ? value : thing.Set["phase"]); };
             return mark;
         }
 
@@ -276,8 +277,22 @@ namespace MinishMaker.UI
                 mark.Fields.AddRange(SpotFields(now == null ? new WorldLayout.Settings() : now));
                 mark.Values[ItemSpots.Never] = now == null ? "" : now[ItemSpots.Never];
             }
+            if (isIn && o.Kind == 'O')
+            {
+                var now = set ?? new WorldLayout.Settings();
+                bool usual = Magnet.OriginalIsUsual(o.Data.objectId, o.Data.d1item);
+                if (Magnet.OriginalCanMove(o.Data.objectId))
+                {
+                    mark.Fields.Add(Field.Tick(Magnet.Moved, "Magnetable", AboutMagnet));
+                    mark.Values[Magnet.Moved] = now[Magnet.Moved] == "1" || (usual && now[Magnet.Moved] != "0") ? "1" : "";
+                }
+                mark.Fields.Add(Field.Tick(Magnet.Sparkle, "Always sparkles", StoryFields.AboutSparkle));
+                mark.Values[Magnet.Sparkle] = now[Magnet.Sparkle];
+            }
             mark.Change = (key, value) =>
             {
+                if (key == Magnet.Moved) { edit(key, s => s[key] = (value == "1") == Magnet.OriginalIsUsual(o.Data.objectId, o.Data.d1item) ? "" : value == "1" ? "1" : "0"); return; }
+                if (key == Magnet.Sparkle) { edit(key, s => s[key] = value); return; }
                 if (key == ItemSpots.Never || key == "sets") { edit(key, s => s[key] = value); return; }
                 if (key == "in") { put(value == "1"); return; }
                 if (key == "camera") { edit("camera", s => s["camera"] = value); return; }

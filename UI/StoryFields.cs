@@ -27,6 +27,7 @@ namespace MinishMaker.UI
 
         /// <summary>The shapes of a metal thing. An empty setting is the first one.</summary>
         public static readonly KeyValuePair<string, string>[] Metals = Field.Pairs("slab", "Metal slab", "block", "Metal block", "chest", "Metal chest");
+        public static readonly KeyValuePair<string, string>[] PieceShapes = Field.Pairs("flat", "Flat piece to walk on, like a bridge", "block", "Block in the way, like a boulder");
         public static KeyValuePair<string, string> MetalOf(WorldLayout.Settings set) { return Metals.Concat(Metals.Take(1)).First(m => m.Key == set["shape"] || set["shape"] == ""); }
 
         static KeyValuePair<string, string>[] Skills(string before)
@@ -53,6 +54,7 @@ namespace MinishMaker.UI
         static readonly KeyValuePair<string, string>[] Speeds = Field.Pairs("slow", "Slow", "normal", "Normal", "fast", "Fast");
         static readonly KeyValuePair<string, string>[] CameraSpeeds = Field.Pairs("slow", "Slow", "normal", "Normal", "fast", "Fast", "instant", "At once");
 
+        public const string AboutSparkle = "Without this, it only sparkles while the Magnet can move it and Link has the Magnet on A, B or L.";
         const string AboutSignals = "A signal is a name you make up, such as \"bridge open\". It is off until something turns it on. The game remembers it, in every room. The signals \"day\", \"night\", \"dusk\" and \"dawn\" are on at that time, and turning one on makes it that time.";
         const string AboutWords = "Long lines fold by themselves. {Link} is the player's name, and {red} and {white} change the color.";
 
@@ -284,6 +286,16 @@ namespace MinishMaker.UI
                         Field.Pick("far", "Each hit sends it", Field.Pairs("1", "1 tile", "2", "2 tiles", "3", "3 tiles", "4", "4 tiles"), "2"),
                         Field.Note("It flies over holes, water and lava, and stops at walls. It hurts enemies, throws levers and switches, breaks pots, and holds floor buttons down. If it falls in, or Link comes back to the room, it is where you put it again."), There, When, Unless
                     };
+                case Magnet.Tiles:
+                    return new List<Field>
+                    {
+                        Field.Note("The tiles that are drawn here lift off the map as one piece when Link uses the Magnet. He can put them down somewhere else in the room, and they are back when he returns. Moving this mark does not move the drawing."),
+                        Field.Pick("shape", "It is a", PieceShapes, "flat"),
+                        Field.Number("w", "Tiles wide", 1, Magnet.MostSide), Field.Number("h", "Tiles high", 1, Magnet.MostSide, "", "Up to " + Magnet.MostTiles + " tiles in all."),
+                        Field.Note(set["shape"] == "block" ? "It is in the way, and holds floor buttons down." : "Link walks on it. Over water or a hole it is a bridge."),
+                        Field.Note(set["leaves"] == "" ? "Left behind: the ground that is most common around it." : "Left behind: ground tile " + set["leaves"] + "."),
+                        Field.Tick(Magnet.Sparkle, "Always sparkles", AboutSparkle), There, When, Unless
+                    };
                 case "metal":
                     var metal = MetalOf(set).Key;
                     return new[]
@@ -294,7 +306,7 @@ namespace MinishMaker.UI
                             : "It opens once it stands on dry ground. Put it in a lake and Link has to drag it out first. It stays empty once he has opened it. It holds floor buttons down too."),
                         metal == "chest" ? Field.Pick("item", "Holds", Items.Skip(1).Concat(QuestFields.Carried).ToArray(), "rupee-20") : Field.Number("w", "Tiles wide", 1, 4),
                         metal == "chest" ? Turns(Opens) : Field.Number("h", "Tiles high", 1, 4),
-                        Field.Note("What falls into a hole or lava, or is left behind when Link leaves the room, is where you put it again."), There, When, Unless
+                        Field.Note("What falls into a hole or lava, or is left behind when Link leaves the room, is where you put it again."), Field.Tick(Magnet.Sparkle, "Always sparkles", AboutSparkle), There, When, Unless
                     }.Where(f => f != null).ToList();
                 case "lever":
                     return new List<Field> { Turns("Hitting it turns this signal on, and off again"), Fresh, Field.Note("Link hits it with his sword, an arrow or the boomerang."), There, When, Unless };

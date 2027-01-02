@@ -19,7 +19,7 @@ namespace MinishMaker.Core
             { "fairy", 8 }, { "fairy-fountain", 8 }, { "great-fairy", 9 }, { "shrink", 10 }, { "for-sale", 40 }, { "cook-pot", 42 },
             { "kinstone", 50 }, { "crest", 53 }, { "light", 70 }, { "warmth", 71 }, // and 51 and 52, which people bring along
             { "teacher", 60 }, { "figurine", 61 }, { "gallery", 62 }, { "figurine-machine", 63 }, { "game", 64 }, { "game-piece", 65 },
-            { "block", 11 }, { "lever", 12 }, { "pull-lever", 13 }, { "torch", 14 }, { "eye", 15 }, { "clone", 16 }, { "minecart", 17 }, { "platform", 18 }, { "rule", 19 }, { "boss", 20 }, { "drift-stone", 21 }, { "metal", 22 },
+            { "block", 11 }, { "lever", 12 }, { "pull-lever", 13 }, { "torch", 14 }, { "eye", 15 }, { "clone", 16 }, { "minecart", 17 }, { "platform", 18 }, { "rule", 19 }, { "boss", 20 }, { "drift-stone", 21 }, { "metal", 22 }, { Magnet.Tiles, 23 },
         };
         /// <summary>These have a look, and cutscenes can name them.</summary>
         public static readonly string[] People = { "person", "teacher", "game" };
@@ -38,6 +38,7 @@ namespace MinishMaker.Core
             Fades = new Dictionary<string, int> { { "black", 0 }, { "white", 1 }, { "from-black", 2 }, { "from-white", 3 } },
             Rules = new Dictionary<string, int> { { "all", 0 }, { "any", 1 }, { "order", 2 }, { "not", 3 }, { "timer", 4 } },
             Metals = new Dictionary<string, int> { { "slab", 0 }, { "block", 1 }, { "chest", 2 } },
+            PieceShapes = new Dictionary<string, int> { { "flat", 0 }, { "block", 1 } },
             BossSizes = new Dictionary<string, int> { { "normal", 0 }, { "large", 1 }, { "huge", 2 } },
             BossHealth = new Dictionary<string, int> { { "weak", 6 }, { "normal", 12 }, { "strong", 24 }, { "mighty", 48 } }, // in fours
             Trips = new Dictionary<string, int> { { "back", 0 }, { "around", 1 }, { "once", 2 } },
@@ -484,6 +485,17 @@ namespace MinishMaker.Core
                         px = x * 16 + w * 8;
                         py = y * 16 + h * 8;
                         break;
+                    case Magnet.Tiles:
+                        look = Look(PieceShapes, o["shape"], 0);
+                        item = 0;
+                        w = Clamp(Number(o["w"], 1), 1, Magnet.MostSide);
+                        h = Clamp(Number(o["h"], 1), 1, Magnet.MostSide);
+                        px = x * 16 + w * 8;
+                        py = y * 16 + h * 8;
+                        a = Clamp(Number(o["leaves"], -1), -1, 0x7FE) + 1;
+                        b = 0;
+                        if (w * h > Magnet.MostTiles || !Inside(key, x + w - 1, y + h - 1)) { Note(where, "the Magnet can't lift a piece that large (up to " + Magnet.MostTiles + " tiles), so it stays part of the map"); kind = 0; }
+                        break;
                     case "lever":
                     case "pull-lever":
                     case "torch":
@@ -625,6 +637,36 @@ namespace MinishMaker.Core
                 if (sets != 0 && r.Item3 != 0) Things.Add(new[] { r.Item1 >> 8, r.Item1 & 0xFF, Taken, 0, r.Item2.X * 16 + 8, r.Item2.Y * 16 + 8, 0, 0, sets, 0, 0, 0, r.Item3, 0, 0, 2, 1, 1, 0, 0, 0 });
             }
             if (Things.Count > WorldFile.MaxThings) throw new InvalidOperationException("There are more than " + WorldFile.MaxThings + " characters, signs, switches, gates, and chests or items with a signal in the world.");
+        }
+
+        const int Tag = 24, TagMoves = 1, TagSparkles = 2, TagStays = 4; // nor is this: what stands there can be moved with the Magnet, or always sparkles
+
+        /// <summary>What the Magnet moves or leaves alone although it is of another kind, and what always sparkles. After everything else, in the order of tools/hack/minishmaker.py.</summary>
+        public void FinishTags()
+        {
+            var count = new Dictionary<int, int>();
+            Action<int, int, int, int, int, WorldLayout.Settings> add = (key, x, y, w, h, o) =>
+            {
+                int look = (o[Magnet.Moved] == "1" ? TagMoves : o[Magnet.Moved] == "0" ? TagStays : 0) | (o[Magnet.Sparkle] == "1" ? TagSparkles : 0), n;
+                if (look == 0 || x < 0 || y < 0 || !Inside(key, x >> 4, y >> 4)) return;
+                count.TryGetValue(key, out n);
+                count[key] = ++n;
+                if (n == Magnet.MostTags + 1) Note(world.NameOf(key), "more than " + Magnet.MostTags + " things are ticked for the Magnet or to sparkle, so the rest are not");
+                if (n <= Magnet.MostTags) Things.Add(new[] { key >> 8, key & 0xFF, Tag, look, x, y, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, w, h, 0, 0, 0 });
+            };
+            foreach (var t in world.Layout.Things)
+            {
+                int w = Clamp(Number(t.Set["w"], 1), 1, 6), h = Clamp(Number(t.Set["h"], 1), 1, 6);
+                add(WorldBuild.KeyOf(t.Room), t.X * 16 + w * 8, t.Y * 16 + h * 8, w, h, t.Set);
+            }
+            foreach (var s in InOrder(world.Layout.Own).Where(s => s.Value["in"] == "1" && (s.Value[Magnet.Moved] != "" || s.Value[Magnet.Sparkle] != "")))
+            {
+                var e = Which(s.Key);
+                if (!world.Rooms.ContainsKey(e[0])) continue;
+                var b = world.OriginalEntity(e[0], e[1], e[2]);
+                add(e[0], Number(s.Value["x"], b[8] | b[9] << 8), Number(s.Value["y"], b[10] | b[11] << 8), 1, 1, s.Value);
+            }
+            if (Things.Count > WorldFile.MaxThings) throw new InvalidOperationException("There are more than " + WorldFile.MaxThings + " characters, signs, switches, gates, and things that are ticked in the world.");
         }
 
         static WorldLayout.Step Step(string what, params string[] set)

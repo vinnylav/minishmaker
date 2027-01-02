@@ -32,12 +32,14 @@ namespace MinishMaker.UI
         /// <summary>What each tile of a layer looks like, to tell which rooms have the same ones.</summary>
         public Dictionary<int, string>[] Looks = { new Dictionary<int, string>(), new Dictionary<int, string>() };
         public byte[] Png; // a small picture for the list
+        /// <summary>Whether the Magnet can lift off what it places, and the shape of that: "flat", "block" or nothing.</summary>
+        public string Magnet = "";
 
         public override string ToString()
         {
             Func<int, string> tiles = l => Tiles[l] == null ? "" : string.Join(",", Tiles[l].Select(t => t.ToString("X")));
             Func<int, string> looks = l => string.Join(",", Looks[l].OrderBy(k => k.Key).Select(k => k.Key.ToString("X") + ":" + k.Value));
-            return string.Join("|", "stamp", Uri.EscapeDataString(Name), Area.ToString("X2"), W, H, tiles(0), tiles(1), looks(0), looks(1), Convert.ToBase64String(Png), RoomIndex < 0 ? "" : RoomIndex.ToString("X2"));
+            return string.Join("|", "stamp", Uri.EscapeDataString(Name), Area.ToString("X2"), W, H, tiles(0), tiles(1), looks(0), looks(1), Convert.ToBase64String(Png), RoomIndex < 0 ? "" : RoomIndex.ToString("X2")) + (Magnet == "" ? "" : "|" + Magnet);
         }
 
         /// <summary>Null if the line is something else, or damaged.</summary>
@@ -50,6 +52,7 @@ namespace MinishMaker.UI
                 Func<string, int> hex = s => int.Parse(s, NumberStyles.HexNumber, CultureInfo.InvariantCulture);
                 var stamp = new Stamp { Name = Uri.UnescapeDataString(p[1]), Area = hex(p[2]), W = int.Parse(p[3], CultureInfo.InvariantCulture), H = int.Parse(p[4], CultureInfo.InvariantCulture), Png = Convert.FromBase64String(p[9]) };
                 if (p.Length > 10 && p[10] != "") stamp.RoomIndex = hex(p[10]);
+                if (p.Length > 11 && StoryFields.PieceShapes.Any(s => s.Key == p[11])) stamp.Magnet = p[11];
                 for (int l = 0; l < 2; l++)
                 {
                     if (p[5 + l] != "") stamp.Tiles[l] = p[5 + l].Split(',').Select(hex).ToArray();
@@ -214,6 +217,7 @@ namespace MinishMaker.UI
             var rename = menu.Items.Add("Rename...", null, (s, e) => AskRenameStamp());
             menu.Items.Add("Copy to my stamps", null, (s, e) => CopyStamp());
             var delete = menu.Items.Add("Delete...", null, (s, e) => AskDeleteStamp());
+            menu.Items.Add("Magnetable...", null, (s, e) => AskStampMagnet());
             menu.Opening += (s, e) => { e.Cancel = PickedStamp == null; rename.Enabled = delete.Enabled = !gameStamps; };
             stampList.MouseDown += (s, e) =>
             {
@@ -320,7 +324,7 @@ namespace MinishMaker.UI
             int left = box.Right + 8, wide = Math.Max(0, r.Right - left - 4);
             const TextFormatFlags Line = TextFormatFlags.Left | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine;
             TextRenderer.DrawText(e.Graphics, stamp.Name, Theme.Bold, new Rectangle(left, r.Y + 10, wide, 18), ink, Line);
-            TextRenderer.DrawText(e.Graphics, stamp.W + " by " + stamp.H + " tiles", Theme.Plain, new Rectangle(left, r.Y + 29, wide, 18), ink, Line);
+            TextRenderer.DrawText(e.Graphics, stamp.W + " by " + stamp.H + " tiles" + (stamp.Magnet == "" ? "" : ", magnetable"), Theme.Plain, new Rectangle(left, r.Y + 29, wide, 18), ink, Line);
             if (strange > 0) TextRenderer.DrawText(e.Graphics, strange + " of " + stamp.Looks.Sum(l => l.Count) + " tiles differ here", Theme.Plain, new Rectangle(left, r.Y + 48, wide, 18), ink, Line);
         }
 
@@ -379,6 +383,7 @@ namespace MinishMaker.UI
             int strange = stampStrangers[stamp], all = stamp.Looks.Sum(l => l.Count);
             statusText.Text = strange > 0 ? strange + " of the " + all + " tiles in \"" + stamp.Name + "\" look different in this room. The preview shows how it comes out."
                 : DependsOnPlace(stamp) ? "This map loads other pictures in each part of it, so \"" + stamp.Name + "\" does not look right everywhere. Move it around: the preview shows how it comes out."
+                : stamp.Magnet != "" ? "Click the map to place \"" + stamp.Name + "\". Each one is a piece that the Magnet lifts. Right-click or Esc puts it down."
                 : "Click the map to place \"" + stamp.Name + "\", as often as you like. Right-click or Esc puts it down.";
             mapGridBox.Invalidate();
         }
