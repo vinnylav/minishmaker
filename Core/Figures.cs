@@ -34,6 +34,7 @@ namespace MinishMaker.Core
     {
         public static readonly List<Figure> All = new List<Figure>();
         static readonly Dictionary<string, int[]> blocks = new Dictionary<string, int[]>(); // where it is, and how many tiles
+        static readonly Dictionary<string, string> first = new Dictionary<string, string>(); // tiles that the original game has different, by BLOCK|TILE
         static int lists, always;
         const int Rom = 0x8000000;
         static readonly int[,][] Sizes =
@@ -49,9 +50,14 @@ namespace MinishMaker.Core
         /// <summary>Where the first tile of a block is.</summary>
         internal static int Start(string block) { return blocks[block][0]; }
 
-        /// <summary>A line of play-base.txt that begins with "block", "lists", "figure" or "move".</summary>
+        /// <summary>A line of play-base.txt that begins with "block", "lists", "figure", "move" or "originaltiles".</summary>
         internal static void Read(string[] p)
         {
+            if (p[0] == "originaltiles")
+            {
+                for (int i = 0; i + 64 <= p[3].Length; i += 64) first[p[1] + "|" + (Number(p[2]) + i / 64)] = p[3].Substring(i, 64);
+                return;
+            }
             if (p[0] == "block") blocks[p[1]] = new[] { Hex(p[2]), Number(p[3]) };
             else if (p[0] == "lists") { lists = Hex(p[1]); always = Hex(p[2]); }
             else if (p[0] == "figure")
@@ -188,6 +194,21 @@ namespace MinishMaker.Core
             var worn = Worn(s.Figure.Block, world);
             if (worn != null) return TilesOf(s).Any(worn.Tiles.ContainsKey);
             return world.Tiles.TryGetValue(s.Figure.Block, out own) && own.Count > 0 && TilesOf(s).Any(own.ContainsKey);
+        }
+
+        /// <summary>See Sprites.Restore.</summary>
+        internal static void Restore(Sprite s, bool original, WorldLayout world, byte[] game)
+        {
+            var block = s.Figure.Block;
+            var worn = Worn(block, world);
+            foreach (int t in TilesOf(s))
+            {
+                string was;
+                if (worn != null) { worn.Tiles.Remove(t); continue; }
+                SortedDictionary<int, string> own;
+                if (!world.Tiles.TryGetValue(block, out own)) world.Tiles[block] = own = new SortedDictionary<int, string>();
+                if (original && first.TryGetValue(block + "|" + t, out was)) own[t] = was; else own.Remove(t);
+            }
         }
 
         /// <summary>How many other frames of the figure show some of the same little pictures.</summary>

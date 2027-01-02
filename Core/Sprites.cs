@@ -53,6 +53,8 @@ namespace MinishMaker.Core
                 Sheets.Add(new SpriteSheet { Key = p[1], Name = p[2], Note = p[3], W = int.Parse(p[4]), H = int.Parse(p[5]) });
                 return;
             }
+            if (p[0] == "original") { first[p[1]] = p[2]; return; }
+            if (p[0] == "added") { added.Add(p[1]); return; }
             bool tiles = p[8] == "tiles";
             var s = new Sprite
             {
@@ -62,6 +64,32 @@ namespace MinishMaker.Core
             };
             s.Sheet.Sprites.Add(s);
             byKey[s.Key] = s;
+        }
+
+        static readonly Dictionary<string, string> first = new Dictionary<string, string>(); // how the original game has it, where the ready-made game differs
+        static readonly HashSet<string> added = new HashSet<string>();
+
+        /// <summary>A picture that the original game doesn't have.</summary>
+        public static bool IsAdded(Sprite s) { return s.Figure == null && added.Contains(s.Key); }
+
+        /// <summary>The pixels that a picture has in the original game, or null if it came like that. Link, enemies and characters are in Figures.cs.</summary>
+        static string First(Sprite s)
+        {
+            string px;
+            if (!first.TryGetValue(s.Key, out px)) return null;
+            if (WholePictures.Is(s)) px = WholePictures.Unpack(px);
+            return Fits(s, px) ? px : null;
+        }
+
+        /// <summary>
+        /// Puts pictures back to how the original game has them, or to how they came with MinishMaker. The original has none of those that were added, so they
+        /// go back to how they came. On an outfit, what was drawn for it goes away, and it looks like Link's own.
+        /// </summary>
+        public static void Restore(IEnumerable<Sprite> pictures, bool original, WorldLayout world, byte[] game)
+        {
+            foreach (var s in pictures)
+                if (s.Figure != null) Figures.Restore(s, original, world, game);
+                else Set(s, world, original && !(Outfits.IsHat(s) && Outfits.On(world) != null) ? First(s) : null, game);
         }
 
         public static Sprite Find(string key) { Sprite s; return byKey.TryGetValue(key, out s) ? s : null; }

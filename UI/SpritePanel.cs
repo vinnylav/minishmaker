@@ -37,7 +37,7 @@ namespace MinishMaker.UI
         readonly Timer timer = new Timer { Interval = 15 };
         readonly System.Diagnostics.Stopwatch clock = System.Diagnostics.Stopwatch.StartNew();
         const string Others = "Buttons, menus and items", AllFrames = "All frames";
-        readonly ToolStripButton back;
+        readonly ToolStripDropDownButton back;
         readonly ToolStripMenuItem savePicked, openPicked;
         readonly ToolTip tips = new ToolTip();
 
@@ -100,8 +100,10 @@ namespace MinishMaker.UI
             bar.Items.Add(new ToolStripSeparator());
             Button(bar, "-", "Smaller", () => Zoom(-1));
             Button(bar, "+", "Larger", () => Zoom(1));
-            back = Button(bar, "Original", "Puts the original picture back", () => { if (sprite != null) Store(null); });
-            back.Alignment = ToolStripItemAlignment.Right;
+            back = new ToolStripDropDownButton("Original") { DisplayStyle = ToolStripItemDisplayStyle.Text, ToolTipText = "Puts a picture or the whole sheet back", Alignment = ToolStripItemAlignment.Right };
+            back.DropDownOpening += (s, e) => FillBackMenu();
+            back.DropDownItems.Add("-"); // or it would not open the first time
+            bar.Items.Add(back);
 
             var draw = new Panel { Dock = DockStyle.Fill };
             draw.Controls.Add(canvas);
@@ -271,7 +273,6 @@ namespace MinishMaker.UI
             int others = sprite.Figure == null ? 0 : Figures.Sharing(sprite);
             note.Text = (others == 0 ? "" : others == 1 ? "Part of this drawing is in 1 other frame too, and changes there. " : "Parts of this drawing are in " + others + " other frames too, and change there. ") + sheet.Note;
             tips.SetToolTip(note, note.Text);
-            back.Enabled = own;
             openPicked.Text = "Open \"" + sprite.Name + "\" in Aseprite";
             savePicked.Text = "Save \"" + sprite.Name + "\"...";
             FitSheet();
@@ -614,6 +615,54 @@ namespace MinishMaker.UI
         }
 
         /// <summary>Puts the picture into the world, or the original with null.</summary>
+        /// <summary>What can go back: the picture or the sheet, to the original game or to how it came with MinishMaker.</summary>
+        void FillBackMenu()
+        {
+            back.DropDownItems.Clear();
+            if (sprite == null || main.SpriteWorld == null) return;
+            bool worn = Outfits.Shown != 0 && HasOutfits;
+            Action<string, string, bool, bool, bool> add = (text, tip, whole, original, on) =>
+                back.DropDownItems.Add(new ToolStripMenuItem(text, null, (s, e) => PutBack(whole, original)) { ToolTipText = tip, Enabled = on });
+            var name = "\"" + sprite.Name.Replace("&", "&&") + "\"";
+            const string sheetWords = "This whole sheet";
+            if (worn)
+            {
+                add(name + " as on Link's own outfit", "Takes away what is drawn here for this outfit", false, false, Sprites.Changed(sprite, main.SpriteWorld));
+                add(sheetWords + " as on Link's own outfit", "Takes away everything that you see above for this outfit. Its colors stay.", true, false, sheet.Sprites.Any(s => Sprites.Changed(s, main.SpriteWorld)));
+                return;
+            }
+            int ours = sheet.Sprites.Count(Sprites.IsAdded);
+            const string game = "As it is in your ROM of the original game, without your drawings and without those that came with MinishMaker.";
+            if (Sprites.IsAdded(sprite)) add(name + " is not in the original game", "MinishMaker added it, so it can only go back to how it came. That is below.", false, true, false);
+            else add(name + " as in the original game", game, false, true, Differs(new[] { sprite }, true));
+            if (ours == sheet.Sprites.Count) add("Nothing on this sheet is in the original game", "MinishMaker added all of it, so it can only go back to how it came. That is below.", true, true, false);
+            else add(sheetWords + " as in the original game" + (ours == 0 ? "" : " (added ones: as they came)"),
+                game + (ours == 0 ? "" : " " + (ours == 1 ? "One picture here was" : ours + " pictures here were") + " added and have no original, so they go back to how they came with MinishMaker."), true, true, Differs(sheet.Sprites, true));
+            back.DropDownItems.Add(new ToolStripSeparator());
+            add(name + " as it came with MinishMaker", "Takes away only what is changed in your project", false, false, Differs(new[] { sprite }, false));
+            add(sheetWords + " as it came with MinishMaker", "Takes away only what is changed in your project, for every picture that you see above", true, false, Differs(sheet.Sprites, false));
+        }
+
+        /// <summary>Whether putting these back would change anything.</summary>
+        bool Differs(IEnumerable<Sprite> pictures, bool original)
+        {
+            var world = WorldLayout.Parse(main.SpriteWorld.ToString());
+            var before = world.ToString();
+            Sprites.Restore(pictures, original, world, game);
+            return world.ToString() != before;
+        }
+
+        internal void PutBack(bool whole, bool original)
+        {
+            if (sprite == null || game == null) return;
+            var pictures = whole ? sheet.Sprites.ToList() : new List<Sprite> { sprite };
+            bool worn = Outfits.Shown != 0 && HasOutfits;
+            int ours = original ? pictures.Count(Sprites.IsAdded) : 0;
+            Try(() => main.EditSprites("sprites put back", w => Sprites.Restore(pictures, original, w, game)));
+            main.Tell((whole ? "\"" + sheet.Name + "\"" : "\"" + sprite.Name + "\"") + (worn ? " looks as on Link's own outfit again." : original ? " looks as in the original game again." : " is as it came with MinishMaker again.")
+                + (ours == 0 ? "" : " " + (ours == 1 ? "One picture that was added is" : ours + " pictures that were added are") + " as they came.") + " Undo takes this back.");
+        }
+
         void Store(string pixels)
         {
             var s = sprite;
